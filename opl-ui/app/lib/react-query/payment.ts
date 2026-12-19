@@ -1,9 +1,16 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 
 import { api } from '../api'
-import type { Payment } from '../types'
+import type { Payment, PaymentMethods } from '../types'
 
 import { queryKeys } from './query-keys'
+
+export const usePaymentMethods = (): UseQueryResult<PaymentMethods> => {
+    return useQuery({
+        queryKey: queryKeys.paymentMethods,
+        queryFn: () => api.payments.methods(),
+    })
+}
 
 export const useMatchPayments = (matchId: number): UseQueryResult<Payment[]> => {
     return useQuery({

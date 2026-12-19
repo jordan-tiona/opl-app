@@ -12,13 +12,6 @@ primary_region = 'dfw'
     VITE_OPL_CLIENT_ID = '163291147303-sbjs0rr235m0icn9grjbqjh4qfe2glmf.apps.googleusercontent.com'
     VITE_API_BASE_URL = 'https://csopl-api.fly.dev'
     VITE_RECAPTCHA_SITE_KEY = '6LeO0mosAAAAAMNyZ6lqC69X0knhS_tZ0D3jwNY7'
-    # League dues payment handles. Leave blank to hide a method from the payment dialog.
-    # CashApp $cashtag (with or without the leading $), e.g. '$CSOPL'
-    VITE_CASHAPP_HANDLE = ''
-    # Venmo username (with or without the leading @), e.g. 'CSOPL'
-    VITE_VENMO_HANDLE = ''
-    # Zelle recipient info shown to players, e.g. 'dues@csopl.com'
-    VITE_ZELLE_INFO = ''
 
 [env]
   NODE_ENV = 'production'

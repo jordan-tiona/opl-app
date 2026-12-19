@@ -15,10 +15,11 @@ import { memo, useCallback, useState } from 'react'
 
 import { useGames, useRescoreMatch } from '~/lib/react-query'
 import type { Game, GameInput, Match, Player } from '~/lib/types'
-import { getMatchWeight } from '~/lib/utils'
+import { getMatchWeight, isAwaitingDues, isPastDue } from '~/lib/utils'
 
 import { GameRecorder } from './game-recorder'
 import { GameResults } from './game-results'
+import { PaymentStatus } from './payment-status'
 
 function formatDate(dateString: string, isWeekly: boolean): string {
     const date = new Date(dateString)
@@ -64,9 +65,8 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
         const { data: existingGames } = useGames({
             match_id: expanded ? match.match_id : undefined,
         })
-        const weekEnd = new Date(match.scheduled_date)
-        weekEnd.setDate(weekEnd.getDate() - weekEnd.getDay() + 7)
-        const isPastDue = !match.completed && !match.incompleted && !match.is_bye && weekEnd < new Date()
+        const pastDue = isPastDue(match)
+        const awaitingDues = isAwaitingDues(match)
 
         const p1Rating = match.completed ? (match.player1_rating ?? 0) : (player1?.rating ?? match.player1_rating ?? 0)
         const p2Rating = match.completed ? (match.player2_rating ?? 0) : (player2?.rating ?? match.player2_rating ?? 0)
@@ -140,8 +140,8 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                             </Typography>
                         )}
                         <Chip
-                            color={match.is_bye ? 'default' : (match.incompleted || isPastDue) ? 'warning' : match.completed ? 'success' : 'primary'}
-                            label={match.is_bye ? 'Bye' : (match.incompleted || isPastDue) ? 'Not Played' : match.completed ? 'Completed' : 'Scheduled'}
+                            color={match.is_bye ? 'default' : (match.incompleted || pastDue) ? 'warning' : match.completed ? 'success' : awaitingDues ? 'info' : 'primary'}
+                            label={match.is_bye ? 'Bye' : (match.incompleted || pastDue) ? 'Not Played' : match.completed ? 'Completed' : awaitingDues ? 'Awaiting Dues' : 'Scheduled'}
                             size="small"
                         />
                         {focusPlayerId && match.completed && !match.is_bye && (
@@ -152,7 +152,7 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                                 variant="outlined"
                             />
                         )}
-                        {!match.completed && !match.incompleted && !match.is_bye && !isPastDue && (
+                        {!match.completed && !match.incompleted && !match.is_bye && !pastDue && (
                             <Tooltip title="Print score sheet">
                                 <IconButton
                                     aria-label="Print score sheet"
@@ -271,6 +271,8 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                                     )}
                                 </Box>
                             ) : null}
+
+                            <PaymentStatus match={match} players={players} />
                         </>
                     )}
                 </AccordionDetails>

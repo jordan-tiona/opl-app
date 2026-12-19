@@ -30,7 +30,7 @@ import { useNavigate } from 'react-router'
 
 import { PaymentDialog } from '~/components/matches/payment-dialog'
 import type { Match, Payment, Player, Session } from '~/lib/types'
-import { getMatchWeight } from '~/lib/utils'
+import { getMatchWeight, isMatchWeek } from '~/lib/utils'
 
 interface UpcomingMatchesProps {
     matches: Match[]
@@ -39,22 +39,6 @@ interface UpcomingMatchesProps {
     payments?: Payment[]
     sessions?: Session[]
     isLoading: boolean
-}
-
-function isMatchWeek(scheduledDate: string): boolean {
-    const matchDate = new Date(scheduledDate)
-    const dayOfWeek = matchDate.getDay()
-    const monday = new Date(matchDate)
-
-    monday.setDate(matchDate.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1))
-    monday.setHours(0, 0, 0, 0)
-    const sunday = new Date(monday)
-
-    sunday.setDate(monday.getDate() + 6)
-    sunday.setHours(23, 59, 59, 999)
-    const now = new Date()
-
-    return now >= monday && now <= sunday
 }
 
 function getScoreIcon(scoreStatus: Match['score_status']) {

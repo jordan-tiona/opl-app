@@ -26,4 +26,4 @@ export { useMessages, useMessage, useCreateMessage, useMarkMessageRead, useDelet
 export { useMatchScoreSubmission, useSubmitMatchScore } from './score-submission'
 
 // Payment hooks
-export { useMatchPayments, usePlayerPayments, useReportPayment, useConfirmPayment } from './payment'
+export { usePaymentMethods, useMatchPayments, usePlayerPayments, useReportPayment, useConfirmPayment } from './payment'

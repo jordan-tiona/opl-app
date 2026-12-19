@@ -13,18 +13,9 @@ import {
 } from '@mui/material'
 import { QRCodeSVG } from 'qrcode.react'
 
-import { useMatchPayments, useReportPayment } from '~/lib/react-query'
+import { useMatchPayments, usePaymentMethods, useReportPayment } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
 import type { Match, Player } from '~/lib/types'
-
-const CASHAPP_HANDLE = import.meta.env.VITE_CASHAPP_HANDLE as string | undefined
-const VENMO_HANDLE = import.meta.env.VITE_VENMO_HANDLE as string | undefined
-const ZELLE_INFO = import.meta.env.VITE_ZELLE_INFO as string | undefined
-
-// Normalize handles (tolerate optional $/@ prefixes).
-const cashTag = CASHAPP_HANDLE?.trim().replace(/^\$/, '')
-const venmoUser = VENMO_HANDLE?.trim().replace(/^@/, '')
-const zelleInfo = ZELLE_INFO?.trim()
 
 /** A scannable QR code on a white tile so it stays readable in dark mode. */
 const QrTile: React.FC<{ value: string; caption: string }> = ({ value, caption }) => (
@@ -54,13 +45,15 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     currentPlayer,
     dues,
 }) => {
-    const cashAppUrl = cashTag ? `https://cash.app/$${cashTag}/${dues}` : undefined
-    const venmoUrl = venmoUser
-        ? `https://venmo.com/${venmoUser}?txn=pay&amount=${dues}&note=OPL+Dues`
-        : undefined
     const { showSnackbar } = useSnackbar()
-    const { data: payments, isLoading } = useMatchPayments(open ? match.match_id : 0)
+    const { data: methods, isLoading: methodsLoading, error: methodsError } = usePaymentMethods()
+    const { data: payments, isLoading: paymentsLoading } = useMatchPayments(open ? match.match_id : 0)
     const reportPayment = useReportPayment()
+    const isLoading = methodsLoading || paymentsLoading
+    const cashAppUrl = methods?.cashapp && `https://cash.app/$${methods.cashapp}/${dues}`
+    const venmoUrl =
+        methods?.venmo && `https://venmo.com/${methods.venmo}?txn=pay&amount=${dues}&note=OPL+Dues`
+    const zelleInfo = methods?.zelle
 
     const myPayment = payments?.find((p) => p.player_id === currentPlayer.player_id)
 
@@ -193,7 +186,9 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
 
                     {!cashAppUrl && !venmoUrl && !zelleInfo && (
                         <Typography color="text.secondary" variant="body2">
-                            Payment info not configured. Contact the admin.
+                            {methodsError
+                                ? "Couldn't load the payment options. Please try again."
+                                : 'Payment info not configured. Contact the admin.'}
                         </Typography>
                     )}
                 </Stack>

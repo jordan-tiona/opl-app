@@ -1,27 +1,24 @@
 import { Block as BlockIcon, Delete as DeleteIcon, ExpandMore as ExpandMoreIcon, Print as PrintIcon } from '@mui/icons-material'
 import {
     Box,
-    Button,
     Card,
     CardContent,
     Chip,
     Collapse,
     Divider,
     IconButton,
-    Stack,
     Tooltip,
     Typography,
 } from '@mui/material'
 import { memo, useCallback } from 'react'
 
-import { useAuth } from '~/lib/auth'
-import { useGames , useMatchPayments, useConfirmPayment } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
+import { useGames } from '~/lib/react-query'
 import type { Match, Player } from '~/lib/types'
-import { getMatchWeight } from '~/lib/utils'
+import { getMatchWeight, isAwaitingDues, isPastDue } from '~/lib/utils'
 
 import { GameRecorder } from './game-recorder'
 import { GameResults } from './game-results'
+import { PaymentStatus } from './payment-status'
 
 function formatDate(dateString: string, isWeekly: boolean): string {
     const date = new Date(dateString)
@@ -60,22 +57,15 @@ interface MatchCardProps {
 
 export const MatchCard: React.FC<MatchCardProps> = memo(
     ({ match, players, expanded, focusPlayerId, onToggle, onDelete, onMarkIncompleted }: MatchCardProps) => {
-        const { user } = useAuth()
-        const { showSnackbar } = useSnackbar()
         const player1 = players.find((p) => p.player_id === match.player1_id)
         const player2 = players.find((p) => p.player_id === match.player2_id)
 
         const { data: existingGames } = useGames({
             match_id: expanded ? match.match_id : undefined,
         })
-        const weekEnd = new Date(match.scheduled_date)
-        weekEnd.setDate(weekEnd.getDate() - weekEnd.getDay() + 7)
-        const isPastDue = !match.completed && !match.incompleted && !match.is_bye && weekEnd < new Date()
+        const pastDue = isPastDue(match)
+        const awaitingDues = isAwaitingDues(match)
 
-        const { data: payments } = useMatchPayments(
-            expanded && user?.is_admin && !match.completed && !match.is_bye ? match.match_id : 0
-        )
-        const confirmPayment = useConfirmPayment()
         const p1Rating = match.completed ? (match.player1_rating ?? 0) : (player1?.rating ?? match.player1_rating ?? 0)
         const p2Rating = match.completed ? (match.player2_rating ?? 0) : (player2?.rating ?? match.player2_rating ?? 0)
         const [p1Weight, p2Weight] = match.is_bye
@@ -101,8 +91,8 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                         }}
                     >
                         <Chip
-                            color={match.is_bye ? 'default' : (match.incompleted || isPastDue) ? 'warning' : match.completed ? 'success' : 'primary'}
-                            label={match.is_bye ? 'Bye' : (match.incompleted || isPastDue) ? 'Not Played' : match.completed ? 'Completed' : 'Scheduled'}
+                            color={match.is_bye ? 'default' : (match.incompleted || pastDue) ? 'warning' : match.completed ? 'success' : awaitingDues ? 'info' : 'primary'}
+                            label={match.is_bye ? 'Bye' : (match.incompleted || pastDue) ? 'Not Played' : match.completed ? 'Completed' : awaitingDues ? 'Awaiting Dues' : 'Scheduled'}
                             size="small"
                         />
                         {focusPlayerId && match.completed && !match.is_bye && (
@@ -114,7 +104,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                             />
                         )}
                         <Box sx={{ flex: 1 }} />
-                        {!match.completed && !match.incompleted && !match.is_bye && !isPastDue && (
+                        {!match.completed && !match.incompleted && !match.is_bye && !pastDue && (
                             <Tooltip title="Print score sheet">
                                 <IconButton
                                     size="small"
@@ -127,7 +117,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                 </IconButton>
                             </Tooltip>
                         )}
-                        {onMarkIncompleted && !match.completed && !match.incompleted && !match.is_bye && !isPastDue && (
+                        {onMarkIncompleted && !match.completed && !match.incompleted && !match.is_bye && !pastDue && (
                             <Tooltip title="Mark as not played">
                                 <IconButton
                                     color="warning"
@@ -251,51 +241,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                     />
                                 ) : null}
 
-                                {user?.is_admin && !match.completed && payments && payments.length > 0 && (
-                                    <>
-                                        <Divider sx={{ my: 2 }} />
-                                        <Typography fontWeight={600} sx={{ mb: 1 }} variant="subtitle2">
-                                            Payment Status
-                                        </Typography>
-                                        <Stack spacing={1}>
-                                            {[match.player1_id, match.player2_id].filter(Boolean).map((pid) => {
-                                                const p = players.find((pl) => pl.player_id === pid)
-                                                const payment = payments.find((pay) => pay.player_id === pid)
-                                                const name = p ? `${p.first_name} ${p.last_name}` : `Player #${pid}`
-
-                                                return (
-                                                    <Box key={pid} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                                        <Typography sx={{ minWidth: 160 }} variant="body2">{name}</Typography>
-                                                        {!payment || payment.status === 'unpaid' ? (
-                                                            <Chip color="default" label="Unpaid" size="small" />
-                                                        ) : payment.status === 'confirmed' ? (
-                                                            <Chip color="success" label="Confirmed" size="small" />
-                                                        ) : (
-                                                            <>
-                                                                <Chip color="warning" label={`Pending (${payment.payment_method ?? 'unknown'})`} size="small" />
-                                                                <Button
-                                                                    disabled={confirmPayment.isPending}
-                                                                    size="small"
-                                                                    variant="outlined"
-                                                                    onClick={async () => {
-                                                                        try {
-                                                                            await confirmPayment.mutateAsync({ matchId: match.match_id, playerId: pid! })
-                                                                            showSnackbar('Payment confirmed', 'success')
-                                                                        } catch (err) {
-                                                                            showSnackbar(err instanceof Error ? err.message : 'Failed', 'error')
-                                                                        }
-                                                                    }}
-                                                                >
-                                                                    Confirm Payment
-                                                                </Button>
-                                                            </>
-                                                        )}
-                                                    </Box>
-                                                )
-                                            })}
-                                        </Stack>
-                                    </>
-                                )}
+                                {expanded && <PaymentStatus match={match} players={players} />}
                             </>
                         )}
                     </CardContent>

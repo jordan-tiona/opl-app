@@ -19,7 +19,7 @@ import { MatchAccordion, MatchCard, MatchFilters } from '~/components/matches'
 import type { CompletionFilter } from '~/components/matches/match-filters'
 import { useMarkIncompletedMatch, useMatches, usePlayers } from '~/lib/react-query'
 import type { Player } from '~/lib/types'
-import { toLocalDateString } from '~/lib/utils'
+import { isPastDue, toLocalDateString } from '~/lib/utils'
 
 const MatchesPage: React.FC = () => {
     const theme = useTheme()
@@ -141,18 +141,6 @@ const MatchesPage: React.FC = () => {
     const sortedMatches = useMemo(() => {
         if (!matches) {
             return []
-        }
-
-        const isPastDue = (m: typeof matches[0]) => {
-            if (m.completed || m.incompleted || m.is_bye) {
-                return false
-            }
-
-            const weekEnd = new Date(m.scheduled_date)
-
-            weekEnd.setDate(weekEnd.getDate() - weekEnd.getDay() + 7)
-
-            return weekEnd < new Date()
         }
 
         return [...matches].sort((a, b) => {

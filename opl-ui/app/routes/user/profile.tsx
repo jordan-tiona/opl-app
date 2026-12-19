@@ -25,6 +25,8 @@ import {
     usePlayerPayments,
     useSessions,
 } from '~/lib/react-query'
+import type { Match } from '~/lib/types'
+import { getMatchWeek, isAwaitingDues } from '~/lib/utils'
 
 export const ProfilePage: React.FC = () => {
     const { user } = useAuth()
@@ -70,18 +72,15 @@ export const ProfilePage: React.FC = () => {
         return history
     }, [games, player])
 
-    const now = Date.now()
-    const isPastDue = (m: NonNullable<typeof matches>[number]) => {
-        if (m.completed) {return false}
-
-        const gracePeriodMs = m.is_weekly ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000
-
-        return new Date(m.scheduled_date).getTime() + gracePeriodMs <= now
-    }
+    // A match stays in the upcoming list, with its score and pay buttons, until its
+    // week ends, and for as long as it is waiting for dues.
+    const now = new Date()
+    const isOver = (m: Match) =>
+        m.completed || (!isAwaitingDues(m) && now > getMatchWeek(m.scheduled_date)[1])
 
     const upcomingMatches =
         matches
-            ?.filter((m) => !m.completed && !isPastDue(m))
+            ?.filter((m) => !isOver(m))
             .sort(
                 (a, b) =>
                     new Date(a.scheduled_date).getTime() - new Date(b.scheduled_date).getTime(),
@@ -89,7 +88,7 @@ export const ProfilePage: React.FC = () => {
 
     const completedMatches =
         matches
-            ?.filter((m) => m.completed || isPastDue(m))
+            ?.filter(isOver)
             .sort(
                 (a, b) =>
                     new Date(b.scheduled_date).getTime() - new Date(a.scheduled_date).getTime(),

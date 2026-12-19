@@ -4,6 +4,7 @@ import type {
     Match,
     ScoreSubmissionResponse,
     Payment,
+    PaymentMethods,
     Game,
     GameInput,
     ScheduleInput,
@@ -286,6 +287,8 @@ export const api = {
     },
 
     payments: {
+        methods: (): Promise<PaymentMethods> => fetchJson(`${API_BASE}/payments/methods/`),
+
         listForPlayer: (playerId: number): Promise<Payment[]> =>
             fetchJson(`${API_BASE}/payments/?player_id=${playerId}`),
 

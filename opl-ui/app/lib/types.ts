@@ -62,6 +62,13 @@ export interface Payment {
     status: 'unpaid' | 'player_pending' | 'confirmed'
 }
 
+/** Accounts to send dues to; null means the method is not offered. */
+export interface PaymentMethods {
+    cashapp: string | null
+    venmo: string | null
+    zelle: string | null
+}
+
 export interface Game {
     game_id: number
     match_id: number
