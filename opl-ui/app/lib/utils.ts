@@ -1,3 +1,5 @@
+import type { Match } from './types'
+
 /**
  * Calculate match weights based on the rating difference between two players.
  * The higher-rated player gets the higher weight (more balls to pocket).
@@ -47,3 +49,36 @@ export const getMatchWeight = (player1Rating: number, player2Rating: number): [n
         return [lowWeight, highWeight]
     }
 }
+
+/** Monday 00:00 to Sunday 23:59 of the match's week: the same window the API scores in. */
+export const getMatchWeek = (scheduledDate: string): [Date, Date] => {
+    const monday = new Date(scheduledDate)
+
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+    monday.setHours(0, 0, 0, 0)
+
+    const sunday = new Date(monday)
+
+    sunday.setDate(monday.getDate() + 6)
+    sunday.setHours(23, 59, 59, 999)
+
+    return [monday, sunday]
+}
+
+export const isMatchWeek = (scheduledDate: string, now = new Date()): boolean => {
+    const [monday, sunday] = getMatchWeek(scheduledDate)
+
+    return now >= monday && now <= sunday
+}
+
+/** Played and agreed on, but not official until both players' dues are confirmed. */
+export const isAwaitingDues = (match: Match): boolean =>
+    !match.completed && match.score_status === 'confirmed'
+
+/** The week ended without the match being played. */
+export const isPastDue = (match: Match, now = new Date()): boolean =>
+    !match.completed &&
+    !match.incompleted &&
+    !match.is_bye &&
+    !isAwaitingDues(match) &&
+    now > getMatchWeek(match.scheduled_date)[1]

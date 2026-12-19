@@ -94,3 +94,18 @@ def test_payment_amount_is_the_sessions_dues(setup):
     league.session.add(league.paid)
     league.session.commit()
     assert league.pay(match, alice).json()['amount'] == 25
+
+
+def test_payment_methods_come_from_the_environment(league, monkeypatch):
+    monkeypatch.setenv('CASHAPP_HANDLE', ' $OnePocket ')
+    monkeypatch.setenv('VENMO_HANDLE', '@OnePocket')
+    monkeypatch.setenv('ZELLE_INFO', '')
+    response = league.call('GET', '/payments/methods/', league.player('Alice'))
+    assert response.json() == {'cashapp': 'OnePocket', 'venmo': 'OnePocket', 'zelle': None}
+
+
+def test_payment_methods_are_hidden_from_the_public(league, monkeypatch):
+    monkeypatch.setenv('VENMO_HANDLE', 'OnePocket')
+    response = league.call('GET', '/payments/methods/', None)
+    assert response.status_code == 401
+    assert 'OnePocket' not in response.text

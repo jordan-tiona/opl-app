@@ -137,6 +137,15 @@ fly secrets set -a csopl-api \
   CORS_ORIGINS="https://csopl-ui.fly.dev"
 ```
 
+The accounts players send dues to are secrets too. The API shows them only to signed-in members, so keep them out of the repo and the UI build, which are public. Leave one out to hide that payment method. Use single quotes, because of the `$`:
+
+```bash
+fly secrets set -a csopl-api \
+  CASHAPP_HANDLE='$your-cashtag' \
+  VENMO_HANDLE='your-venmo-username' \
+  ZELLE_INFO='your-zelle-email-or-phone'
+```
+
 #### Deploy API
 
 ```bash

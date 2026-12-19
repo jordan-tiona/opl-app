@@ -1,4 +1,5 @@
-import { getMatchWeight } from '~/lib/utils'
+import type { Match } from '~/lib/types'
+import { getMatchWeight, isAwaitingDues, isMatchWeek, isPastDue } from '~/lib/utils'
 
 describe('getMatchWeight', () => {
     it('returns [8, 8] for equal ratings', () => {
@@ -47,5 +48,37 @@ describe('getMatchWeight', () => {
 
     it('returns [12, 4] for difference > 400', () => {
         expect(getMatchWeight(1100, 600)).toEqual([12, 4])
+    })
+})
+
+describe('match week', () => {
+    const tuesday = '2026-12-15T19:00:00'
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour)
+    const match = (fields: Partial<Match> = {}) =>
+        ({ scheduled_date: tuesday, completed: false, incompleted: false, is_bye: false, score_status: null, ...fields }) as Match
+
+    it('runs from Monday to Sunday', () => {
+        expect(isMatchWeek(tuesday, at(13, 23))).toBe(false)
+        expect(isMatchWeek(tuesday, at(14, 0))).toBe(true)
+        expect(isMatchWeek(tuesday, at(20, 23))).toBe(true)
+        expect(isMatchWeek(tuesday, at(21, 0))).toBe(false)
+    })
+
+    it('counts a Sunday match in the week that ends that day', () => {
+        expect(isMatchWeek('2026-12-20T19:00:00', at(14, 0))).toBe(true)
+        expect(isMatchWeek('2026-12-20T19:00:00', at(21, 0))).toBe(false)
+    })
+
+    it('makes an unplayed match past due only after Sunday', () => {
+        expect(isPastDue(match(), at(17, 12))).toBe(false)
+        expect(isPastDue(match(), at(21, 0))).toBe(true)
+    })
+
+    it('never makes a match waiting for dues past due', () => {
+        const played = match({ score_status: 'confirmed' })
+
+        expect(isAwaitingDues(played)).toBe(true)
+        expect(isPastDue(played, at(31, 0))).toBe(false)
+        expect(isAwaitingDues(match({ score_status: 'confirmed', completed: true }))).toBe(false)
     })
 })

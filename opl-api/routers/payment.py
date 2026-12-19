@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,6 +17,14 @@ class PaymentReport(BaseModel):
     payment_method: str  # "cashapp" | "venmo" | "zelle"
 
 
+class PaymentMethods(BaseModel):
+    """Where to send dues. None means the method is not offered."""
+
+    cashapp: str | None
+    venmo: str | None
+    zelle: str | None
+
+
 @router.get("/", response_model=list[Payment])
 def get_player_payments(
     player_id: int,
@@ -24,6 +33,20 @@ def get_player_payments(
 ):
     """Get all payment records for a player across all matches."""
     return session.exec(select(Payment).where(Payment.player_id == player_id)).all()
+
+
+@router.get("/methods/", response_model=PaymentMethods)
+def get_payment_methods(_user: User = Depends(get_current_user)):
+    """Get the league's payment accounts.
+
+    These may be personal accounts, so they are only for signed-in members. Keep
+    them out of the repo and the UI build, both of which are public.
+    """
+    return PaymentMethods(
+        cashapp=os.environ.get("CASHAPP_HANDLE", "").strip().removeprefix("$") or None,
+        venmo=os.environ.get("VENMO_HANDLE", "").strip().removeprefix("@") or None,
+        zelle=os.environ.get("ZELLE_INFO", "").strip() or None,
+    )
 
 
 @router.get("/{match_id}/", response_model=list[Payment])
