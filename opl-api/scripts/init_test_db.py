@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from models import Division, DivisionPlayer, Game, Match, Player, User
 from models import Session as OPLSession
 from services.database import engine
+from _db_guard import require_local_db
 
 TEST_DATA = json.loads((Path(__file__).parent / "test_data.json").read_text())
 
@@ -204,6 +205,7 @@ def init_games_table():
 
 
 if __name__ == "__main__":
+    require_local_db(engine)
     parser = argparse.ArgumentParser(description="Initialize the OPL test database")
     parser.add_argument("--num-players", type=int, default=20, help="Number of players to create")
     parser.add_argument("--start-date", type=str, default=None, help="Schedule start date (YYYY-MM-DD). Defaults to today")

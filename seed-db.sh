@@ -58,7 +58,7 @@ echo "==> Scaling $APP to 1GB RAM..."
 fly scale memory 1024 --app "$APP"
 
 echo "==> Running seed script..."
-fly ssh console --app "$APP" -C "python scripts/init_test_db.py $SEED_ARGS"
+fly ssh console --app "$APP" -C "python scripts/init_test_db.py --allow-remote-db $SEED_ARGS"
 
 echo "==> Scaling $APP back to 256MB RAM..."
 fly scale memory 256 --app "$APP"

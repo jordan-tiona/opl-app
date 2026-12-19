@@ -12,8 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from models import User
 from services.database import engine
+from _db_guard import require_local_db
 
 if __name__ == "__main__":
+    require_local_db(engine)
     parser = argparse.ArgumentParser(description="Initialize an empty OPL database")
     parser.add_argument("--admin-email", type=str, default="admin@csopl.com", help="Admin user email")
     args = parser.parse_args()

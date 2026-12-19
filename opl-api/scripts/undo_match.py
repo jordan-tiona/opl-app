@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from models import Game, Match, Player  # noqa: E402
 from services.database import engine  # noqa: E402
+from _db_guard import require_local_db  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
 
@@ -82,6 +83,7 @@ def undo_match(match_id: int) -> None:
 
 
 if __name__ == "__main__":
+    require_local_db(engine)
     if len(sys.argv) != 2:
         print("Usage: python scripts/undo_match.py <match_id>")
         sys.exit(1)

@@ -1,0 +1,3 @@
+# Check out LF everywhere, including Windows: the shell scripts and Docker
+# builds need it, and Prettier and Ruff are both configured for it.
+* text=auto eol=lf

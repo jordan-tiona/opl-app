@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sqlmodel import Session, select
 from models import Match, Game
 from services.database import engine
+from _db_guard import require_local_db
 
 
 def backfill():
@@ -49,4 +50,5 @@ def backfill():
 
 
 if __name__ == "__main__":
+    require_local_db(engine)
     backfill()
