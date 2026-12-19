@@ -20,6 +20,7 @@ from models import Division, DivisionPlayer, Match, Player, User
 from models import Session as LeagueSession
 from services.auth import create_jwt, get_current_user, require_admin
 from services.database import get_session
+from services.scoring import LEAGUE_TZ
 
 
 @pytest.fixture
@@ -162,7 +163,7 @@ class League:
             'player1_rating': player1.rating,
             'player2_rating': player2.rating if player2 else None,
             'is_bye': player2 is None,
-            'scheduled_date': datetime.utcnow(),
+            'scheduled_date': datetime.now(LEAGUE_TZ).replace(tzinfo=None),
             'completed': False,
         }
         return self._save(Match(**{**values, **fields}))

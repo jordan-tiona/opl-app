@@ -5,6 +5,7 @@ import pytest
 from sqlmodel import select
 
 import routers.auth
+import services.auth
 from models import User
 
 ADMIN_ONLY = [
@@ -85,8 +86,7 @@ def test_bad_tokens_are_rejected(league, problem):
 def google_login(league, monkeypatch, email):
     info = {'email': email, 'sub': 'google-1', 'name': 'From Google'}
     monkeypatch.setattr(routers.auth, 'verify_google_token', lambda _: info)
-    credential = jwt.encode(info, 'x' * 32, algorithm='HS256')
-    return league.client.post('/auth/login', json={'credential': credential})
+    return league.client.post('/auth/login', json={'credential': 'checked by the fake'})
 
 
 def test_google_login_returns_a_working_token(league, monkeypatch):
@@ -108,9 +108,10 @@ def test_demo_login_is_off_outside_demo_mode(league):
     assert league.client.post('/auth/demo-login', json={'role': 'admin'}).status_code == 404
 
 
-@pytest.mark.xfail(
-    strict=True, reason='login decodes the credential before verifying it, and that raises'
-)
-def test_malformed_google_credential_is_a_401(league):
+def test_malformed_google_credential_is_a_401(league, monkeypatch):
+    def reject(*args, **kwargs):  # stands in for Google's check, which needs the network
+        raise ValueError('Wrong number of segments')
+
+    monkeypatch.setattr(services.auth.id_token, 'verify_oauth2_token', reject)
     response = league.client.post('/auth/login', json={'credential': 'garbage'})
     assert response.status_code == 401

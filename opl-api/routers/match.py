@@ -10,6 +10,7 @@ from sqlmodel import Session, SQLModel, select
 from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Player, ScoreSubmissionResponse, Session, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
+from services.scoring import LEAGUE_TZ, refresh_upcoming_matches
 
 
 class GameInput(SQLModel):
@@ -178,10 +179,16 @@ def create_match(match: Match, session: Session = Depends(get_session), _admin: 
 
 @router.put("/{match_id}/", response_model=Match)
 def update_match(match_id: int, games: list[GameInput], session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
-    db_match = session.get(Match, match_id)
+    # Lock the match row so a repeated request cannot score it twice
+    db_match = session.exec(
+        select(Match).where(Match.match_id == match_id).with_for_update()
+    ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
+    if db_match.completed:
+        raise HTTPException(status_code=400, detail="Match is already completed; rescore it instead")
 
+    _validate_participants(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     from utils import calculate_rating_change, get_match_weight
@@ -235,29 +242,7 @@ def update_match(match_id: int, games: list[GameInput], session: Session = Depen
     db_match.completed = True
     session.add(db_match)
 
-    # Update ratings in uncompleted, non-deleted matches for both players
-    uncompleted_matches = session.exec(
-        select(Match).where(
-            not Match.completed,
-            Match.deleted == False,  # noqa: E712
-            or_(
-                Match.player1_id == player1.player_id,
-                Match.player2_id == player1.player_id,
-                Match.player1_id == player2.player_id,
-                Match.player2_id == player2.player_id,
-            )
-        )
-    ).all()
-
-    for m in uncompleted_matches:
-        if m.player1_id == player1.player_id:
-            m.player1_rating = player1.rating
-        if m.player2_id == player1.player_id:
-            m.player2_rating = player1.rating
-        if m.player1_id == player2.player_id:
-            m.player1_rating = player2.rating
-        if m.player2_id == player2.player_id:
-            m.player2_rating = player2.rating
+    refresh_upcoming_matches(session, [db_match.player1_id, db_match.player2_id])
 
     session.commit()
     session.refresh(db_match)
@@ -272,6 +257,7 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
     if not db_match.completed:
         raise HTTPException(status_code=400, detail="Match is not completed; use the regular scoring endpoint")
 
+    _validate_participants(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     from utils import calculate_rating_change
@@ -374,6 +360,8 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
 
         session.add(g)
 
+    refresh_upcoming_matches(session, match_player_ids)
+
     session.commit()
     session.refresh(db_match)
     return db_match
@@ -391,6 +379,16 @@ def mark_incompleted(match_id: int, session: Session = Depends(get_session), _ad
     session.commit()
     session.refresh(db_match)
     return db_match
+
+
+def _validate_participants(games: list[GameInput], db_match: Match) -> None:
+    """Raise HTTPException unless every game is between the match's two players."""
+    valid_player_ids = {db_match.player1_id, db_match.player2_id}
+    for g in games:
+        if g.winner_id not in valid_player_ids or g.loser_id not in valid_player_ids:
+            raise HTTPException(status_code=400, detail="Game player IDs must match match participants")
+        if g.winner_id == g.loser_id:
+            raise HTTPException(status_code=400, detail="Winner and loser cannot be the same player")
 
 
 def _validate_games_for_race(games: list[GameInput], race: int) -> None:
@@ -481,7 +479,7 @@ def submit_match_score(
 
     # Enforce scoring window: Mon–Sun of the match week
     week_start, week_end = _match_week_bounds(db_match.scheduled_date)
-    now = datetime.utcnow()
+    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None)
     if not (week_start <= now <= week_end):
         raise HTTPException(
             status_code=400,
@@ -489,13 +487,7 @@ def submit_match_score(
                    f"({week_start.date()} – {week_end.date()})",
         )
 
-    valid_player_ids = {db_match.player1_id, db_match.player2_id}
-    for g in games:
-        if g.winner_id not in valid_player_ids or g.loser_id not in valid_player_ids:
-            raise HTTPException(status_code=400, detail="Game player IDs must match match participants")
-        if g.winner_id == g.loser_id:
-            raise HTTPException(status_code=400, detail="Winner and loser cannot be the same player")
-
+    _validate_participants(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     # Replace this player's prior submission if one exists
@@ -538,8 +530,9 @@ def submit_match_score(
         session.add(db_match)
 
         opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
-        if opl_session and opl_session.dues == 0:
-            from routers.payment import _complete_match_from_submission
+        from routers.payment import _both_players_paid, _complete_match_from_submission
+        no_dues = opl_session is not None and opl_session.dues == 0
+        if no_dues or _both_players_paid(db_match, session):
             _complete_match_from_submission(db_match.match_id, db_match, session)
 
     elif opp_sub:

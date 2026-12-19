@@ -98,6 +98,9 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
     const getMyPayment = (matchId: number) =>
         payments?.find((p) => p.match_id === matchId && p.player_id === player.player_id)
 
+    const getSessionDues = (match: Match) =>
+        sessions?.find((s) => s.session_id === match.session_id)?.dues ?? 10
+
     const renderActions = (match: Match) => {
         if (match.is_bye) {return null}
 
@@ -106,7 +109,7 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
         const scoreConfirmed = match.score_status === 'confirmed'
         const paymentDone = myPayment?.status === 'confirmed'
         const canScore = inMatchWeek && !scoreConfirmed && match.score_status !== 'disputed'
-        const sessionDues = sessions?.find((s) => s.session_id === match.session_id)?.dues ?? 10
+        const sessionDues = getSessionDues(match)
         const canPay = scoreConfirmed && !paymentDone && sessionDues > 0
 
         return (
@@ -160,6 +163,7 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
     const dialogs = paymentDialogMatch ? (
         <PaymentDialog
             currentPlayer={player}
+            dues={getSessionDues(paymentDialogMatch)}
             match={paymentDialogMatch}
             open={!!paymentDialogMatch}
             onClose={() => setPaymentDialogMatch(null)}

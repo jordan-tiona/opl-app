@@ -21,15 +21,9 @@ const CASHAPP_HANDLE = import.meta.env.VITE_CASHAPP_HANDLE as string | undefined
 const VENMO_HANDLE = import.meta.env.VITE_VENMO_HANDLE as string | undefined
 const ZELLE_INFO = import.meta.env.VITE_ZELLE_INFO as string | undefined
 
-const DUES_AMOUNT = 10
-
-// Normalize handles (tolerate optional $/@ prefixes) and build payment URLs.
+// Normalize handles (tolerate optional $/@ prefixes).
 const cashTag = CASHAPP_HANDLE?.trim().replace(/^\$/, '')
-const cashAppUrl = cashTag ? `https://cash.app/$${cashTag}/${DUES_AMOUNT}` : undefined
 const venmoUser = VENMO_HANDLE?.trim().replace(/^@/, '')
-const venmoUrl = venmoUser
-    ? `https://venmo.com/${venmoUser}?txn=pay&amount=${DUES_AMOUNT}&note=OPL+Dues`
-    : undefined
 const zelleInfo = ZELLE_INFO?.trim()
 
 /** A scannable QR code on a white tile so it stays readable in dark mode. */
@@ -49,6 +43,8 @@ interface PaymentDialogProps {
     onClose: () => void
     match: Match
     currentPlayer: Player
+    /** The session's dues, in dollars. */
+    dues: number
 }
 
 export const PaymentDialog: React.FC<PaymentDialogProps> = ({
@@ -56,7 +52,12 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     onClose,
     match,
     currentPlayer,
+    dues,
 }) => {
+    const cashAppUrl = cashTag ? `https://cash.app/$${cashTag}/${dues}` : undefined
+    const venmoUrl = venmoUser
+        ? `https://venmo.com/${venmoUser}?txn=pay&amount=${dues}&note=OPL+Dues`
+        : undefined
     const { showSnackbar } = useSnackbar()
     const { data: payments, isLoading } = useMatchPayments(open ? match.match_id : 0)
     const reportPayment = useReportPayment()
@@ -89,7 +90,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
             return (
                 <Box sx={{ py: 2 }}>
                     <Typography color="success.main" fontWeight={600}>
-                        ✓ Your $10 dues payment has been confirmed.
+                        ✓ Your ${myPayment.amount} dues payment has been confirmed.
                     </Typography>
                 </Box>
             )
@@ -109,7 +110,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
         return (
             <Box>
                 <Typography sx={{ mb: 2 }} variant="body2">
-                    Send <strong>${DUES_AMOUNT}</strong> for league dues, then tap the button for the
+                    Send <strong>${dues}</strong> for league dues, then tap the button for the
                     method you used to notify the admin.
                 </Typography>
 
@@ -119,7 +120,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                             <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
                                 CashApp
                             </Typography>
-                            <QrTile caption="Scan to pay $10 via CashApp" value={cashAppUrl} />
+                            <QrTile caption={`Scan to pay $${dues} via CashApp`} value={cashAppUrl} />
                             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                                 <Button
                                     href={cashAppUrl}
@@ -147,7 +148,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                             <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
                                 Venmo
                             </Typography>
-                            <QrTile caption="Scan with your phone camera to pay $10 via Venmo" value={venmoUrl} />
+                            <QrTile caption={`Scan with your phone camera to pay $${dues} via Venmo`} value={venmoUrl} />
                             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                                 <Button
                                     href={venmoUrl}
@@ -176,7 +177,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                                 Zelle
                             </Typography>
                             <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
-                                Send <strong>${DUES_AMOUNT}</strong> to: <strong>{zelleInfo}</strong>
+                                Send <strong>${dues}</strong> to: <strong>{zelleInfo}</strong>
                             </Typography>
                             <QrTile caption="Scan to copy the Zelle recipient" value={zelleInfo} />
                             <Button

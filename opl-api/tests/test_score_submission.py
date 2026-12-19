@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 import routers.match
 import services.scheduler
 from models import Match, MatchScoreSubmission, MessageRecipient
+from services.scoring import LEAGUE_TZ
 from tests.conftest import games
 
 
@@ -105,10 +106,12 @@ def test_byes_cannot_be_scored(setup):
 
 
 def freeze(monkeypatch, moment):
+    """Make it the given moment, in Colorado local time."""
+
     class Frozen(datetime):
         @classmethod
-        def utcnow(cls):
-            return moment
+        def now(cls, tz=None):
+            return moment.replace(tzinfo=LEAGUE_TZ).astimezone(tz)
 
     monkeypatch.setattr(routers.match, 'datetime', Frozen)
 
@@ -130,13 +133,10 @@ def test_scoring_is_open_monday_to_sunday_of_the_match_week(setup, monkeypatch, 
     assert response.status_code == (200 if allowed else 400)
 
 
-@pytest.mark.xfail(
-    strict=True, reason='the scoring window is in UTC, so it closes Sunday evening in Colorado'
-)
 def test_scoring_is_open_on_sunday_evening_in_colorado(setup, monkeypatch):
     league, alice, bob, _ = setup
     match = league.match(alice, bob, scheduled_date=datetime(2026, 3, 3, 19, 0))
-    freeze(monkeypatch, datetime(2026, 3, 9, 2, 0))  # Sunday 8 pm in Colorado Springs
+    freeze(monkeypatch, datetime(2026, 3, 8, 20, 0))  # already Monday in UTC
     assert league.submit(match, alice, games(*[(alice, bob, 1)] * 3)).status_code == 200
 
 

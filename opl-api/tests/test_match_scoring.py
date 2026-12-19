@@ -104,17 +104,14 @@ def test_rescore_needs_a_completed_match(league):
     assert response.status_code == 400
 
 
-@pytest.mark.xfail(
-    strict=True, reason='update_match filters on "not Match.completed", which is always false'
-)
 def test_scoring_updates_ratings_shown_on_upcoming_matches(league):
     alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
     match, upcoming = league.match(alice, bob), league.match(cara, alice)
     league.admin_score(match, games(*[(alice, bob, 1)] * 3))
-    assert upcoming.player2_rating == alice.rating
+    assert upcoming.player2_rating == alice.rating == 667
+    assert (upcoming.player1_weight, upcoming.player2_weight) == (7, 8)
 
 
-@pytest.mark.xfail(strict=True, reason='rescore_match does not touch upcoming matches')
 def test_rescoring_updates_ratings_shown_on_upcoming_matches(league):
     alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
     match = league.match(alice, bob)
@@ -125,18 +122,29 @@ def test_rescoring_updates_ratings_shown_on_upcoming_matches(league):
     assert upcoming.player2_rating == alice.rating
 
 
-@pytest.mark.xfail(strict=True, reason='update_match accepts a match that is already completed')
 def test_scoring_twice_does_not_count_twice(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob)
     result = games(*[(alice, bob, 1)] * 3)
     league.admin_score(match, result)
-    league.admin_score(match, result)
+    assert league.admin_score(match, result).status_code == 400
     assert alice.games_played == 3
 
 
-@pytest.mark.xfail(strict=True, reason='update_match does not check who played the games')
 def test_rejects_games_by_players_outside_the_match(league):
     alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
     match = league.match(alice, bob)
-    assert league.admin_score(match, games(*[(cara, bob, 1)] * 3)).status_code == 400
+    outsiders = games(*[(cara, bob, 1)] * 3)
+    assert league.admin_score(match, outsiders).status_code == 400
+
+    league.admin_score(match, games(*[(alice, bob, 1)] * 3))
+    url = f'/matches/{match.match_id}/rescore/'
+    assert league.call('PUT', url, league.admin, outsiders).status_code == 400
+
+
+def test_scoring_leaves_upcoming_byes_alone(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match, bye = league.match(alice, bob), league.match(alice, None)
+    assert league.admin_score(match, games(*[(alice, bob, 1)] * 3)).status_code == 200
+    assert bye.player1_rating == alice.rating
+    assert bye.player2_rating is None

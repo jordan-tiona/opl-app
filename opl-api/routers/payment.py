@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 from models import Game, Match, MatchScoreSubmission, Payment, Player, Session, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
+from services.scoring import refresh_upcoming_matches
 
 router = APIRouter(prefix="/payments")
 
@@ -57,6 +58,8 @@ def report_payment(
     if user.player_id not in (db_match.player1_id, db_match.player2_id):
         raise HTTPException(status_code=403, detail="You are not a participant in this match")
 
+    dues = opl_session.dues if opl_session else 10
+
     existing = session.exec(
         select(Payment).where(
             Payment.match_id == match_id,
@@ -67,6 +70,7 @@ def report_payment(
     if existing:
         if existing.status == "confirmed":
             raise HTTPException(status_code=400, detail="Your payment has already been confirmed")
+        existing.amount = dues
         existing.payment_method = body.payment_method
         existing.player_confirmed_at = datetime.utcnow()
         existing.status = "player_pending"
@@ -78,6 +82,7 @@ def report_payment(
     payment = Payment(
         match_id=match_id,
         player_id=user.player_id,
+        amount=dues,
         payment_method=body.payment_method,
         player_confirmed_at=datetime.utcnow(),
         status="player_pending",
@@ -115,18 +120,22 @@ def confirm_payment(
     # Check if both players have confirmed payments and score is confirmed → auto-complete
     db_match = session.get(Match, match_id)
     if db_match and not db_match.completed and db_match.score_status == "confirmed":
-        payments = session.exec(select(Payment).where(Payment.match_id == match_id)).all()
-        confirmed_player_ids = {p.player_id for p in payments if p.status == "confirmed"}
-        both_paid = (
-            db_match.player1_id in confirmed_player_ids
-            and db_match.player2_id in confirmed_player_ids
-        )
-        if both_paid:
+        if _both_players_paid(db_match, session):
             _complete_match_from_submission(match_id, db_match, session)
 
     session.commit()
     session.refresh(payment)
     return payment
+
+
+def _both_players_paid(db_match: Match, session: Session) -> bool:
+    """Return True if an admin has confirmed both players' payments."""
+    payments = session.exec(select(Payment).where(Payment.match_id == db_match.match_id)).all()
+    confirmed_player_ids = {p.player_id for p in payments if p.status == "confirmed"}
+    return (
+        db_match.player1_id in confirmed_player_ids
+        and db_match.player2_id in confirmed_player_ids
+    )
 
 
 def _complete_match_from_submission(match_id: int, db_match: Match, session: Session) -> None:
@@ -188,32 +197,4 @@ def _complete_match_from_submission(match_id: int, db_match: Match, session: Ses
     db_match.completed = True
     session.add(db_match)
 
-    # Update stored ratings on uncompleted matches for both players
-    from sqlalchemy import or_
-    from sqlmodel import select as sm_select
-
-    player1 = session.get(Player, db_match.player1_id)
-    player2 = session.get(Player, db_match.player2_id)
-
-    uncompleted = session.exec(
-        sm_select(Match).where(
-            Match.completed == False,  # noqa: E712
-            Match.deleted == False,  # noqa: E712
-            or_(
-                Match.player1_id == player1.player_id,
-                Match.player2_id == player1.player_id,
-                Match.player1_id == player2.player_id,
-                Match.player2_id == player2.player_id,
-            ),
-        )
-    ).all()
-
-    for m in uncompleted:
-        if m.player1_id == player1.player_id:
-            m.player1_rating = player1.rating
-        if m.player2_id == player1.player_id:
-            m.player2_rating = player1.rating
-        if m.player1_id == player2.player_id:
-            m.player1_rating = player2.rating
-        if m.player2_id == player2.player_id:
-            m.player2_rating = player2.rating
+    refresh_upcoming_matches(session, [db_match.player1_id, db_match.player2_id])

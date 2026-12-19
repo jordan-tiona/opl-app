@@ -78,9 +78,6 @@ def test_who_can_report_a_payment(setup):
     assert league.pay(league.match(alice, bob, league.free), alice).status_code == 400
 
 
-@pytest.mark.xfail(
-    strict=True, reason='only confirm_payment completes a match with dues, and it ran too early'
-)
 def test_match_completes_when_dues_are_paid_before_scoring(setup):
     league, alice, bob, match = setup
     for player in (alice, bob):
@@ -91,7 +88,6 @@ def test_match_completes_when_dues_are_paid_before_scoring(setup):
     assert match.completed is True
 
 
-@pytest.mark.xfail(strict=True, reason='report_payment always records the default of $10')
 def test_payment_amount_is_the_sessions_dues(setup):
     league, alice, _, match = setup
     league.paid.dues = 25
