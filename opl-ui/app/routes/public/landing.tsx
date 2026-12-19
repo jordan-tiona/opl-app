@@ -43,7 +43,7 @@ export const LandingPage: React.FC = () => {
                 <Box
                     alt="Pikes Peak"
                     component="img"
-                    src="/img/pikes-peak.png"
+                    src="/img/pikes-peak.jpg"
                     sx={{
                         width: '100%',
                         display: 'block',
