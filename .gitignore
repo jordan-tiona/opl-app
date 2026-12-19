@@ -424,3 +424,9 @@ fly-db-reset.sh
 *.msix
 *.msm
 *.msp
+
+# Local secrets — never commit
+secrets
+.env
+.env.*
+!.env.example
