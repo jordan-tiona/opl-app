@@ -11,6 +11,7 @@ import {
     Stack,
     Typography,
 } from '@mui/material'
+import { QRCodeSVG } from 'qrcode.react'
 
 import { useMatchPayments, useReportPayment } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
@@ -21,6 +22,27 @@ const VENMO_HANDLE = import.meta.env.VITE_VENMO_HANDLE as string | undefined
 const ZELLE_INFO = import.meta.env.VITE_ZELLE_INFO as string | undefined
 
 const DUES_AMOUNT = 10
+
+// Normalize handles (tolerate optional $/@ prefixes) and build payment URLs.
+const cashTag = CASHAPP_HANDLE?.trim().replace(/^\$/, '')
+const cashAppUrl = cashTag ? `https://cash.app/$${cashTag}/${DUES_AMOUNT}` : undefined
+const venmoUser = VENMO_HANDLE?.trim().replace(/^@/, '')
+const venmoUrl = venmoUser
+    ? `https://venmo.com/${venmoUser}?txn=pay&amount=${DUES_AMOUNT}&note=OPL+Dues`
+    : undefined
+const zelleInfo = ZELLE_INFO?.trim()
+
+/** A scannable QR code on a white tile so it stays readable in dark mode. */
+const QrTile: React.FC<{ value: string; caption: string }> = ({ value, caption }) => (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, my: 1 }}>
+        <Box sx={{ p: 1, bgcolor: '#fff', borderRadius: 1, lineHeight: 0 }}>
+            <QRCodeSVG level="M" marginSize={2} size={148} value={value} />
+        </Box>
+        <Typography color="text.secondary" variant="caption">
+            {caption}
+        </Typography>
+    </Box>
+)
 
 interface PaymentDialogProps {
     open: boolean
@@ -92,14 +114,15 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                 </Typography>
 
                 <Stack spacing={2}>
-                    {CASHAPP_HANDLE && (
+                    {cashAppUrl && (
                         <Box>
                             <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
                                 CashApp
                             </Typography>
+                            <QrTile caption="Scan to pay $10 via CashApp" value={cashAppUrl} />
                             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                                 <Button
-                                    href={`https://cash.app/${CASHAPP_HANDLE}/${DUES_AMOUNT}`}
+                                    href={cashAppUrl}
                                     rel="noopener noreferrer"
                                     size="small"
                                     target="_blank"
@@ -119,14 +142,15 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                         </Box>
                     )}
 
-                    {VENMO_HANDLE && (
+                    {venmoUrl && (
                         <Box>
                             <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
                                 Venmo
                             </Typography>
+                            <QrTile caption="Scan with your phone camera to pay $10 via Venmo" value={venmoUrl} />
                             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                                 <Button
-                                    href={`https://venmo.com/${VENMO_HANDLE}?txn=pay&amount=${DUES_AMOUNT}&note=OPL+Dues`}
+                                    href={venmoUrl}
                                     rel="noopener noreferrer"
                                     size="small"
                                     target="_blank"
@@ -146,14 +170,15 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                         </Box>
                     )}
 
-                    {ZELLE_INFO && (
+                    {zelleInfo && (
                         <Box>
                             <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
                                 Zelle
                             </Typography>
                             <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
-                                Send to: <strong>{ZELLE_INFO}</strong>
+                                Send <strong>${DUES_AMOUNT}</strong> to: <strong>{zelleInfo}</strong>
                             </Typography>
+                            <QrTile caption="Scan to copy the Zelle recipient" value={zelleInfo} />
                             <Button
                                 disabled={reportPayment.isPending}
                                 size="small"
@@ -165,7 +190,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                         </Box>
                     )}
 
-                    {!CASHAPP_HANDLE && !VENMO_HANDLE && !ZELLE_INFO && (
+                    {!cashAppUrl && !venmoUrl && !zelleInfo && (
                         <Typography color="text.secondary" variant="body2">
                             Payment info not configured. Contact the admin.
                         </Typography>
