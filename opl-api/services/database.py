@@ -2,6 +2,8 @@ import os
 
 from sqlmodel import Session, create_engine
 
+import config  # noqa: F401  (loads .env before the env reads below)
+
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///opl_db.db")
 # Fly Postgres uses postgres:// but SQLAlchemy requires postgresql://
 if DATABASE_URL.startswith("postgres://"):
