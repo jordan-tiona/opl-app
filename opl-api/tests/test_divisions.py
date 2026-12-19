@@ -17,13 +17,7 @@ def test_get_divisions_filter_active(client, sample_division):
     # Deactivate the division
     client.put(
         f'/divisions/{sample_division.division_id}/',
-        json={
-            'name': 'Division A',
-            'start_date': '2025-01-01',
-            'end_date': '2025-06-01',
-            'match_time': '19:00',
-            'active': False,
-        },
+        json={'name': 'Division A', 'day_of_week': None, 'active': False},
     )
     response = client.get('/divisions/?active=true')
     assert response.status_code == 200
@@ -49,12 +43,7 @@ def test_get_division_not_found(client):
 def test_create_division(client):
     response = client.post(
         '/divisions/',
-        json={
-            'name': 'Division B',
-            'start_date': '2025-07-01',
-            'end_date': '2025-12-01',
-            'match_time': '20:00',
-        },
+        json={'name': 'Division B', 'day_of_week': 2},
     )
     assert response.status_code == 200
     data = response.json()
@@ -66,13 +55,12 @@ def test_create_division(client):
 def test_update_division(client, sample_division):
     response = client.put(
         f'/divisions/{sample_division.division_id}/',
-        json={
-            'name': 'Division A - Updated',
-        },
+        json={'name': 'Division A - Updated', 'day_of_week': 3, 'active': True},
     )
     assert response.status_code == 200
     data = response.json()
     assert data['name'] == 'Division A - Updated'
+    assert data['day_of_week'] == 3
 
 
 def test_get_division_players(client, sample_division, sample_players):
@@ -84,7 +72,7 @@ def test_get_division_players(client, sample_division, sample_players):
 
 def test_add_player_to_division(client, sample_division):
     # Create a player first
-    player_resp = client.post(
+    client.post(
         '/players/',
         json={
             'first_name': 'Eve',
@@ -96,7 +84,7 @@ def test_add_player_to_division(client, sample_division):
         },
     )
     players = client.get('/players/').json()
-    eve = [p for p in players if p['email'] == 'eve@example.com'][0]
+    eve = next(p for p in players if p['email'] == 'eve@example.com')
 
     response = client.post(f'/divisions/{sample_division.division_id}/players/{eve["player_id"]}/')
     assert response.status_code == 200
@@ -114,36 +102,10 @@ def test_add_player_to_division_duplicate(client, sample_division, sample_player
 
 def test_remove_player_from_division(client, sample_division, sample_players):
     player = sample_players[0]
-    response = client.delete(f'/divisions/{sample_division.division_id}/players/{player.player_id}/')
+    response = client.delete(
+        f'/divisions/{sample_division.division_id}/players/{player.player_id}/'
+    )
     assert response.status_code == 200
 
     players_resp = client.get(f'/divisions/{sample_division.division_id}/players/')
     assert len(players_resp.json()) == 3
-
-
-def test_copy_division(client, sample_division, sample_players):
-    response = client.post(
-        f'/divisions/{sample_division.division_id}/copy/',
-        json={
-            'name': 'Division A - Season 2',
-            'start_date': '2025-07-01',
-            'end_date': '2025-12-01',
-            'match_time': '19:00',
-        },
-    )
-    assert response.status_code == 200
-    new_div = response.json()
-    assert new_div['name'] == 'Division A - Season 2'
-    assert new_div['active'] is True
-
-    # Source division should be inactive
-    source = client.get(f'/divisions/{sample_division.division_id}/').json()
-    assert source['active'] is False
-
-    # New division should have same players
-    new_players = client.get(f'/divisions/{new_div["division_id"]}/players/').json()
-    assert len(new_players) == 4
-
-    # Source division should still have its players
-    old_players = client.get(f'/divisions/{sample_division.division_id}/players/').json()
-    assert len(old_players) == 4

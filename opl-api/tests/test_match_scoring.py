@@ -1,0 +1,142 @@
+"""Admin scoring and rescoring, and what they do to ratings."""
+
+from datetime import timedelta
+
+import pytest
+from sqlmodel import select
+
+from models import Game
+from tests.conftest import games
+from utils import calculate_rating_change
+
+
+def test_scoring_updates_ratings_game_by_game(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob)
+
+    response = league.admin_score(match, games((alice, bob, 3), (alice, bob, 2), (alice, bob, 0)))
+
+    assert response.status_code == 200
+    assert response.json()['completed'] is True
+    assert response.json()['winner_id'] == alice.player_id
+    assert response.json()['loser_id'] == bob.player_id
+    # 23+3, then 21+2, then 20+0, as each game adds experience
+    assert (alice.rating, bob.rating) == (669, 531)
+    assert (alice.games_played, bob.games_played) == (3, 3)
+
+    rows = league.session.exec(select(Game).order_by(Game.game_id)).all()
+    assert [g.winner_rating for g in rows] == [600, 626, 649]
+    assert [g.winner_rating_change for g in rows] == [26, 23, 20]
+
+
+def test_player_two_can_win(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob)
+    league.admin_score(match, games((alice, bob, 1), *[(bob, alice, 1)] * 3))
+    assert (match.winner_id, match.loser_id) == (bob.player_id, alice.player_id)
+
+
+def test_scoring_refreshes_weights_from_current_ratings(league):
+    alice, bob = league.player('Alice', rating=600), league.player('Bob', rating=600)
+    match = league.match(alice, bob)
+    alice.rating = 800
+    league.session.add(alice)
+    league.session.commit()
+
+    league.admin_score(match, games(*[(alice, bob, 1)] * 3))
+
+    assert (match.player1_rating, match.player2_rating) == (800, 600)
+    assert (match.player1_weight, match.player2_weight) == (9, 6)
+
+
+@pytest.mark.parametrize(('alice_wins', 'bob_wins'), [(0, 0), (2, 1), (4, 0), (3, 3), (2, 2)])
+def test_rejects_results_that_are_not_a_race_to_three(league, alice_wins, bob_wins):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob)
+    result = games(*[(alice, bob, 1)] * alice_wins, *[(bob, alice, 1)] * bob_wins)
+
+    assert league.admin_score(match, result).status_code == 400
+    assert match.completed is False
+    assert (alice.rating, bob.rating) == (600, 600)
+
+
+def test_uses_the_race_set_on_the_match(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob, race=5)
+    assert league.admin_score(match, games(*[(alice, bob, 1)] * 3)).status_code == 400
+    assert league.admin_score(match, games(*[(alice, bob, 1)] * 5)).status_code == 200
+
+
+def test_rescore_replays_later_matches(league):
+    """Rescoring must leave ratings as if the right score was entered first."""
+    alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
+    first, second = league.match(alice, bob), league.match(alice, cara)
+
+    league.admin_score(first, games(*[(bob, alice, 4)] * 3))
+    for game in league.session.exec(select(Game)).all():
+        game.played_date -= timedelta(days=7)
+        league.session.add(game)
+    league.session.commit()
+    later = [(cara, alice, 2), (alice, cara, 5), (alice, cara, 1), (alice, cara, 3)]
+    league.admin_score(second, games(*later))
+
+    corrected = [(alice, bob, 4), (bob, alice, 1), (alice, bob, 2), (alice, bob, 0)]
+    url = f'/matches/{first.match_id}/rescore/'
+    response = league.call('PUT', url, league.admin, games(*corrected))
+    assert response.status_code == 200
+    assert response.json()['winner_id'] == alice.player_id
+
+    expected = {p.player_id: [600, 0] for p in (alice, bob, cara)}
+    for winner, loser, balls in corrected + later:
+        w, l = expected[winner.player_id], expected[loser.player_id]  # noqa: E741
+        up, down = calculate_rating_change(w[1], l[1], balls)
+        w[0], l[0] = w[0] + up, l[0] + down
+        w[1], l[1] = w[1] + 1, l[1] + 1
+    actual = {p.player_id: [p.rating, p.games_played] for p in (alice, bob, cara)}
+    assert actual == expected
+
+
+def test_rescore_needs_a_completed_match(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob)
+    url = f'/matches/{match.match_id}/rescore/'
+    response = league.call('PUT', url, league.admin, games(*[(alice, bob, 1)] * 3))
+    assert response.status_code == 400
+
+
+@pytest.mark.xfail(
+    strict=True, reason='update_match filters on "not Match.completed", which is always false'
+)
+def test_scoring_updates_ratings_shown_on_upcoming_matches(league):
+    alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
+    match, upcoming = league.match(alice, bob), league.match(cara, alice)
+    league.admin_score(match, games(*[(alice, bob, 1)] * 3))
+    assert upcoming.player2_rating == alice.rating
+
+
+@pytest.mark.xfail(strict=True, reason='rescore_match does not touch upcoming matches')
+def test_rescoring_updates_ratings_shown_on_upcoming_matches(league):
+    alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
+    match = league.match(alice, bob)
+    league.admin_score(match, games(*[(alice, bob, 1)] * 3))
+    upcoming = league.match(cara, alice)
+    url = f'/matches/{match.match_id}/rescore/'
+    league.call('PUT', url, league.admin, games(*[(bob, alice, 1)] * 3))
+    assert upcoming.player2_rating == alice.rating
+
+
+@pytest.mark.xfail(strict=True, reason='update_match accepts a match that is already completed')
+def test_scoring_twice_does_not_count_twice(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob)
+    result = games(*[(alice, bob, 1)] * 3)
+    league.admin_score(match, result)
+    league.admin_score(match, result)
+    assert alice.games_played == 3
+
+
+@pytest.mark.xfail(strict=True, reason='update_match does not check who played the games')
+def test_rejects_games_by_players_outside_the_match(league):
+    alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
+    match = league.match(alice, bob)
+    assert league.admin_score(match, games(*[(cara, bob, 1)] * 3)).status_code == 400
