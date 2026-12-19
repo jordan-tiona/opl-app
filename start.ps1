@@ -50,7 +50,9 @@ if (-not $ProdApi) {
     Assert-PortFree $ApiPort
 }
 if ($Prod) {
-    Assert-Command fly 'Install it with: winget install Fly-io.flyctl'
+    # The winget package only installs the longer name.
+    $fly = Get-Command fly, flyctl -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $fly) { throw "'flyctl' was not found. Install it with: winget install Fly-io.flyctl" }
     Assert-PortFree $ProxyPort
     $envFile = Join-Path $ApiDir '.env'
     if (-not ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^\s*(export\s+)?DATABASE_URL\s*=' -Quiet))) {
@@ -75,7 +77,7 @@ try {
         # Let opl-api/.env supply DATABASE_URL.
         $env:DATABASE_URL = $null
         Write-Host 'Starting fly proxy to prod DB...'
-        $processes['fly proxy'] = Start-Process fly -ArgumentList "proxy $($ProxyPort):5432 -a csopl-db" -NoNewWindow -PassThru
+        $processes['fly proxy'] = Start-Process $fly.Source -ArgumentList "proxy $($ProxyPort):5432 -a csopl-db" -NoNewWindow -PassThru
         $deadline = (Get-Date).AddSeconds(20)
         while (-not (Get-PortOwner $ProxyPort)) {
             if ($processes['fly proxy'].HasExited -or (Get-Date) -gt $deadline) { throw 'fly proxy did not start.' }

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Windows packages install only the longer name.
+command -v fly >/dev/null || fly() { flyctl "$@"; }
+
 DEPLOY_FLAGS="--remote-only --depot=false"
 
 ENV="${1:-}"

@@ -27,25 +27,34 @@ fi
 
 SEED_ARGS="$*"
 
+# Windows packages install only the longer name.
+command -v fly >/dev/null || fly() { flyctl "$@"; }
+
+# Windows may have a python3 that only opens the Microsoft Store. Its real Python
+# ends lines with \r\n, so the \r is stripped below.
+for PYTHON in python3 python; do
+  "$PYTHON" -c '' >/dev/null 2>&1 && break
+done
+
 # Ensure at least one machine is running before we try to SSH in
-MACHINE_ID=$(fly machine list --app "$APP" --json 2>/dev/null | python3 -c "
+MACHINE_ID=$(fly machine list --app "$APP" --json 2>/dev/null | "$PYTHON" -c "
 import json, sys
 machines = json.load(sys.stdin)
 running = next((m['id'] for m in machines if m['state'] == 'started'), None)
 stopped = next((m['id'] for m in machines if m['state'] in ('stopped', 'suspended')), None)
 print(running or stopped or '')
-")
+" | tr -d '\r')
 if [[ -z "$MACHINE_ID" ]]; then
   echo "Error: no machines found for $APP" >&2
   exit 1
 fi
 
-STATE=$(fly machine list --app "$APP" --json 2>/dev/null | python3 -c "
+STATE=$(fly machine list --app "$APP" --json 2>/dev/null | "$PYTHON" -c "
 import json, sys
 machines = json.load(sys.stdin)
 m = next((m for m in machines if m['id'] == '$MACHINE_ID'), None)
 print(m['state'] if m else '')
-")
+" | tr -d '\r')
 
 if [[ "$STATE" != "started" ]]; then
   echo "==> Starting machine $MACHINE_ID..."
