@@ -13,7 +13,6 @@ import {
     Typography,
 } from '@mui/material'
 import type React from 'react'
-import { Link as RouterLink } from 'react-router'
 
 const WEIGHTS = [
     ['0–50', '8–8'],
@@ -103,8 +102,8 @@ export const AboutPage: React.FC = () => {
                         >
                             official BCA one-pocket rules
                         </Link>
-                        . Some divisions play on a set night. In a flexible division, you and your
-                        opponent pick any time from Monday to Sunday of that week.
+                        . There's no set league night. You and your opponent pick any time from
+                        Monday to Sunday of that week.
                     </Text>
                     <Text>
                         Your full schedule is in the app. You can message your opponent there to
@@ -136,40 +135,29 @@ export const AboutPage: React.FC = () => {
 
                 <Section title="Divisions and Sessions">
                     <Text>
-                        Divisions have up to eight players. Over a session you play everyone in your
-                        division twice. If your division has an odd number of players, you'll have a
-                        bye some weeks. Each match is worth up to three points toward the standings:
+                        Divisions usually have around ten players, depending on how many sign up for
+                        the session. Over a session you play everyone in your division twice. If
+                        your division has an odd number of players, you'll have a bye some weeks.
+                        Each match is worth up to three points toward the standings:
                     </Text>
                     <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
                 </Section>
 
                 <Section title="League Dues">
                     <Text>
-                        Dues are $10 per player for each match. Once your scores are confirmed, you
-                        can pay from your profile by Cash App, Venmo or Zelle. A match counts toward
-                        the standings and your rating once the admin has confirmed both players'
-                        dues.
+                        Each player pays league dues for every match (currently $10 per match). Once
+                        your scores are confirmed, you can pay from your profile by Cash App, Venmo
+                        or Zelle. A match counts toward the standings and your rating once the admin
+                        has confirmed both players' dues.
                     </Text>
                 </Section>
 
                 <Section title="End of Session Tournament">
                     <Text>
-                        The top four players in each division are invited to a double-elimination
-                        tournament at the end of the session. All league dues go into its prize
-                        pool.
-                    </Text>
-                </Section>
-
-                <Section title="How to Join">
-                    <Text>
-                        When registration is open, sign up on the{' '}
-                        <Link component={RouterLink} to="/join">
-                            Join page
-                        </Link>
-                        . Use the email address of your Google account, because that's how you'll
-                        sign in once the admin has added you. If you have a question, or want to
-                        hear about the next session, email{' '}
-                        <Link href="mailto:admin@csopl.com">admin@csopl.com</Link>.
+                        The top players in each division are invited to a double-elimination
+                        tournament at the end of the session. The plan is to take the top four from
+                        each division, depending on how many people are playing. All league dues go
+                        into the prize pool.
                     </Text>
                 </Section>
             </Box>
