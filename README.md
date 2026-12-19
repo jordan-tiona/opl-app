@@ -67,6 +67,8 @@ uv run python scripts/init_test_db.py --player-email you@gmail.com friend@gmail.
 
 This script will drop and recreate all tables, create fake players, schedule round-robin matches, and generate games for the earliest half of matches.
 
+The scripts in `opl-api/scripts` refuse to run against anything but SQLite unless you pass `--allow-remote-db`.
+
 ## Fly.io Deployment
 
 Both apps are deployed from the repo root using separate config files.
