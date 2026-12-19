@@ -29,6 +29,15 @@ The UI will be available at http://localhost:5173.
 ./start.sh --prod-api        # prod API only, no local API started
 ```
 
+On Windows, use the PowerShell version (needs Node.js, and uv from `winget install astral-sh.uv`):
+```powershell
+.\start.ps1                  # local API + local DB (scores auto-confirmed)
+.\start.ps1 -NoAutoConfirm   # local API + local DB (real submission flow)
+.\start.ps1 -Prod            # local API + prod DB (requires the fly CLI)
+.\start.ps1 -ProdApi         # prod API only, no local API started
+```
+The local modes of `start.ps1` always use SQLite, even if `opl-api/.env` sets `DATABASE_URL`.
+
 By default, `start.sh` sets `AUTO_CONFIRM_SCORES=true` so you can test the post-match payment flow without needing two accounts. Use `--no-autoconfirm` to test the full scoring flow where both players submit independently and scores are compared.
 
 ## Scripts
