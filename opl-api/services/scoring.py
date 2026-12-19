@@ -1,6 +1,7 @@
-"""Rules shared by the ways a match can be scored."""
+"""Match rules shared by more than one part of the API."""
 
 from collections.abc import Iterable
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_
@@ -11,6 +12,21 @@ from utils import get_match_weight
 
 # Match dates are stored without a time zone and mean local time here.
 LEAGUE_TZ = ZoneInfo('America/Denver')
+
+
+def match_week_bounds(scheduled_date: datetime) -> tuple[datetime, datetime]:
+    """Return the Monday 00:00 and Sunday 23:59:59 of the week containing scheduled_date."""
+    monday = scheduled_date - timedelta(days=scheduled_date.weekday())
+    week_start = monday.replace(hour=0, minute=0, second=0, microsecond=0)
+    week_end = week_start + timedelta(days=6, hours=23, minutes=59, seconds=59)
+    return week_start, week_end
+
+
+def is_match_week(scheduled_date: datetime, weeks_early: int = 0) -> bool:
+    """Whether it is the week of the match, or up to weeks_early before it."""
+    week_start, week_end = match_week_bounds(scheduled_date)
+    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
+    return week_start - timedelta(weeks=weeks_early) <= now <= week_end
 
 
 def refresh_upcoming_matches(session: Session, player_ids: Iterable[int]) -> None:

@@ -146,6 +146,12 @@ fly secrets set -a csopl-api \
   ZELLE_INFO='your-zelle-email-or-phone'
 ```
 
+Emails to players (match reminders, unread chat messages and announcements) need the mail password as a secret. `CSOPL_SMTP_USER`, `CSOPL_SMTP_HOST` and `CSOPL_SMTP_PORT` have defaults in `services/email_service.py`, and links in emails go to `UI_URL` (default `https://www.csopl.com`). Without the password, and always on the demo, reminders and chat emails are not sent:
+
+```bash
+fly secrets set -a csopl-api CSOPL_SMTP_PASSWORD='your-mail-password'
+```
+
 #### Deploy API
 
 ```bash

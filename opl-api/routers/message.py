@@ -235,16 +235,39 @@ def list_messages(
     ]
 
 
+def _get_readable(session: Session, message_id: int, user: User) -> Message:
+    """Get a message the user may read: one sent to them, or any for an admin."""
+    msg = session.get(Message, message_id)
+    if not msg or not (user.is_admin or _is_recipient(session, msg, user.player_id)):
+        raise HTTPException(status_code=404, detail="Message not found")
+    return msg
+
+
+def _is_recipient(session: Session, msg: Message, player_id: int | None) -> bool:
+    if not player_id:
+        return False
+    if msg.recipient_type == "league":
+        return True
+    if msg.recipient_type == "division":
+        query = select(DivisionPlayer).where(
+            DivisionPlayer.division_id == msg.recipient_id,
+            DivisionPlayer.player_id == player_id,
+        )
+    else:
+        query = select(MessageRecipient).where(
+            MessageRecipient.message_id == msg.message_id,
+            MessageRecipient.player_id == player_id,
+        )
+    return session.exec(query).first() is not None
+
+
 @router.get("/{message_id}/")
 def get_message(
     message_id: int,
     session: Session = Depends(get_session),
-    _user: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
-    msg = session.get(Message, message_id)
-    if not msg:
-        raise HTTPException(status_code=404, detail="Message not found")
-    return msg
+    return _get_readable(session, message_id, user)
 
 
 @router.put("/{message_id}/read/")
@@ -256,9 +279,7 @@ def mark_read(
     if not user.player_id:
         raise HTTPException(status_code=400, detail="No player linked to this user")
 
-    msg = session.get(Message, message_id)
-    if not msg:
-        raise HTTPException(status_code=404, detail="Message not found")
+    _get_readable(session, message_id, user)
 
     recipient = session.exec(
         select(MessageRecipient).where(

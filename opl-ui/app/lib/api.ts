@@ -18,6 +18,9 @@ import type {
     User,
     Message,
     MessageInput,
+    MatchChat,
+    MatchChatSummary,
+    MatchMessage,
 } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
@@ -272,6 +275,24 @@ export const api = {
         delete: (id: number): Promise<void> =>
             fetchJson(`${API_BASE}/messages/${id}/`, {
                 method: 'DELETE',
+            }),
+    },
+
+    matchChats: {
+        list: (): Promise<MatchChatSummary[]> => fetchJson(`${API_BASE}/match-messages/`),
+
+        get: (matchId: number): Promise<MatchChat> =>
+            fetchJson(`${API_BASE}/match-messages/${matchId}/`),
+
+        send: (matchId: number, body: string): Promise<MatchMessage> =>
+            fetchJson(`${API_BASE}/match-messages/${matchId}/`, {
+                method: 'POST',
+                body: JSON.stringify({ body }),
+            }),
+
+        markRead: (matchId: number, upTo: number): Promise<void> =>
+            fetchJson(`${API_BASE}/match-messages/${matchId}/read/?up_to=${upTo}`, {
+                method: 'PUT',
             }),
     },
 

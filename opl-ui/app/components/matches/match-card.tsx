@@ -18,6 +18,7 @@ import { getMatchWeight, isAwaitingDues, isPastDue } from '~/lib/utils'
 
 import { GameRecorder } from './game-recorder'
 import { GameResults } from './game-results'
+import { MatchChatButton } from './match-chat-button'
 import { PaymentStatus } from './payment-status'
 
 function formatDate(dateString: string, isWeekly: boolean): string {
@@ -242,6 +243,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                 ) : null}
 
                                 {expanded && <PaymentStatus match={match} players={players} />}
+                                <MatchChatButton matchId={match.match_id} />
                             </>
                         )}
                     </CardContent>

@@ -65,6 +65,9 @@ def init_players_table(num_players: int, player_emails: list[str]):
                 phone=p["phone"],
                 email=p["email"],
                 games_played=0,
+                # Made-up addresses: never email them.
+                email_notifications=False,
+                match_reminders=False,
             )
             session.add(player)
             session.flush()

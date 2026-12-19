@@ -39,6 +39,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router'
 
 import { useAuth } from '../../lib/auth'
+import { takeReturnPath } from '../../lib/return-path'
 import { useSnackbar } from '../../lib/snackbar'
 
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
@@ -135,7 +136,7 @@ export const PublicLayout: React.FC = () => {
                 const result = await demoLogin(role)
 
                 if (result.success && result.user) {
-                    navigate(result.user.is_admin ? '/dashboard' : '/profile')
+                    navigate(takeReturnPath() ?? (result.user.is_admin ? '/dashboard' : '/profile'))
                 } else if (result.error) {
                     showSnackbar(result.error, 'error')
                 }
@@ -151,7 +152,7 @@ export const PublicLayout: React.FC = () => {
             const result = await login(response)
 
             if (result.success && result.user) {
-                navigate(result.user.is_admin ? '/dashboard' : '/profile')
+                navigate(takeReturnPath() ?? (result.user.is_admin ? '/dashboard' : '/profile'))
             } else if (result.error) {
                 showSnackbar(result.error, 'error')
             }

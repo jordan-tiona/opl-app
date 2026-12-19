@@ -29,7 +29,7 @@ import {
 import { useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '~/lib/auth'
-import { useMessages } from '~/lib/react-query'
+import { useMatchChats, useMessages } from '~/lib/react-query'
 
 export const DRAWER_WIDTH = 240
 
@@ -65,7 +65,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }: SidebarProps)
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
     const { data: messages } = useMessages()
-    const hasUnread = messages?.some((m) => !m.is_read) ?? false
+    const { data: chats } = useMatchChats()
+    const hasUnread =
+        !!messages?.some((m) => !m.is_read) || !!chats?.some((c) => c.unread_count > 0)
     const navItems = user?.is_admin ? adminNavItems : playerNavItems
 
     const isActive = (path: string) => {

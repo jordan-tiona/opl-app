@@ -27,7 +27,9 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 import Markdown from 'react-markdown'
+import { useSearchParams } from 'react-router'
 
+import { MatchChatDialog, MatchChatList } from '~/components/messages'
 import { useAuth } from '~/lib/auth'
 import {
     useCreateMessage,
@@ -46,6 +48,9 @@ export const MessageCenter: React.FC = () => {
     const { user } = useAuth()
     const [expandedId, setExpandedId] = useState<number | null>(null)
     const [composeOpen, setComposeOpen] = useState(false)
+    // In the URL so that emails can link to a chat.
+    const [searchParams, setSearchParams] = useSearchParams()
+    const chatMatchId = Number(searchParams.get('match')) || null
 
     const handleToggle = (messageId: number, isRead: boolean) => {
         if (expandedId === messageId) {
@@ -92,6 +97,25 @@ export const MessageCenter: React.FC = () => {
                     </Button>
                 )}
             </Box>
+
+            {user?.player_id && (
+                <>
+                    <Typography sx={{ mb: 1 }} variant="h6">
+                        Match Chats
+                    </Typography>
+                    <MatchChatList onOpen={(id) => setSearchParams({ match: String(id) })} />
+                    <Typography sx={{ mt: 4, mb: 1 }} variant="h6">
+                        Announcements
+                    </Typography>
+                </>
+            )}
+            {chatMatchId && (
+                <MatchChatDialog
+                    key={chatMatchId}
+                    matchId={chatMatchId}
+                    onClose={() => setSearchParams({}, { replace: true })}
+                />
+            )}
 
             {!messages?.length && <Typography color="text.secondary">No messages yet.</Typography>}
 

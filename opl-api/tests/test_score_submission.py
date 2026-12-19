@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 import pytest
 from sqlmodel import Session, select
 
-import routers.match
 import services.scheduler
+import services.scoring
 from models import Match, MatchScoreSubmission, MessageRecipient
 from services.scoring import LEAGUE_TZ
 from tests.conftest import games
@@ -113,7 +113,7 @@ def freeze(monkeypatch, moment):
         def now(cls, tz=None):
             return moment.replace(tzinfo=LEAGUE_TZ).astimezone(tz)
 
-    monkeypatch.setattr(routers.match, 'datetime', Frozen)
+    monkeypatch.setattr(services.scoring, 'datetime', Frozen)
 
 
 @pytest.mark.parametrize(

@@ -10,6 +10,6 @@ class Player(SQLModel, table=True):
     games_played: int = Field(default=0)
     phone: str
     email: str
-    email_notifications: bool = Field(default=False)
-    match_reminders: bool = Field(default=False)
+    email_notifications: bool = Field(default=True)
+    match_reminders: bool = Field(default=True)
     deleted: bool = Field(default=False)

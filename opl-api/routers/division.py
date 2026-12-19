@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from models import Division, DivisionPlayer, Match, Player, User
+from routers.player import hide_contact_info
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 
@@ -80,7 +81,7 @@ def update_division(division_id: int, body: DivisionUpdate, session: Session = D
 
 
 @router.get("/{division_id}/players/", response_model=list)
-def get_division_players(division_id: int, session: Session = Depends(get_session), _user: User = Depends(get_current_user)):
+def get_division_players(division_id: int, session: Session = Depends(get_session), user: User = Depends(get_current_user)):
     division = session.get(Division, division_id)
     if not division or division.deleted:
         raise HTTPException(status_code=404, detail="Division not found")
@@ -91,7 +92,7 @@ def get_division_players(division_id: int, session: Session = Depends(get_sessio
         .where(DivisionPlayer.division_id == division_id)
         .where(Player.deleted == False)  # noqa: E712
     ).all()
-    return players
+    return [hide_contact_info(p, user) for p in players]
 
 
 @router.post("/{division_id}/players/{player_id}/", response_model=DivisionPlayer)

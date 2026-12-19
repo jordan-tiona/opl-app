@@ -20,6 +20,7 @@ export { useGames } from './games'
 export { useScores } from './scores'
 
 // Message hooks
+export { useMatchChats, useMatchChat, useSendMatchMessage, useMarkMatchChatRead } from './match-chats'
 export { useMessages, useMessage, useCreateMessage, useMarkMessageRead, useDeleteMessage } from './messages'
 
 // Score submission hooks

@@ -147,6 +147,31 @@ export interface MessageInput {
     send_email?: boolean
 }
 
+export interface MatchMessage {
+    message_id: number
+    sender_id: number
+    body: string
+    created_at: string
+}
+
+/** The chat between the two players in a match. */
+export interface MatchChat {
+    match_id: number
+    scheduled_date: string
+    players: { player_id: number; name: string }[]
+    is_open: boolean
+    messages: MatchMessage[]
+}
+
+export interface MatchChatSummary {
+    match_id: number
+    scheduled_date: string
+    opponent_name: string
+    last_message: string
+    last_message_at: string
+    unread_count: number
+}
+
 export interface User {
     user_id: number
     email: string

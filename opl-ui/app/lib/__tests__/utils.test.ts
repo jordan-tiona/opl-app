@@ -1,5 +1,5 @@
 import type { Match } from '~/lib/types'
-import { getMatchWeight, isAwaitingDues, isMatchWeek, isPastDue } from '~/lib/utils'
+import { formatMatchWeek, getMatchWeight, isAwaitingDues, isChatOpen, isMatchWeek, isPastDue } from '~/lib/utils'
 
 describe('getMatchWeight', () => {
     it('returns [8, 8] for equal ratings', () => {
@@ -72,6 +72,18 @@ describe('match week', () => {
     it('makes an unplayed match past due only after Sunday', () => {
         expect(isPastDue(match(), at(17, 12))).toBe(false)
         expect(isPastDue(match(), at(21, 0))).toBe(true)
+    })
+
+    it('opens the chat from the Monday before until the end of the match week', () => {
+        expect(isChatOpen(match(), at(6, 23))).toBe(false)
+        expect(isChatOpen(match(), at(7, 0))).toBe(true)
+        expect(isChatOpen(match(), at(20, 23))).toBe(true)
+        expect(isChatOpen(match(), at(21, 0))).toBe(false)
+        expect(isChatOpen(match({ is_bye: true }), at(15, 0))).toBe(false)
+    })
+
+    it('names the week after its Monday', () => {
+        expect(formatMatchWeek('2026-12-20T19:00:00')).toBe('Week of Dec 14')
     })
 
     it('never makes a match waiting for dues past due', () => {
