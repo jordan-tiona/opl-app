@@ -21,7 +21,7 @@ import { useState } from 'react'
 
 import { useGames } from '~/lib/react-query'
 import type { Match, Player } from '~/lib/types'
-import { getMatchWeight } from '~/lib/utils'
+import { formatMatchWeek, getMatchWeight } from '~/lib/utils'
 
 import { MatchGamesDetail } from './'
 
@@ -94,7 +94,9 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                         minute: '2-digit',
                         hour12: true,
                     })
-                    const formattedDate = `${datePart} at ${timePart}`
+                    const formattedDate = match.is_weekly
+                        ? formatMatchWeek(match.scheduled_date)
+                        : `${datePart} at ${timePart}`
                     const [p1Weight, p2Weight] = match.is_bye
                         ? [null, null]
                         : match.completed
@@ -235,7 +237,9 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                             minute: '2-digit',
                             hour12: true,
                         })
-                        const formattedDate = `${datePart} at ${timePart}`
+                        const formattedDate = match.is_weekly
+                            ? formatMatchWeek(match.scheduled_date)
+                            : `${datePart} at ${timePart}`
                         const [p1Weight, p2Weight] = match.is_bye
                             ? [null, null]
                             : match.completed
