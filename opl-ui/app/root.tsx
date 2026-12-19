@@ -7,9 +7,13 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse }
 
 import type { Route } from './+types/root'
 import { AuthProvider } from './lib/auth'
+import { pageMeta } from './lib/meta'
 import { SnackbarProvider } from './lib/snackbar'
 import { theme } from './theme'
 import './app.css'
+
+// Pages without their own title use this one
+export const meta: Route.MetaFunction = () => pageMeta('CSOPL - Colorado Springs One Pocket League')
 
 const queryClient = new QueryClient({
     defaultOptions: {
