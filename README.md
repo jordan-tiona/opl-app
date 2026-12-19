@@ -127,6 +127,8 @@ The scripts in `opl-api/scripts` refuse to run against anything but SQLite unles
 
 Both apps are deployed from the repo root using separate config files.
 
+On Windows, `winget install Fly-io.flyctl` installs the CLI as `flyctl` only, so type that instead of `fly` in the commands below. The scripts accept either name.
+
 #### API Secrets
 
 ```bash
