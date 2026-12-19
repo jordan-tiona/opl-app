@@ -40,6 +40,9 @@ function Assert-PortFree($Port) {
 
 # --- Checks ---
 Assert-Command node 'Install Node.js.'
+# Use the path's real casing. From 'D:\projects' when the folder is 'D:\Projects',
+# vite-tsconfig-paths fails to resolve '~/' imports.
+$UiDir = node -e "process.stdout.write(require('fs').realpathSync.native(process.argv[1]))" $UiDir
 if (-not (Test-Path (Join-Path $UiDir 'node_modules'))) { throw "Run 'yarn install' in opl-ui first." }
 Assert-PortFree $UiPort
 if (-not $ProdApi) {
