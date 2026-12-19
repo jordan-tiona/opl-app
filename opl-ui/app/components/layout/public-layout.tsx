@@ -53,7 +53,7 @@ const isInAppBrowser = () => {
 const navItems = [
     { label: 'Home', path: '/' },
     { label: 'About CSOPL', path: '/about' },
-    { label: 'Join CSOPL', path: '/join' },
+    // Add { label: 'Join CSOPL', path: '/join' } when registration opens (see routes.ts)
 ]
 
 const adminNavItems = [

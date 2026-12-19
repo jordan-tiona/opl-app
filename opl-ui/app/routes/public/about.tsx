@@ -157,7 +157,7 @@ export const AboutPage: React.FC = () => {
                         The top players in each division are invited to a double-elimination
                         tournament at the end of the session. The plan is to take the top four from
                         each division, depending on how many people are playing. All league dues go
-                        into the prize pool.
+                        into the prize pool, which adds up to thousands of dollars.
                     </Text>
                 </Section>
             </Box>
