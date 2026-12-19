@@ -20,6 +20,8 @@ export const queryKeys = {
     scores: (sessionId: number) => ['scores', sessionId] as const,
     messages: ['messages'] as const,
     message: (id: number) => ['messages', id] as const,
+    matchChats: ['match-chats'] as const,
+    matchChat: (matchId: number) => ['match-chats', matchId] as const,
     scoreSubmission: (matchId: number) => ['score-submission', matchId] as const,
     paymentMethods: ['payments', 'methods'] as const,
     payments: (matchId: number) => ['payments', matchId] as const,

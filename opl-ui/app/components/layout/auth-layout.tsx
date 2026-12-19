@@ -10,10 +10,11 @@ import {
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { useAuth } from '~/lib/auth'
+import { saveReturnPath } from '~/lib/return-path'
 
 import { Sidebar } from './sidebar'
 
@@ -27,6 +28,12 @@ export const AuthLayout: React.FC = () => {
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const location = useLocation()
+
+    useEffect(() => {
+        if (!loading && !user) {
+            saveReturnPath(location.pathname + location.search)
+        }
+    }, [loading, user, location])
 
     if (loading) {
         return (

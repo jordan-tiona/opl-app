@@ -1,4 +1,5 @@
 import os
+from html import escape
 
 import markdown
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
@@ -18,18 +19,37 @@ conf = ConnectionConfig(
 fm = FastMail(conf)
 
 
+# Where the links in emails point.
+UI_URL = os.environ.get('UI_URL', 'https://www.csopl.com').rstrip('/')
+
+
+def player_emails_enabled() -> bool:
+    """Whether to send automatic emails to players: never from the demo or an unconfigured setup."""
+    demo = os.environ.get('DEMO_MODE', '').lower() == 'true'
+    return bool(os.environ.get('CSOPL_SMTP_PASSWORD')) and not demo
+
+
 async def send_email(to: list[str], subject: str, body: str) -> None:
     """Send an HTML email. Body is markdown that gets rendered to HTML."""
-    if not to:
-        return
-    html = markdown.markdown(body)
-    message = MessageSchema(
-        subject=subject,
-        recipients=to,
-        body=html,
-        subtype=MessageType.html,
-    )
-    await fm.send_message(message)
+    await send_html_email(to, subject, markdown.markdown(body))
+
+
+async def send_html_email(to: list[str], subject: str, html: str) -> None:
+    """Send each address its own copy, so recipients never see each other's addresses."""
+    error = None
+    for address in to:
+        message = MessageSchema(
+            subject=subject,
+            recipients=[address],
+            body=html,
+            subtype=MessageType.html,
+        )
+        try:
+            await fm.send_message(message)
+        except Exception as e:  # one bad address must not stop the rest
+            error = e
+    if error:
+        raise error
 
 
 async def send_match_reminder(
@@ -37,21 +57,49 @@ async def send_match_reminder(
     player_name: str,
     opponent_name: str,
     opponent_rating: int,
-    player_weight: int,
-    match_time: str,
-    scheduled_date: str,
+    weight: str,
+    when: str,
+    match_id: int,
 ) -> None:
-    """Send a match reminder email to a single player."""
+    """Tell a player who they play, the opponent's rating and the weight of the match."""
     body = f"""# Match Reminder
 
-Hi {player_name},
+Hi {escape(player_name)},
 
-You have a match scheduled for **today** ({scheduled_date}) at {match_time}:
+You have a match {when}:
 
-vs. {opponent_name} ({opponent_rating}) | **{player_weight}**
+vs. {escape(opponent_name)} ({opponent_rating}) | Weight: **{weight}**
+
+[Message your opponent]({UI_URL}/messages?match={match_id})
 
 Good luck!
 
 — CSOPL
 """
     await send_email([player_email], 'Match Reminder - CSOPL', body)
+
+
+async def send_chat_notification(
+    player_email: str,
+    player_name: str,
+    sender_name: str,
+    messages: list[str],
+    week: str,
+    match_id: int,
+) -> None:
+    """Email a player the chat messages they haven't read yet."""
+    # Built as HTML, not markdown, so nothing a player types can become a link or image.
+    quotes = ''.join(
+        '<blockquote style="margin: 8px 0; padding-left: 12px; border-left: 3px solid #ccc">'
+        + escape(text).replace('\n', '<br>')
+        + '</blockquote>'
+        for text in messages
+    )
+    html = f"""<p>Hi {escape(player_name)},</p>
+<p>{escape(sender_name)} sent you a message about your match the week of {week}:</p>
+{quotes}
+<p><a href="{UI_URL}/messages?match={match_id}">Read and reply</a></p>
+<p>Please reply on the site, not to this email. You can turn off email notifications
+on your profile.</p>
+<p>— CSOPL</p>"""
+    await send_html_email([player_email], f'New message from {sender_name} - CSOPL', html)

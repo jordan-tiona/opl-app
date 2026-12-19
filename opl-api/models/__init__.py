@@ -1,6 +1,7 @@
 from models.division import Division, DivisionPlayer
 from models.game import Game
 from models.match import Match
+from models.match_message import MatchMessage
 from models.message import Message, MessageRecipient
 from models.payment import Payment
 from models.player import Player
@@ -13,6 +14,7 @@ __all__ = [
     "DivisionPlayer",
     "Game",
     "Match",
+    "MatchMessage",
     "MatchScoreSubmission",
     "ScoreSubmissionResponse",
     "Message",

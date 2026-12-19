@@ -71,6 +71,20 @@ export const isMatchWeek = (scheduledDate: string, now = new Date()): boolean =>
     return now >= monday && now <= sunday
 }
 
+/** Chats open the week before the match, so one early in the week can still be arranged. */
+export const isChatOpen = (match: Match, now = new Date()): boolean => {
+    const [opens, closes] = getMatchWeek(match.scheduled_date)
+
+    opens.setDate(opens.getDate() - 7)
+
+    return !match.is_bye && now >= opens && now <= closes
+}
+
+/** e.g. "Week of Dec 14" */
+export const formatMatchWeek = (scheduledDate: string): string =>
+    'Week of ' +
+    getMatchWeek(scheduledDate)[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
 /** Played and agreed on, but not official until both players' dues are confirmed. */
 export const isAwaitingDues = (match: Match): boolean =>
     !match.completed && match.score_status === 'confirmed'

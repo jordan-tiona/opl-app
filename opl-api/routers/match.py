@@ -10,7 +10,7 @@ from sqlmodel import Session, SQLModel, select
 from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Player, ScoreSubmissionResponse, Session, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
-from services.scoring import LEAGUE_TZ, refresh_upcoming_matches
+from services.scoring import is_match_week, match_week_bounds, refresh_upcoming_matches
 
 
 class GameInput(SQLModel):
@@ -416,14 +416,6 @@ def _validate_games_for_race(games: list[GameInput], race: int) -> None:
         )
 
 
-def _match_week_bounds(scheduled_date: datetime) -> tuple[datetime, datetime]:
-    """Return the Monday 00:00 and Sunday 23:59:59 of the week containing scheduled_date."""
-    monday = scheduled_date - timedelta(days=scheduled_date.weekday())
-    week_start = monday.replace(hour=0, minute=0, second=0, microsecond=0)
-    week_end = week_start + timedelta(days=6, hours=23, minutes=59, seconds=59)
-    return week_start, week_end
-
-
 @router.get("/{match_id}/score/", response_model=ScoreSubmissionResponse)
 def get_match_score(
     match_id: int,
@@ -478,9 +470,8 @@ def submit_match_score(
         raise HTTPException(status_code=400, detail=f"Score is already {db_match.score_status}")
 
     # Enforce scoring window: Mon–Sun of the match week
-    week_start, week_end = _match_week_bounds(db_match.scheduled_date)
-    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None)
-    if not (week_start <= now <= week_end):
+    if not is_match_week(db_match.scheduled_date):
+        week_start, week_end = match_week_bounds(db_match.scheduled_date)
         raise HTTPException(
             status_code=400,
             detail=f"Match scoring is only available during the week of the match "

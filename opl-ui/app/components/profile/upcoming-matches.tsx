@@ -1,3 +1,4 @@
+import ChatIcon from '@mui/icons-material/Chat'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import EditIcon from '@mui/icons-material/Edit'
 import ErrorIcon from '@mui/icons-material/Error'
@@ -7,6 +8,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import ScheduleIcon from '@mui/icons-material/Schedule'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import {
+    Badge,
     Box,
     Card,
     CardContent,
@@ -29,8 +31,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { PaymentDialog } from '~/components/matches/payment-dialog'
+import { MatchChatDialog } from '~/components/messages'
+import { useMatchChats } from '~/lib/react-query'
 import type { Match, Payment, Player, Session } from '~/lib/types'
-import { getMatchWeight, isMatchWeek } from '~/lib/utils'
+import { getMatchWeight, isChatOpen, isMatchWeek } from '~/lib/utils'
 
 interface UpcomingMatchesProps {
     matches: Match[]
@@ -70,6 +74,8 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const navigate = useNavigate()
     const [paymentDialogMatch, setPaymentDialogMatch] = useState<Match | null>(null)
+    const [chatMatchId, setChatMatchId] = useState<number | null>(null)
+    const { data: chats } = useMatchChats()
 
     const getPlayerById = (id: number | null) => players?.find((p) => p.player_id === id)
 
@@ -98,6 +104,19 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
 
         return (
             <Stack alignItems="center" direction="row" gap={0.5}>
+                {isChatOpen(match) && (
+                    <Tooltip title="Message Opponent">
+                        <IconButton size="small" onClick={() => setChatMatchId(match.match_id)}>
+                            <Badge
+                                color="error"
+                                invisible={!chats?.some((c) => c.match_id === match.match_id && c.unread_count > 0)}
+                                variant="dot"
+                            >
+                                <ChatIcon fontSize="small" />
+                            </Badge>
+                        </IconButton>
+                    </Tooltip>
+                )}
                 {getScoreIcon(match.score_status)}
                 {getPaymentIcon(myPayment)}
                 {canScore && (
@@ -144,15 +163,22 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
         )
     }
 
-    const dialogs = paymentDialogMatch ? (
-        <PaymentDialog
-            currentPlayer={player}
-            dues={getSessionDues(paymentDialogMatch)}
-            match={paymentDialogMatch}
-            open={!!paymentDialogMatch}
-            onClose={() => setPaymentDialogMatch(null)}
-        />
-    ) : null
+    const dialogs = (
+        <>
+            {paymentDialogMatch && (
+                <PaymentDialog
+                    open
+                    currentPlayer={player}
+                    dues={getSessionDues(paymentDialogMatch)}
+                    match={paymentDialogMatch}
+                    onClose={() => setPaymentDialogMatch(null)}
+                />
+            )}
+            {chatMatchId && (
+                <MatchChatDialog matchId={chatMatchId} onClose={() => setChatMatchId(null)} />
+            )}
+        </>
+    )
 
     if (isMobile) {
         return (
