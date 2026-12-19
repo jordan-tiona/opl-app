@@ -465,6 +465,66 @@ def get_match_score(
     )
 
 
+@router.get("/{match_id}/submissions/", response_model=list[MatchScoreSubmission])
+def get_score_submissions(
+    match_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """Both players' submitted scores, so an admin can settle a dispute."""
+    return session.exec(
+        select(MatchScoreSubmission)
+        .where(MatchScoreSubmission.match_id == match_id)
+        .order_by(MatchScoreSubmission.submission_id)
+    ).all()
+
+
+@router.put("/{match_id}/submissions/{submission_id}/accept/", response_model=Match)
+def accept_score_submission(
+    match_id: int,
+    submission_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """Confirm one player's scores. The match then waits for dues as usual."""
+    db_match = session.exec(
+        select(Match).where(Match.match_id == match_id).with_for_update()
+    ).first()
+    if not db_match or db_match.deleted:
+        raise HTTPException(status_code=404, detail="Match not found")
+    if db_match.completed or db_match.score_status == "confirmed":
+        raise HTTPException(status_code=400, detail="This match already has a confirmed score")
+
+    submissions = session.exec(
+        select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
+    ).all()
+    if submission_id not in {s.submission_id for s in submissions}:
+        raise HTTPException(status_code=404, detail="Score not found. It may have been resubmitted.")
+
+    for submission in submissions:
+        accepted = submission.submission_id == submission_id
+        submission.status = "confirmed" if accepted else "rejected"
+        session.add(submission)
+    db_match.score_status = "confirmed"
+    db_match.incompleted = False
+    session.add(db_match)
+    _complete_if_dues_settled(db_match, session)
+
+    session.commit()
+    session.refresh(db_match)
+    return db_match
+
+
+def _complete_if_dues_settled(db_match: Match, session: Session) -> None:
+    """Complete a match with a confirmed score, unless it is still waiting for dues."""
+    from routers.payment import _both_players_paid, _complete_match_from_submission
+
+    opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
+    no_dues = opl_session is not None and opl_session.dues == 0
+    if no_dues or _both_players_paid(db_match, session):
+        _complete_match_from_submission(db_match.match_id, db_match, session)
+
+
 @router.post("/{match_id}/score/", response_model=ScoreSubmissionResponse)
 def submit_match_score(
     match_id: int,
@@ -539,12 +599,7 @@ def submit_match_score(
             opp_sub.status = "confirmed"
             session.add(opp_sub)
         session.add(db_match)
-
-        opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
-        from routers.payment import _both_players_paid, _complete_match_from_submission
-        no_dues = opl_session is not None and opl_session.dues == 0
-        if no_dues or _both_players_paid(db_match, session):
-            _complete_match_from_submission(db_match.match_id, db_match, session)
+        _complete_if_dues_settled(db_match, session)
 
     elif opp_sub:
         # Both submitted but scores differ — flag for review

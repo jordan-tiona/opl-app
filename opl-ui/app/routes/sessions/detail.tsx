@@ -15,6 +15,7 @@ import {
     Chip,
     CircularProgress,
     FormControlLabel,
+    FormHelperText,
     IconButton,
     Paper,
     Stack,
@@ -46,6 +47,7 @@ import {
 } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
 import type { Session } from '~/lib/types'
+import { isValidDues } from '~/lib/utils'
 
 export const SessionDetailPage: React.FC = () => {
     const { id } = useParams()
@@ -176,7 +178,7 @@ export const SessionDetailPage: React.FC = () => {
                         </Button>
                     )}
                     <Button
-                        disabled={!hasChanges || updateSession.isPending}
+                        disabled={!hasChanges || updateSession.isPending || !isValidDues(formData.dues ?? 0)}
                         startIcon={<SaveIcon />}
                         variant="contained"
                         onClick={handleSave}
@@ -201,9 +203,11 @@ export const SessionDetailPage: React.FC = () => {
                         />
                         <TextField
                             fullWidth
+                            error={!isValidDues(formData.dues ?? 0)}
+                            helperText="Whole dollars, per player for each match"
                             label="Dues ($)"
                             name="dues"
-                            slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
+                            slotProps={{ htmlInput: { min: 0, step: 1 } }}
                             type="number"
                             value={formData.dues ?? 0}
                             onChange={handleInputChange}
@@ -269,6 +273,26 @@ export const SessionDetailPage: React.FC = () => {
                                 label="Update scheduled (uncompleted) matches to reflect new time"
                             />
                         )}
+                        <Box>
+                            <FormControlLabel
+                                control={
+                                    <Switch
+                                        checked={formData.active ?? true}
+                                        onChange={(e) => {
+                                            const active = e.target.checked
+
+                                            setFormData((prev) => ({ ...prev, active }))
+                                            setHasChanges(true)
+                                        }}
+                                    />
+                                }
+                                label="Active"
+                            />
+                            <FormHelperText sx={{ mt: 0 }}>
+                                Turn this off when the session is over. It moves to Past Sessions and
+                                no longer shows in standings.
+                            </FormHelperText>
+                        </Box>
                     </Box>
                 </CardContent>
             </Card>

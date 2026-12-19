@@ -17,6 +17,7 @@ import {
 } from '@mui/material'
 import { useMemo } from 'react'
 
+import { DisputedMatches } from '~/components/matches'
 import { useDivisionPlayers, useDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
 import type { Session } from '~/lib/types'
 
@@ -181,6 +182,11 @@ export const Dashboard: React.FC = () => {
                     />
                 </Grid>
             </Grid>
+
+            {players &&
+                sessions?.map((session) => (
+                    <DisputedMatches key={session.session_id} players={players} session={session} />
+                ))}
 
             {sessions && sessions.length > 0 && divisions && divisions.length > 0 && (
                 <Box sx={{ mt: 4 }}>

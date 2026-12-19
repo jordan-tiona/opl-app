@@ -40,7 +40,7 @@ export interface MatchScoreSubmission {
     games_json: string
     submitted_at: string
     needs_review_since: string | null
-    status: 'pending' | 'confirmed' | 'needs_review' | 'disputed'
+    status: 'pending' | 'confirmed' | 'needs_review' | 'disputed' | 'rejected'
 }
 
 export interface ScoreSubmissionResponse {

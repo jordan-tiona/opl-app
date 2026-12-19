@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import { useCreateSession } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
 import type { SessionInput } from '~/lib/types'
+import { isValidDues } from '~/lib/utils'
 
 const initialFormState: SessionInput = {
     name: '',
@@ -72,9 +73,11 @@ export const AddSessionDialog: React.FC<AddSessionDialogProps> = ({
                     />
                     <TextField
                         fullWidth
+                        error={!isValidDues(formData.dues)}
+                        helperText="Whole dollars, per player for each match"
                         label="Dues ($)"
                         name="dues"
-                        slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
+                        slotProps={{ htmlInput: { min: 0, step: 1 } }}
                         type="number"
                         value={formData.dues}
                         onChange={handleInputChange}
@@ -111,7 +114,8 @@ export const AddSessionDialog: React.FC<AddSessionDialogProps> = ({
                 <Button
                     disabled={
                         createSession.isPending ||
-                        !formData.name
+                        !formData.name ||
+                        !isValidDues(formData.dues)
                     }
                     variant="contained"
                     onClick={handleSubmit}

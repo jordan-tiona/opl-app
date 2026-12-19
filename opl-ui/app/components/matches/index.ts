@@ -1,3 +1,4 @@
+export { DisputedMatches } from './disputed-matches'
 export { GameRecorder } from './game-recorder'
 export { GameResults } from './game-results'
 export { MatchAccordion } from './match-accordion'

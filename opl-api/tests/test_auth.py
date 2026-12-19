@@ -27,6 +27,8 @@ ADMIN_ONLY = [
     ('PUT', '/matches/{match}/', []),
     ('PUT', '/matches/{match}/rescore/', []),
     ('PATCH', '/matches/{match}/incompleted/', None),
+    ('GET', '/matches/{match}/submissions/', None),
+    ('PUT', '/matches/{match}/submissions/1/accept/', None),
     ('DELETE', '/matches/{match}/', None),
     ('PATCH', '/payments/{match}/{player}/confirm/', None),
 ]

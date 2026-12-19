@@ -18,6 +18,7 @@ import {
     TableHead,
     TableRow,
     Typography,
+    alpha,
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -26,7 +27,7 @@ import { DRAWER_WIDTH } from '~/components/layout/sidebar'
 import { useMatchScoreSubmission, useSubmitMatchScore } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
 import type { GameInput, Match, Player } from '~/lib/types'
-import { getMatchWeight } from '~/lib/utils'
+import { getMatchWeight, parseUtc } from '~/lib/utils'
 
 import { GameStepper, type GameScore } from './game-stepper'
 
@@ -240,7 +241,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                         return (
                             <TableRow
                                 key={i}
-                                sx={differ ? { backgroundColor: 'warning.main', opacity: 0.15 } : {}}
+                                sx={differ ? { bgcolor: (t) => alpha(t.palette.warning.main, 0.2) } : {}}
                             >
                                 <TableCell>{i + 1}</TableCell>
                                 <TableCell sx={differ ? { fontWeight: 700 } : {}}>{fmt(m)}</TableCell>
@@ -309,7 +310,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         if (match.score_status === 'confirmed') {
             return (
                 <Alert icon={<CheckIcon />} severity="success">
-                    Scores matched — confirmed. You can now pay your dues.
+                    Score confirmed. You can now pay your dues.
                 </Alert>
             )
         }
@@ -332,7 +333,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         if (status === 'needs_review' && !editing) {
             const since = submission?.my_submission?.needs_review_since
             const deadline = since
-                ? new Date(new Date(since).getTime() + 24 * 60 * 60 * 1000)
+                ? new Date(parseUtc(since).getTime() + 24 * 60 * 60 * 1000)
                 : null
             const hoursLeft = deadline
                 ? Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / (60 * 60 * 1000)))

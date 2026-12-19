@@ -2,7 +2,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from models import User
 from services.auth import (
@@ -34,9 +34,9 @@ class LoginResponse(BaseModel):
 @router.post("/login", response_model=LoginResponse)
 def login(request: LoginRequest, session: Session = Depends(get_session)):
     idinfo = verify_google_token(request.credential)
-    email = idinfo["email"]
+    email = idinfo["email"].lower()
 
-    user = session.exec(select(User).where(User.email == email)).first()
+    user = session.exec(select(User).where(func.lower(User.email) == email)).first()
 
     if not user and email != ADMIN_EMAIL:
         raise HTTPException(status_code=403, detail="Account not found. Contact an admin to be added.")

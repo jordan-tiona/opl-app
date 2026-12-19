@@ -2,6 +2,7 @@ import type {
     Player,
     PlayerInput,
     Match,
+    MatchScoreSubmission,
     ScoreSubmissionResponse,
     Payment,
     PaymentMethods,
@@ -51,7 +52,9 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
             window.dispatchEvent(new Event('auth:expired'))
         }
 
-        const err = new Error(body?.detail ?? `API error: ${response.status} ${response.statusText}`) as Error & { status: number }
+        // Validation errors come as a list, one entry per field
+        const detail = Array.isArray(body?.detail) ? body.detail[0]?.msg : body?.detail
+        const err = new Error(detail ?? `API error: ${response.status} ${response.statusText}`) as Error & { status: number }
 
         err.status = response.status
         throw err
@@ -297,6 +300,14 @@ export const api = {
     },
 
     scoreSubmissions: {
+        listForMatch: (matchId: number): Promise<MatchScoreSubmission[]> =>
+            fetchJson(`${API_BASE}/matches/${matchId}/submissions/`),
+
+        accept: (matchId: number, submissionId: number): Promise<Match> =>
+            fetchJson(`${API_BASE}/matches/${matchId}/submissions/${submissionId}/accept/`, {
+                method: 'PUT',
+            }),
+
         get: (matchId: number): Promise<ScoreSubmissionResponse> =>
             fetchJson(`${API_BASE}/matches/${matchId}/score/`),
 
