@@ -1,0 +1,96 @@
+"""In sessions with dues, a match counts only once both players have paid."""
+
+import pytest
+
+from tests.conftest import games
+
+
+@pytest.fixture
+def setup(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    return league, alice, bob, league.match(alice, bob, league.paid)
+
+
+def agree_on_score(league, match, alice, bob):
+    result = games(*[(alice, bob, 1)] * 3)
+    league.submit(match, alice, result)
+    league.submit(match, bob, result)
+
+
+def test_match_completes_when_both_payments_are_confirmed(setup):
+    league, alice, bob, match = setup
+    agree_on_score(league, match, alice, bob)
+    assert match.score_status == 'confirmed'
+    assert match.completed is False
+
+    assert league.pay(match, alice).json()['status'] == 'player_pending'
+    league.pay(match, bob)
+    assert match.completed is False
+
+    league.confirm_payment(match, alice)
+    assert match.completed is False
+    assert (alice.rating, bob.rating) == (600, 600)
+
+    league.confirm_payment(match, bob)
+    assert match.completed is True
+    assert match.winner_id == alice.player_id
+    assert (alice.games_played, bob.games_played) == (3, 3)
+    assert alice.rating > 600 > bob.rating
+
+
+def test_completion_updates_upcoming_matches(setup):
+    league, alice, bob, match = setup
+    cara = league.player('Cara')
+    upcoming = league.match(cara, alice, league.paid)
+    agree_on_score(league, match, alice, bob)
+    for player in (alice, bob):
+        league.pay(match, player)
+        league.confirm_payment(match, player)
+    assert upcoming.player2_rating == alice.rating
+
+
+def test_payment_cannot_be_confirmed_twice(setup):
+    league, alice, _, match = setup
+    league.pay(match, alice)
+    assert league.confirm_payment(match, alice).status_code == 200
+    assert league.confirm_payment(match, alice).status_code == 400
+    assert league.pay(match, alice).status_code == 400
+
+
+def test_confirming_needs_a_reported_payment(setup):
+    league, alice, _, match = setup
+    assert league.confirm_payment(match, alice).status_code == 404
+
+
+def test_reporting_again_replaces_the_first_report(setup):
+    league, alice, _, match = setup
+    first = league.pay(match, alice).json()
+    url = f'/payments/{match.match_id}/'
+    second = league.call('POST', url, alice, {'payment_method': 'zelle'}).json()
+    assert second['payment_id'] == first['payment_id']
+    assert second['payment_method'] == 'zelle'
+
+
+def test_who_can_report_a_payment(setup):
+    league, alice, bob, match = setup
+    assert league.pay(match, league.player('Cara')).status_code == 403
+    assert league.pay(league.match(alice, None, league.paid), alice).status_code == 400
+    assert league.pay(league.match(alice, bob, league.free), alice).status_code == 400
+
+
+def test_match_completes_when_dues_are_paid_before_scoring(setup):
+    league, alice, bob, match = setup
+    for player in (alice, bob):
+        league.pay(match, player)
+        league.confirm_payment(match, player)
+    agree_on_score(league, match, alice, bob)
+    assert match.score_status == 'confirmed'
+    assert match.completed is True
+
+
+def test_payment_amount_is_the_sessions_dues(setup):
+    league, alice, _, match = setup
+    league.paid.dues = 25
+    league.session.add(league.paid)
+    league.session.commit()
+    assert league.pay(match, alice).json()['amount'] == 25

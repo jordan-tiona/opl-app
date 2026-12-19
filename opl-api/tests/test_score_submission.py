@@ -1,0 +1,160 @@
+"""Both players submit a score; matching scores confirm, others go to review."""
+
+from datetime import datetime, timedelta
+
+import pytest
+from sqlmodel import Session, select
+
+import routers.match
+import services.scheduler
+from models import Match, MatchScoreSubmission, MessageRecipient
+from services.scoring import LEAGUE_TZ
+from tests.conftest import games
+
+
+@pytest.fixture
+def setup(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    return league, alice, bob, league.match(alice, bob)
+
+
+def test_first_submission_waits_for_the_opponent(setup):
+    league, alice, bob, match = setup
+    response = league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    assert response.status_code == 200
+    assert response.json()['my_submission']['status'] == 'pending'
+    assert match.score_status == 'pending'
+    assert match.completed is False
+
+
+def test_opponents_score_stays_hidden_until_both_submit(setup):
+    league, alice, bob, match = setup
+    url = f'/matches/{match.match_id}/score/'
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+
+    seen = league.call('GET', url, bob).json()
+    assert seen['opponent_submitted'] is True
+    assert seen['opponent_submission'] is None
+
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    assert league.call('GET', url, bob).json()['opponent_submission'] is not None
+
+
+def test_matching_scores_complete_a_match_without_dues(setup):
+    league, alice, bob, match = setup
+    result = games((bob, alice, 2), *[(alice, bob, 1)] * 3)
+    league.submit(match, alice, result)
+    response = league.submit(match, bob, result)
+
+    assert response.json()['my_submission']['status'] == 'confirmed'
+    assert match.score_status == 'confirmed'
+    assert match.completed is True
+    assert match.winner_id == alice.player_id
+    assert (alice.games_played, bob.games_played) == (4, 4)
+    assert alice.rating > 600 > bob.rating
+
+
+@pytest.mark.parametrize('difference', ['winner', 'balls'])
+def test_different_scores_go_to_review_and_notify_both(setup, difference):
+    league, alice, bob, match = setup
+    theirs = (bob, alice, 1) if difference == 'winner' else (alice, bob, 5)
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    league.submit(match, bob, games(*[theirs] * 3))
+
+    assert match.score_status == 'needs_review'
+    assert match.completed is False
+    assert (alice.rating, bob.rating) == (600, 600)
+    notified = {r.player_id for r in league.session.exec(select(MessageRecipient)).all()}
+    assert notified == {alice.player_id, bob.player_id}
+
+
+def test_resubmitting_the_agreed_score_resolves_a_review(setup):
+    league, alice, bob, match = setup
+    agreed = games(*[(alice, bob, 1)] * 3)
+    league.submit(match, alice, agreed)
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    league.submit(match, bob, agreed)
+
+    assert match.completed is True
+    assert alice.games_played == 3
+    assert len(league.session.exec(select(MatchScoreSubmission)).all()) == 2
+
+
+def test_cannot_submit_after_completion(setup):
+    league, alice, bob, match = setup
+    result = games(*[(alice, bob, 1)] * 3)
+    league.submit(match, alice, result)
+    league.submit(match, bob, result)
+    assert league.submit(match, alice, result).status_code == 400
+    assert alice.games_played == 3
+
+
+def test_only_participants_can_submit(setup):
+    league, alice, bob, match = setup
+    cara = league.player('Cara')
+    result = games(*[(alice, bob, 1)] * 3)
+    assert league.submit(match, cara, result).status_code == 403
+    assert league.submit(match, league.admin, result).status_code == 403
+    assert league.submit(match, alice, games(*[(alice, cara, 1)] * 3)).status_code == 400
+    assert league.submit(match, alice, games(*[(alice, alice, 1)] * 3)).status_code == 400
+
+
+def test_byes_cannot_be_scored(setup):
+    league, alice, bob, _ = setup
+    bye = league.match(alice, None)
+    assert league.submit(bye, alice, games(*[(alice, bob, 1)] * 3)).status_code == 400
+
+
+def freeze(monkeypatch, moment):
+    """Make it the given moment, in Colorado local time."""
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment.replace(tzinfo=LEAGUE_TZ).astimezone(tz)
+
+    monkeypatch.setattr(routers.match, 'datetime', Frozen)
+
+
+@pytest.mark.parametrize(
+    ('now', 'allowed'),
+    [
+        (datetime(2026, 3, 1, 23, 59), False),  # Sunday before
+        (datetime(2026, 3, 2, 0, 0), True),  # Monday
+        (datetime(2026, 3, 8, 23, 59), True),  # Sunday
+        (datetime(2026, 3, 9, 0, 1), False),  # Monday after
+    ],
+)
+def test_scoring_is_open_monday_to_sunday_of_the_match_week(setup, monkeypatch, now, allowed):
+    league, alice, bob, _ = setup
+    match = league.match(alice, bob, scheduled_date=datetime(2026, 3, 3, 19, 0))
+    freeze(monkeypatch, now)
+    response = league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    assert response.status_code == (200 if allowed else 400)
+
+
+def test_scoring_is_open_on_sunday_evening_in_colorado(setup, monkeypatch):
+    league, alice, bob, _ = setup
+    match = league.match(alice, bob, scheduled_date=datetime(2026, 3, 3, 19, 0))
+    freeze(monkeypatch, datetime(2026, 3, 8, 20, 0))  # already Monday in UTC
+    assert league.submit(match, alice, games(*[(alice, bob, 1)] * 3)).status_code == 200
+
+
+@pytest.mark.parametrize(('hours', 'status'), [(23, 'needs_review'), (25, 'disputed')])
+def test_mismatch_escalates_after_24_hours(setup, monkeypatch, hours, status):
+    import asyncio
+
+    league, alice, bob, match = setup
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    for submission in league.session.exec(select(MatchScoreSubmission)).all():
+        submission.needs_review_since = datetime.utcnow() - timedelta(hours=hours)
+        league.session.add(submission)
+    league.session.commit()
+
+    engine = league.session.get_bind()
+    monkeypatch.setattr(services.scheduler, 'engine', engine)
+    asyncio.run(services.scheduler.escalate_score_mismatches())
+
+    with Session(engine) as fresh:
+        assert fresh.get(Match, match.match_id).score_status == status

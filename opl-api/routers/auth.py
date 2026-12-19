@@ -1,6 +1,5 @@
 from typing import Literal
 
-import jwt
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
@@ -34,8 +33,6 @@ class LoginResponse(BaseModel):
 
 @router.post("/login", response_model=LoginResponse)
 def login(request: LoginRequest, session: Session = Depends(get_session)):
-    decoded = jwt.decode(request.credential, options={"verify_signature": False})
-    print(decoded)
     idinfo = verify_google_token(request.credential)
     email = idinfo["email"]
 

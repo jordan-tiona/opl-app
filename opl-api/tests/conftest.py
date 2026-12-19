@@ -1,12 +1,26 @@
+import os
+
+# Set before any app import: opl-api/.env must never decide what tests run
+# against, because its DATABASE_URL may point at a deployed database.
+os.environ['DATABASE_URL'] = 'sqlite://'
+os.environ['JWT_SECRET'] = 'test-secret-that-is-at-least-32-bytes'
+os.environ['OPL_GOOGLE_CLIENT_ID'] = 'test-client-id'
+os.environ['DEMO_MODE'] = ''
+os.environ['AUTO_CONFIRM_SCORES'] = ''
+
+from datetime import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
-from services.auth import get_current_user, require_admin
-from services.database import get_session
 from main import app
-from models import Division, DivisionPlayer, Player, User
+from models import Division, DivisionPlayer, Match, Player, User
+from models import Session as LeagueSession
+from services.auth import create_jwt, get_current_user, require_admin
+from services.database import get_session
+from services.scoring import LEAGUE_TZ
 
 
 @pytest.fixture
@@ -103,3 +117,102 @@ def sample_players(session, sample_division):
     session.commit()
 
     return players
+
+
+class League:
+    """Builds league data and calls the API as a given user, with real tokens."""
+
+    def __init__(self, session, client):
+        self.session = session
+        self.client = client
+        self.admin = self._save(User(email='admin@csopl.com', is_admin=True))
+        self.division = self._save(Division(name='Tuesday', day_of_week=1))
+        self.free = self._save(LeagueSession(name='No dues', dues=0))
+        self.paid = self._save(LeagueSession(name='With dues', dues=10))
+
+    def _save(self, row):
+        self.session.add(row)
+        self.session.commit()
+        self.session.refresh(row)
+        return row
+
+    def player(self, name, rating=600, games_played=0):
+        """Create a player in the division, with a linked user account."""
+        player = self._save(
+            Player(
+                first_name=name,
+                last_name='Test',
+                rating=rating,
+                games_played=games_played,
+                phone='555-0000',
+                email=f'{name.lower()}@example.com',
+            )
+        )
+        self._save(User(email=player.email, player_id=player.player_id))
+        self._save(
+            DivisionPlayer(division_id=self.division.division_id, player_id=player.player_id)
+        )
+        return player
+
+    def match(self, player1, player2, league_session=None, **fields):
+        values = {
+            'session_id': (league_session or self.free).session_id,
+            'division_id': self.division.division_id,
+            'player1_id': player1.player_id,
+            'player2_id': player2.player_id if player2 else None,
+            'player1_rating': player1.rating,
+            'player2_rating': player2.rating if player2 else None,
+            'is_bye': player2 is None,
+            'scheduled_date': datetime.now(LEAGUE_TZ).replace(tzinfo=None),
+            'completed': False,
+        }
+        return self._save(Match(**{**values, **fields}))
+
+    def headers(self, who):
+        """who is a Player, a User, or None for an anonymous request."""
+        if who is None:
+            return {}
+        user = who
+        if isinstance(who, Player):
+            user = self.session.exec(select(User).where(User.player_id == who.player_id)).one()
+        return {'Authorization': f'Bearer {create_jwt(user)}'}
+
+    def call(self, method, url, who, json=None):
+        return self.client.request(method, url, headers=self.headers(who), json=json)
+
+    def submit(self, match, who, result):
+        return self.call('POST', f'/matches/{match.match_id}/score/', who, result)
+
+    def admin_score(self, match, result):
+        return self.call('PUT', f'/matches/{match.match_id}/', self.admin, result)
+
+    def pay(self, match, who):
+        body = {'payment_method': 'venmo'}
+        return self.call('POST', f'/payments/{match.match_id}/', who, body)
+
+    def confirm_payment(self, match, player):
+        url = f'/payments/{match.match_id}/{player.player_id}/confirm/'
+        return self.call('PATCH', url, self.admin)
+
+
+@pytest.fixture
+def league(session):
+    def get_test_session():
+        yield session
+
+    app.dependency_overrides[get_session] = get_test_session
+    with TestClient(app, raise_server_exceptions=False) as c:
+        yield League(session, c)
+    app.dependency_overrides.clear()
+
+
+def games(*results):
+    """Build a score payload from (winner, loser, balls_remaining) tuples."""
+    return [
+        {
+            'winner_id': winner.player_id,
+            'loser_id': loser.player_id,
+            'balls_remaining': balls,
+        }
+        for winner, loser, balls in results
+    ]
