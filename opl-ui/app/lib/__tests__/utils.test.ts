@@ -1,5 +1,16 @@
-import type { Match } from '~/lib/types'
-import { formatMatchWeek, getMatchWeight, isAwaitingDues, isChatOpen, isMatchWeek, isPastDue } from '~/lib/utils'
+import type { Match, Session } from '~/lib/types'
+import {
+    formatMatchWeek,
+    getCurrentSession,
+    getMatchStatus,
+    getMatchWeight,
+    isAwaitingDues,
+    isChatOpen,
+    isMatchWeek,
+    isPastDue,
+    isValidDues,
+    parseUtc,
+} from '~/lib/utils'
 
 describe('getMatchWeight', () => {
     it('returns [8, 8] for equal ratings', () => {
@@ -92,5 +103,59 @@ describe('match week', () => {
         expect(isAwaitingDues(played)).toBe(true)
         expect(isPastDue(played, at(31, 0))).toBe(false)
         expect(isAwaitingDues(match({ score_status: 'confirmed', completed: true }))).toBe(false)
+    })
+
+    it('shows disputes to the admin, even after the week is over', () => {
+        const label = (fields: Partial<Match>, day = 17) => getMatchStatus(match(fields), at(day, 12)).label
+
+        expect(label({})).toBe('Scheduled')
+        expect(label({}, 22)).toBe('Not Played')
+        expect(label({ score_status: 'disputed' })).toBe('Disputed')
+        expect(label({ score_status: 'disputed' }, 22)).toBe('Disputed')
+        expect(label({ score_status: 'needs_review' }, 22)).toBe("Scores Don't Match")
+        expect(label({ score_status: 'confirmed' }, 22)).toBe('Awaiting Dues')
+        expect(label({ score_status: 'disputed', completed: true })).toBe('Completed')
+        expect(label({ incompleted: true })).toBe('Not Played')
+        expect(label({ is_bye: true })).toBe('Bye')
+    })
+})
+
+describe('getCurrentSession', () => {
+    const now = new Date(2026, 11, 19)
+    const session = (name: string, start_date: string | null, active = true) =>
+        ({ name, start_date, active }) as Session
+    const fall = session('Fall', '2026-09-07')
+    const winter = session('Winter', '2026-12-14')
+    const spring = session('Spring', '2027-03-01')
+    const unscheduled = session('Summer', null)
+
+    it('picks the latest session that has started', () => {
+        expect(getCurrentSession([fall, winter, spring, unscheduled], now)).toBe(winter)
+    })
+
+    it('skips ended sessions', () => {
+        expect(getCurrentSession([fall, { ...winter, active: false }], now)).toBe(fall)
+    })
+
+    it('falls back to the next session', () => {
+        expect(getCurrentSession([unscheduled, spring], now)).toBe(spring)
+        expect(getCurrentSession([], now)).toBeNull()
+    })
+})
+
+describe('isValidDues', () => {
+    it('accepts whole dollars only', () => {
+        expect([0, 10, '12'].every(isValidDues)).toBe(true)
+        expect(['', 10.5, '10.50', -1, 'ten'].some(isValidDues)).toBe(false)
+    })
+})
+
+describe('parseUtc', () => {
+    it('reads a time without an offset as UTC', () => {
+        const expected = Date.UTC(2026, 11, 19, 22, 0)
+
+        expect(parseUtc('2026-12-19T22:00:00').getTime()).toBe(expected)
+        expect(parseUtc('2026-12-19T22:00:00Z').getTime()).toBe(expected)
+        expect(parseUtc('2026-12-19T15:00:00-07:00').getTime()).toBe(expected)
     })
 })

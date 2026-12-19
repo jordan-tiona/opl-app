@@ -1,3 +1,9 @@
+import pytest
+from sqlmodel import select
+
+from models import User
+
+
 def test_get_players_empty(client):
     response = client.get('/players/')
     assert response.status_code == 200
@@ -40,7 +46,8 @@ def test_create_player(client):
     )
     assert response.status_code == 200
 
-    # Verify via GET (create_player has a double-commit that expires the response object)
+    assert response.json()['player_id']
+
     players = client.get('/players/').json()
     created = [p for p in players if p['email'] == 'eve@example.com']
     assert len(created) == 1
@@ -65,3 +72,88 @@ def test_update_player(client, sample_players):
     data = response.json()
     assert data['last_name'] == 'Johnson'
     assert data['rating'] == 750
+
+
+# --- Sign-in ---
+
+
+def create(league, email, name='Cara'):
+    body = {'first_name': name, 'last_name': 'Test', 'phone': '', 'email': email}
+    return league.call('POST', '/players/', league.admin, body)
+
+
+def login_of(league, player_id):
+    user = league.session.exec(select(User).where(User.player_id == player_id)).first()
+    return user and user.email
+
+
+def google_login(league, monkeypatch, email):
+    monkeypatch.setattr(
+        'routers.auth.verify_google_token', lambda _: {'email': email, 'sub': 'google-id'}
+    )
+    return league.call('POST', '/auth/login', None, {'credential': 'x'})
+
+
+@pytest.mark.parametrize(
+    ('added_as', 'google_says'),
+    [('Cara.Test@Gmail.com ', 'cara.test@gmail.com'), ('cara.test@gmail.com', 'Cara.Test@gmail.com')],
+)
+def test_sign_in_ignores_capitals_in_the_email(league, monkeypatch, added_as, google_says):
+    player_id = create(league, added_as).json()['player_id']
+    response = google_login(league, monkeypatch, google_says)
+    assert response.status_code == 200
+    assert response.json()['user']['player_id'] == player_id
+
+
+def test_logins_saved_with_capitals_still_work(league, monkeypatch):
+    league.session.add(User(email='Old.Login@Gmail.com'))
+    league.session.commit()
+    assert google_login(league, monkeypatch, 'old.login@gmail.com').status_code == 200
+    assert google_login(league, monkeypatch, 'stranger@gmail.com').status_code == 403
+
+
+def test_a_deleted_player_can_be_added_again(league):
+    old = create(league, 'cara@example.com').json()['player_id']
+    league.call('DELETE', f'/players/{old}/', league.admin)
+    new = create(league, 'cara@example.com').json()['player_id']
+    assert login_of(league, new) == 'cara@example.com'
+    assert login_of(league, old) is None
+
+
+def test_saving_a_player_restores_a_missing_login(league):
+    alice = league.player('Alice')
+    login = league.session.exec(select(User).where(User.player_id == alice.player_id)).one()
+    login.player_id = None
+    league.session.add(login)
+    league.session.commit()
+    league.call('PUT', f'/players/{alice.player_id}/', league.admin, {'email': alice.email})
+    assert login_of(league, alice.player_id) == 'alice@example.com'
+
+
+def test_players_without_an_email_get_a_login_once_they_have_one(league):
+    ids = [create(league, '').json()['player_id'] for _ in range(2)]
+    assert [login_of(league, i) for i in ids] == [None, None]
+    for i in ids:
+        email = f'player{i}@example.com'
+        assert league.call('PUT', f'/players/{i}/', league.admin, {'email': email}).status_code == 200
+        assert login_of(league, i) == email
+
+
+def test_two_players_cannot_share_an_email(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    assert create(league, 'ALICE@example.com').status_code == 400
+    response = league.call(
+        'PUT', f'/players/{bob.player_id}/', league.admin, {'email': 'alice@example.com'}
+    )
+    assert response.status_code == 400
+    assert login_of(league, alice.player_id) == 'alice@example.com'
+    assert login_of(league, bob.player_id) == 'bob@example.com'
+
+
+def test_changing_an_email_moves_the_login(league):
+    alice = league.player('Alice')
+    url = f'/players/{alice.player_id}/'
+    league.call('PUT', url, league.admin, {'email': 'New@Example.com'})
+    assert login_of(league, alice.player_id) == 'new@example.com'
+    league.call('PUT', url, league.admin, {'email': ''})
+    assert login_of(league, alice.player_id) is None

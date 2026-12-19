@@ -166,9 +166,12 @@ def _complete_match_from_submission(match_id: int, db_match: Match, session: Ses
     from utils import calculate_rating_change, get_match_weight
 
     submission = session.exec(
-        select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
+        select(MatchScoreSubmission).where(
+            MatchScoreSubmission.match_id == match_id,
+            MatchScoreSubmission.status == "confirmed",
+        )
     ).first()
-    if not submission or submission.status != "confirmed":
+    if not submission:
         return
 
     import json

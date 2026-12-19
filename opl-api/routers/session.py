@@ -2,7 +2,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import Session as DBSession
 from sqlmodel import select
@@ -13,10 +13,17 @@ from services.auth import get_current_user, require_admin
 from services.database import get_session
 
 
+class SessionCreate(BaseModel):
+    name: str
+    match_time: str | None = None
+    dues: int = Field(default=10, ge=0)
+    active: bool = True
+
+
 class SessionUpdate(BaseModel):
     name: str
     match_time: str | None
-    dues: int = 10
+    dues: int = Field(default=10, ge=0)
     active: bool
     update_existing_matches: bool = False
 
@@ -74,11 +81,12 @@ def get_session_by_id(session_id: int, session: DBSession = Depends(get_session)
 
 
 @router.post("/", response_model=SessionResponse)
-def create_session(body: Session, session: DBSession = Depends(get_session), _admin: User = Depends(require_admin)):
-    session.add(body)
+def create_session(body: SessionCreate, session: DBSession = Depends(get_session), _admin: User = Depends(require_admin)):
+    db_session = Session(**body.model_dump())
+    session.add(db_session)
     session.commit()
-    session.refresh(body)
-    return _build_session_responses(session, [body])[0]
+    session.refresh(db_session)
+    return _build_session_responses(session, [db_session])[0]
 
 
 @router.put("/{session_id}/", response_model=SessionResponse)

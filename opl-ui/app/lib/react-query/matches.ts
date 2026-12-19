@@ -83,6 +83,8 @@ export const useScheduleRoundRobin = (): UseMutationResult<
         mutationFn: (data: ScheduleInput) => api.matches.scheduleRoundRobin(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['matches'] })
+            // A session's start and end dates come from its matches
+            queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
         },
     })
 }

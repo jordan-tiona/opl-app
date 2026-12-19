@@ -15,12 +15,13 @@ import { memo, useCallback, useState } from 'react'
 
 import { useGames, useRescoreMatch } from '~/lib/react-query'
 import type { Game, GameInput, Match, Player } from '~/lib/types'
-import { getMatchWeight, isAwaitingDues, isPastDue } from '~/lib/utils'
+import { getMatchStatus, getMatchWeight, isPastDue } from '~/lib/utils'
 
 import { GameRecorder } from './game-recorder'
 import { GameResults } from './game-results'
 import { MatchChatButton } from './match-chat-button'
 import { PaymentStatus } from './payment-status'
+import { SubmittedScores } from './submitted-scores'
 
 function formatDate(dateString: string, isWeekly: boolean): string {
     const date = new Date(dateString)
@@ -67,7 +68,7 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
             match_id: expanded ? match.match_id : undefined,
         })
         const pastDue = isPastDue(match)
-        const awaitingDues = isAwaitingDues(match)
+        const status = getMatchStatus(match)
 
         const p1Rating = match.completed ? (match.player1_rating ?? 0) : (player1?.rating ?? match.player1_rating ?? 0)
         const p2Rating = match.completed ? (match.player2_rating ?? 0) : (player2?.rating ?? match.player2_rating ?? 0)
@@ -141,8 +142,8 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                             </Typography>
                         )}
                         <Chip
-                            color={match.is_bye ? 'default' : (match.incompleted || pastDue) ? 'warning' : match.completed ? 'success' : awaitingDues ? 'info' : 'primary'}
-                            label={match.is_bye ? 'Bye' : (match.incompleted || pastDue) ? 'Not Played' : match.completed ? 'Completed' : awaitingDues ? 'Awaiting Dues' : 'Scheduled'}
+                            color={status.color}
+                            label={status.label}
                             size="small"
                         />
                         {focusPlayerId && match.completed && !match.is_bye && (
@@ -252,6 +253,12 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                                 )
                             ) : player1 && player2 ? (
                                 <Box>
+                                    <SubmittedScores
+                                        match={match}
+                                        player1={player1}
+                                        player2={player2}
+                                        weights={[p1Weight!, p2Weight!]}
+                                    />
                                     <GameRecorder
                                         matchId={match.match_id}
                                         player1={player1}

@@ -158,3 +158,70 @@ def test_mismatch_escalates_after_24_hours(setup, monkeypatch, hours, status):
 
     with Session(engine) as fresh:
         assert fresh.get(Match, match.match_id).score_status == status
+
+
+# --- An admin settling a dispute ---
+
+
+def submissions(league, match, who):
+    return league.call('GET', f'/matches/{match.match_id}/submissions/', who)
+
+
+def accept(league, match, submission, who):
+    url = f'/matches/{match.match_id}/submissions/{submission["submission_id"]}/accept/'
+    return league.call('PUT', url, who)
+
+
+def dispute(league, match, alice, bob):
+    """Alice says she won 3-0 and Bob says he did. Returns their submissions."""
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    return submissions(league, match, league.admin).json()
+
+
+def test_only_admins_can_see_and_accept_submissions(setup):
+    league, alice, bob, match = setup
+    hers, his = dispute(league, match, alice, bob)
+    assert submissions(league, match, alice).status_code == 403
+    assert accept(league, match, hers, alice).status_code == 403
+    assert hers['submitted_by_player_id'] == alice.player_id
+    assert his['submitted_by_player_id'] == bob.player_id
+
+
+def test_accepted_scores_count_even_when_submitted_second(setup):
+    league, alice, bob, match = setup
+    _, his = dispute(league, match, alice, bob)
+    assert accept(league, match, his, league.admin).status_code == 200
+    assert match.completed is True
+    assert match.winner_id == bob.player_id
+    assert bob.rating > 600 > alice.rating
+    assert accept(league, match, his, league.admin).status_code == 400
+
+
+def test_accepted_scores_still_wait_for_dues(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob, league.paid)
+    _, his = dispute(league, match, alice, bob)
+    accept(league, match, his, league.admin)
+    assert (match.score_status, match.completed) == ('confirmed', False)
+
+    for player in (alice, bob):
+        assert league.pay(match, player).status_code == 200
+        league.confirm_payment(match, player)
+    assert match.completed is True
+    assert match.winner_id == bob.player_id
+
+
+def test_one_players_scores_can_be_accepted_if_the_other_never_submits(setup):
+    league, alice, bob, match = setup
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    (hers,) = submissions(league, match, league.admin).json()
+    assert accept(league, match, hers, league.admin).status_code == 200
+    assert match.winner_id == alice.player_id
+
+
+def test_cannot_accept_another_matchs_scores(setup):
+    league, alice, bob, match = setup
+    hers, _ = dispute(league, match, alice, bob)
+    other = league.match(alice, bob)
+    assert accept(league, other, hers, league.admin).status_code == 404

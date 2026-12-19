@@ -24,6 +24,7 @@ import { useMemo, useRef } from 'react'
 import { useAuth } from '~/lib/auth'
 import { useDivisionPlayers, useDivisions, useMatches, usePlayerDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
 import type { Match, Player, PlayerScore } from '~/lib/types'
+import { getCurrentSession } from '~/lib/utils'
 
 const getRankColor = (rank: number) => {
     switch (rank) {
@@ -47,15 +48,13 @@ const buildSortedStandings = (
     matches: Match[],
     scores: PlayerScore[],
 ): PlayerWithStats[] => {
-    const statsMap = new Map<number, { wins: number; losses: number; points: number }>()
-
-    scores.forEach((score) => {
-        statsMap.set(score.player_id, {
-            wins: 0,
-            losses: 0,
-            points: score.score,
-        })
-    })
+    const points = new Map(scores.map((s) => [s.player_id, s.score]))
+    const statsMap = new Map(
+        players.map((p) => [
+            p.player_id,
+            { wins: 0, losses: 0, points: points.get(p.player_id) ?? 0 },
+        ]),
+    )
 
     matches
         .filter((m) => m.completed)
@@ -264,7 +263,7 @@ export const StandingsPage: React.FC = () => {
 
     // For non-admin: find their active division and session
     const targetDivisionId = user?.is_admin ? null : (playerActiveDivisions?.[0]?.division_id ?? null)
-    const playerActiveSession = sessions?.[0] ?? null
+    const playerActiveSession = getCurrentSession(sessions ?? [])
 
     const { data: targetDivisionPlayers } = useDivisionPlayers(targetDivisionId ?? 0)
 
@@ -362,7 +361,9 @@ export const StandingsPage: React.FC = () => {
                 </Box>
             ) : playerStandings.length === 0 ? (
                 <Paper sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography color="text.secondary">No players found</Typography>
+                    <Typography color="text.secondary">
+                        {playerActiveSession ? 'No players found' : 'No session is being played right now'}
+                    </Typography>
                 </Paper>
             ) : (
                 <>

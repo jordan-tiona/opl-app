@@ -14,6 +14,7 @@ class MatchScoreSubmission(SQLModel, table=True):
     submitted_at: datetime = Field(default_factory=datetime.utcnow)
     needs_review_since: datetime | None = Field(default=None)
     # "pending" | "confirmed" | "needs_review" | "disputed"
+    # | "rejected" (an admin accepted the other player's scores)
     status: str = Field(default="pending")
 
 

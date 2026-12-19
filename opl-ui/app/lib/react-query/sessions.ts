@@ -13,7 +13,7 @@ import { queryKeys } from './query-keys'
 
 export const useSessions = (params?: { active?: boolean }): UseQueryResult<Session[]> => {
     return useQuery({
-        queryKey: queryKeys.sessions,
+        queryKey: queryKeys.sessionList(params),
         queryFn: () => api.sessions.list(params),
     })
 }

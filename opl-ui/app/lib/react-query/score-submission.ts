@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 
 import { api } from '../api'
-import type { GameInput, ScoreSubmissionResponse } from '../types'
+import type { GameInput, Match, MatchScoreSubmission, ScoreSubmissionResponse } from '../types'
 
 import { queryKeys } from './query-keys'
 
@@ -11,6 +11,31 @@ export const useMatchScoreSubmission = (matchId: number): UseQueryResult<ScoreSu
         queryFn: () => api.scoreSubmissions.get(matchId),
         enabled: !!matchId,
         refetchInterval: 30_000,
+    })
+}
+
+/** Both players' submitted scores. Admins only. */
+export const useMatchSubmissions = (matchId: number): UseQueryResult<MatchScoreSubmission[]> => {
+    return useQuery({
+        queryKey: queryKeys.matchSubmissions(matchId),
+        queryFn: () => api.scoreSubmissions.listForMatch(matchId),
+        enabled: !!matchId,
+    })
+}
+
+export const useAcceptSubmission = (): UseMutationResult<Match, Error, { matchId: number; submissionId: number }> => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: ({ matchId, submissionId }: { matchId: number; submissionId: number }) =>
+            api.scoreSubmissions.accept(matchId, submissionId),
+        onSuccess: (_, { matchId }) => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
+            queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: queryKeys.games(matchId) })
+            queryClient.invalidateQueries({ queryKey: queryKeys.players })
+            queryClient.invalidateQueries({ queryKey: ['scores'] })
+        },
     })
 }
 

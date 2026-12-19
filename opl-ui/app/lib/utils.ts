@@ -1,4 +1,4 @@
-import type { Match } from './types'
+import type { Match, Session } from './types'
 
 /**
  * Calculate match weights based on the rating difference between two players.
@@ -89,10 +89,55 @@ export const formatMatchWeek = (scheduledDate: string): string =>
 export const isAwaitingDues = (match: Match): boolean =>
     !match.completed && match.score_status === 'confirmed'
 
+/** Both players submitted scores, but they don't agree. */
+export const isScoreContested = (match: Match): boolean =>
+    !match.completed && (match.score_status === 'needs_review' || match.score_status === 'disputed')
+
 /** The week ended without the match being played. */
 export const isPastDue = (match: Match, now = new Date()): boolean =>
     !match.completed &&
     !match.incompleted &&
     !match.is_bye &&
     !isAwaitingDues(match) &&
+    !isScoreContested(match) &&
     now > getMatchWeek(match.scheduled_date)[1]
+
+interface MatchStatus {
+    label: string
+    color: 'default' | 'primary' | 'info' | 'success' | 'warning' | 'error'
+}
+
+/** How an admin sees the match in lists. */
+export const getMatchStatus = (match: Match, now = new Date()): MatchStatus => {
+    if (match.is_bye) {return { label: 'Bye', color: 'default' }}
+
+    if (match.completed) {return { label: 'Completed', color: 'success' }}
+
+    if (match.incompleted || isPastDue(match, now)) {return { label: 'Not Played', color: 'warning' }}
+
+    if (match.score_status === 'disputed') {return { label: 'Disputed', color: 'error' }}
+
+    if (match.score_status === 'needs_review') {return { label: "Scores Don't Match", color: 'warning' }}
+
+    if (isAwaitingDues(match)) {return { label: 'Awaiting Dues', color: 'info' }}
+
+    return { label: 'Scheduled', color: 'primary' }
+}
+
+/** The active session being played now: the latest one to have started, else the next one. */
+export const getCurrentSession = (sessions: Session[], now = new Date()): Session | null => {
+    const today = toLocalDateString(now)
+    const byStart = sessions
+        .filter((s) => s.active)
+        .sort((a, b) => (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999'))
+
+    return byStart.filter((s) => s.start_date && s.start_date <= today).at(-1) ?? byStart[0] ?? null
+}
+
+/** Dues are whole dollars. */
+export const isValidDues = (dues: unknown): boolean =>
+    dues !== '' && Number.isInteger(Number(dues)) && Number(dues) >= 0
+
+/** The API sends some UTC times without an offset, which browsers would read as local time. */
+export const parseUtc = (timestamp: string): Date =>
+    new Date(/Z$|[+-]\d\d:\d\d$/.test(timestamp) ? timestamp : `${timestamp}Z`)

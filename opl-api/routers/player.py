@@ -1,6 +1,6 @@
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from services.auth import get_current_user, require_admin
 from services.database import get_session
@@ -16,6 +16,41 @@ def hide_contact_info(player: Player, user: User) -> Player:
     if user.is_admin or user.player_id == player.player_id:
         return player
     return Player(**{**player.model_dump(), "phone": "", "email": ""})
+
+
+def normalize_email(email: str | None) -> str:
+    return (email or "").strip().lower()
+
+
+def find_login(session: Session, email: str, player_id: int | None = None) -> User | None:
+    """The login for this email. Fails if it belongs to another active player."""
+    if not email:
+        return None
+    login = session.exec(select(User).where(func.lower(User.email) == email)).first()
+    if login and login.player_id and login.player_id != player_id:
+        owner = session.get(Player, login.player_id)
+        if owner and not owner.deleted:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{owner.first_name} {owner.last_name} already uses that email",
+            )
+    return login
+
+
+def link_login(session: Session, player: Player, login: User | None) -> None:
+    """Make the player's email the one they sign in with. No email means no login."""
+    current = session.exec(select(User).where(User.player_id == player.player_id)).first()
+    if current and login is None and player.email:
+        current.email = player.email
+        session.add(current)
+        return
+    if current and current is not login:
+        current.player_id = None
+        session.add(current)
+    if player.email:
+        login = login or User(email=player.email)
+        login.player_id = player.player_id
+        session.add(login)
 
 
 @router.get("/", response_model=list[Player])
@@ -34,16 +69,13 @@ def get_player(player_id: int, session: Session = Depends(get_session), user: Us
 
 @router.post("/", response_model=Player)
 def create_player(player: Player, session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
+    player.email = normalize_email(player.email)
+    login = find_login(session, player.email)
     session.add(player)
+    session.flush()
+    link_login(session, player, login)
     session.commit()
     session.refresh(player)
-
-    # Create a User for this player's email
-    existing_user = session.exec(select(User).where(User.email == player.email)).first()
-    if not existing_user:
-        session.add(User(email=player.email, player_id=player.player_id))
-        session.commit()
-
     return player
 
 
@@ -76,18 +108,21 @@ def update_player(player_id: int, player: Player, session: Session = Depends(get
         raise HTTPException(status_code=404, detail="Player not found")
     # Non-admins can only update their name, phone and email settings
     allowed_fields = {"first_name", "last_name", "phone", "email_notifications", "match_reminders"} if not current_user.is_admin else None
-    old_email = db_player.email
-    for key, value in player.model_dump(exclude={"player_id", "deleted"}, exclude_unset=True).items():
-        if allowed_fields and key not in allowed_fields:
-            continue
+    changes = {
+        key: value
+        for key, value in player.model_dump(exclude={"player_id", "deleted"}, exclude_unset=True).items()
+        if not allowed_fields or key in allowed_fields
+    }
+    if "email" in changes:
+        changes["email"] = normalize_email(changes["email"])
+        has_login = session.exec(select(User).where(User.player_id == player_id)).first()
+        if not has_login or changes["email"] != normalize_email(db_player.email):
+            login = find_login(session, changes["email"], player_id)
+            db_player.email = changes["email"]
+            link_login(session, db_player, login)
+    for key, value in changes.items():
         setattr(db_player, key, value)
     session.add(db_player)
-
-    if db_player.email != old_email:
-        user = session.exec(select(User).where(User.player_id == player_id)).first()
-        if user:
-            user.email = db_player.email
-            session.add(user)
 
     session.commit()
     session.refresh(db_player)
