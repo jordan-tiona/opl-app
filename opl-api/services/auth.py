@@ -8,6 +8,7 @@ from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from sqlmodel import Session
 
+import config  # noqa: F401  (loads .env before the env reads below)
 from models import User
 from services.database import get_session
 

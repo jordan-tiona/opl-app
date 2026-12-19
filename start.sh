@@ -18,7 +18,7 @@ if [[ "$1" == "--prod" ]]; then
     sleep 2
 
     echo "Starting OPL API server (prod DB)..."
-    cd opl-api && env $(cat .env | xargs) uv run fastapi dev main.py &
+    cd opl-api && uv run fastapi dev main.py &
 elif [[ "$1" == "--prod-api" ]]; then
     echo "Skipping local API — UI will connect to prod API."
 elif [[ "$1" == "--no-autoconfirm" ]]; then

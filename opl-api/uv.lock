@@ -719,6 +719,7 @@ dependencies = [
     { name = "markdown" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyjwt" },
+    { name = "python-dotenv" },
     { name = "requests" },
     { name = "sqlmodel" },
 ]
@@ -741,6 +742,7 @@ requires-dist = [
     { name = "markdown", specifier = ">=3.5" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.2.4" },
     { name = "pyjwt", specifier = "==2.11.0" },
+    { name = "python-dotenv", specifier = ">=1.0" },
     { name = "requests", specifier = "==2.32.5" },
     { name = "sqlmodel", specifier = "==0.0.32" },
 ]
