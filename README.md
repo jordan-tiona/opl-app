@@ -198,6 +198,8 @@ Use `seed-db.sh` to seed a deployed database. This temporarily scales the machin
 ./seed-db.sh prod --player-email you@gmail.com       # seeds prod DB with specified email
 ```
 
+The demo is reseeded every Monday by the `Reseed demo` workflow, so its dates stay current. To do it at any other time, run that workflow from the Actions tab.
+
 ### Demo Mode
 
 A read-only demo instance allows potential employers to explore the app without Google OAuth. It runs as a separate Fly.io deployment with its own database.

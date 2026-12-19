@@ -1,0 +1,24 @@
+name: Reseed demo
+
+# The demo's dates are set when it is seeded, so it goes stale without this.
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Mondays, 2 or 3 AM in Colorado
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: reseed-demo
+
+jobs:
+  reseed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Reseed the demo database
+        run: bash ./seed-db.sh demo
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
