@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_
 from sqlmodel import Session, SQLModel, select
 
-from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Player, ScoreSubmissionResponse, Session, User
+from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.scoring import is_match_week, match_week_bounds, refresh_upcoming_matches
@@ -124,15 +124,35 @@ def schedule_round_robin(
     from utils import schedule_round_robin as generate_schedule
 
     opl_session = session.get(SessionModel, body.session_id)
-    if not opl_session:
+    if not opl_session or opl_session.deleted:
         raise HTTPException(status_code=404, detail=f"Session {body.session_id} not found")
 
-    # Delete uncompleted matches for this session
     old_matches = session.exec(
-        select(Match).where(Match.session_id == body.session_id, Match.completed == False)  # noqa: E712
+        select(Match).where(
+            Match.session_id == body.session_id,
+            Match.completed == False,  # noqa: E712
+            Match.deleted == False,  # noqa: E712
+        )
     ).all()
+
+    # A match players have already scored or paid for must not disappear
+    old_ids = [m.match_id for m in old_matches]
+    in_progress = set(
+        session.exec(
+            select(MatchScoreSubmission.match_id).where(MatchScoreSubmission.match_id.in_(old_ids))
+        ).all()
+    ) | set(session.exec(select(Payment.match_id).where(Payment.match_id.in_(old_ids))).all())
+    if in_progress:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{len(in_progress)} unfinished match(es) already have scores or payments. "
+                   "Complete or delete them before rescheduling.",
+        )
+
+    # Soft-delete, because chat messages still point at these matches
     for m in old_matches:
-        session.delete(m)
+        m.deleted = True
+        session.add(m)
 
     # Schedule matches for each active, non-deleted division
     divisions = session.exec(

@@ -1,6 +1,8 @@
 from collections import Counter
 from datetime import datetime
 
+import pytest
+from sqlalchemy import text
 from sqlmodel import select
 
 from models import Match
@@ -33,10 +35,37 @@ def test_rescheduling_replaces_unplayed_matches_only(league):
 
     schedule(league)
 
-    assert Counter(m.completed for m in league.session.exec(select(Match)).all()) == {
-        True: 1,
-        False: 12,
-    }
+    current = league.session.exec(select(Match).where(Match.deleted == False)).all()  # noqa: E712
+    assert Counter(m.completed for m in current) == {True: 1, False: 12}
+
+
+def test_rescheduling_works_when_players_have_chatted(league):
+    # SQLite ignores foreign keys by default; Postgres never does.
+    league.session.exec(text('PRAGMA foreign_keys=ON'))
+    alice, bob = league.player('Alice'), league.player('Bob')
+    old = league.match(alice, bob)
+    body = {'body': 'Tuesday at 7?'}
+    assert league.call('POST', f'/match-messages/{old.match_id}/', alice, body).status_code == 200
+
+    assert schedule(league).status_code == 200
+    league.session.refresh(old)
+    assert old.deleted is True
+
+
+@pytest.mark.parametrize('started_by', ['score', 'payment'])
+def test_rescheduling_refuses_to_drop_scores_or_payments(league, started_by):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob, league.paid)
+    if started_by == 'score':
+        response = league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    else:
+        response = league.pay(match, alice)
+    assert response.status_code == 200
+
+    response = schedule(league, session_id=league.paid.session_id)
+    assert response.status_code == 409
+    league.session.refresh(match)
+    assert match.deleted is False
 
 
 def test_skips_deleted_players_and_inactive_divisions(league):
