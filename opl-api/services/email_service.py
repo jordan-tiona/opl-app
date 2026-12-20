@@ -90,6 +90,8 @@ Please check the two scores and resubmit if yours needs fixing. If they still do
 
 [Check the scores]({UI_URL}/score/{match_id})
 
+You can turn off email notifications on [your profile]({UI_URL}/profile).
+
 — CSOPL
 """
     await send_email([player_email], "Your match scores don't match - CSOPL", body)
