@@ -11,6 +11,7 @@ from services.auth import (
     DEMO_PLAYER_EMAIL,
     create_jwt,
     get_current_user,
+    is_removed,
     verify_google_token,
 )
 from services.database import get_session
@@ -38,7 +39,7 @@ def login(request: LoginRequest, session: Session = Depends(get_session)):
 
     user = session.exec(select(User).where(func.lower(User.email) == email)).first()
 
-    if not user and email != ADMIN_EMAIL:
+    if (not user and email != ADMIN_EMAIL) or (user and is_removed(session, user)):
         raise HTTPException(status_code=403, detail="Account not found. Contact an admin to be added.")
 
     if not user:
