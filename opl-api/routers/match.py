@@ -642,6 +642,7 @@ def _email_score_mismatch(
             background_tasks.add_task(
                 _try_send_score_mismatch,
                 player.email,
+                player.player_id,
                 player.first_name,
                 f"{opponent.first_name} {opponent.last_name}",
                 db_match.match_id,
@@ -649,10 +650,10 @@ def _email_score_mismatch(
 
 
 async def _try_send_score_mismatch(
-    player_email: str, player_name: str, opponent_name: str, match_id: int
+    player_email: str, player_id: int, player_name: str, opponent_name: str, match_id: int
 ) -> None:
     try:
-        await send_score_mismatch(player_email, player_name, opponent_name, match_id)
+        await send_score_mismatch(player_email, player_id, player_name, opponent_name, match_id)
     except Exception:  # one failed email must not stop the other player's
         logger.exception("Score mismatch email failed for match %s", match_id)
 

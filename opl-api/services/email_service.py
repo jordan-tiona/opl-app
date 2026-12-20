@@ -4,6 +4,8 @@ from html import escape
 import markdown
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
+from services.email_preferences import EmailKind, create_token
+
 conf = ConnectionConfig(
     MAIL_USERNAME=os.environ.get('CSOPL_SMTP_USER', 'noreply@csopl.com'),
     MAIL_PASSWORD=os.environ.get('CSOPL_SMTP_PASSWORD', ''),
@@ -52,8 +54,39 @@ async def send_html_email(to: list[str], subject: str, html: str) -> None:
         raise error
 
 
+async def send_player_email(
+    player_email: str, player_id: int, subject: str, html: str, kind: EmailKind, reason: str
+) -> None:
+    """Email a player, with a link to stop that kind of email."""
+    url = f'{UI_URL}/unsubscribe?token={create_token(player_id, kind)}'
+    footer = f"""
+<p style="margin-top: 24px; color: #777; font-size: 12px">You're receiving this email because
+{reason}. <a href="{url}" style="color: #777">Click here to stop receiving these.</a></p>"""
+    await send_html_email([player_email], subject, html + footer)
+
+
+async def send_announcement(recipients: list[tuple[str, int]], subject: str, body: str) -> None:
+    """Email a message from the admin to each (email, player_id). Body is markdown."""
+    error = None
+    for email, player_id in recipients:
+        try:
+            await send_player_email(
+                email,
+                player_id,
+                subject,
+                markdown.markdown(body),
+                'notifications',
+                "you're a player in CSOPL",
+            )
+        except Exception as e:  # one bad address must not stop the rest
+            error = e
+    if error:
+        raise error
+
+
 async def send_match_reminder(
     player_email: str,
+    player_id: int,
     player_name: str,
     opponent_name: str,
     opponent_rating: int,
@@ -76,10 +109,19 @@ Good luck!
 
 — CSOPL
 """
-    await send_email([player_email], 'Match Reminder - CSOPL', body)
+    await send_player_email(
+        player_email,
+        player_id,
+        'Match Reminder - CSOPL',
+        markdown.markdown(body),
+        'reminders',
+        'you have a match in CSOPL',
+    )
 
 
-async def send_score_mismatch(player_email: str, player_name: str, opponent_name: str, match_id: int) -> None:
+async def send_score_mismatch(
+    player_email: str, player_id: int, player_name: str, opponent_name: str, match_id: int
+) -> None:
     """Ask a player to check their score, because their opponent's is different."""
     body = f"""Hi {escape(player_name)},
 
@@ -90,15 +132,21 @@ Please check the two scores and resubmit if yours needs fixing. If they still do
 
 [Check the scores]({UI_URL}/score/{match_id})
 
-You can turn off email notifications on [your profile]({UI_URL}/profile).
-
 — CSOPL
 """
-    await send_email([player_email], "Your match scores don't match - CSOPL", body)
+    await send_player_email(
+        player_email,
+        player_id,
+        "Your match scores don't match - CSOPL",
+        markdown.markdown(body),
+        'notifications',
+        'you submitted a score in CSOPL',
+    )
 
 
 async def send_chat_notification(
     player_email: str,
+    player_id: int,
     player_name: str,
     sender_name: str,
     messages: list[str],
@@ -117,7 +165,13 @@ async def send_chat_notification(
 <p>{escape(sender_name)} sent you a message about your match the week of {week}:</p>
 {quotes}
 <p><a href="{UI_URL}/messages?match={match_id}">Read and reply</a></p>
-<p>Please reply on the site, not to this email. You can turn off email notifications
-on your profile.</p>
+<p>Please reply on the site, not to this email.</p>
 <p>— CSOPL</p>"""
-    await send_html_email([player_email], f'New message from {sender_name} - CSOPL', html)
+    await send_player_email(
+        player_email,
+        player_id,
+        f'New message from {sender_name} - CSOPL',
+        html,
+        'notifications',
+        'another player messaged you in CSOPL',
+    )

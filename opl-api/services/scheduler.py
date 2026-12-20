@@ -55,6 +55,7 @@ async def send_match_reminders() -> None:
             tasks = [
                 send_match_reminder(
                     player_email=player.email,
+                    player_id=player.player_id,
                     player_name=player.first_name,
                     opponent_name=f'{opponent.first_name} {opponent.last_name}',
                     opponent_rating=opponent.rating,
@@ -139,6 +140,7 @@ async def send_chat_notifications() -> None:
             try:
                 await send_chat_notification(
                     player_email=recipient.email,
+                    player_id=recipient.player_id,
                     player_name=recipient.first_name,
                     sender_name=f'{sender.first_name} {sender.last_name}',
                     messages=texts,

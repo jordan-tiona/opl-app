@@ -38,7 +38,6 @@ def test_both_players_are_emailed_once(setup, outbox):
     assert 'against Bob Test' in emails['alice@example.com']
     assert 'against Alice Test' in emails['bob@example.com']
     assert f'/score/{match.match_id}"' in emails['bob@example.com']
-    assert 'turn off email notifications' in emails['bob@example.com']
 
     # Resubmitting a score that still doesn't match sends nothing more.
     league.submit(match, bob, games(*[(alice, bob, 4)] * 3))

@@ -26,5 +26,8 @@ export { useMessages, useMessage, useCreateMessage, useMarkMessageRead, useDelet
 // Score submission hooks
 export { useAcceptSubmission, useMatchScoreSubmission, useMatchSubmissions, useSubmitMatchScore } from './score-submission'
 
+// Email preference hooks
+export { useEmailPreference, useSetEmailPreference } from './email-preference'
+
 // Payment hooks
 export { usePaymentMethods, useMatchPayments, usePendingPayments, usePlayerPayments, useReportPayment, useConfirmPayment } from './payment'
