@@ -1,17 +1,22 @@
 import json
+import logging
 import os
 from datetime import date as date_type
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, or_
 from sqlmodel import Session, SQLModel, select
 
 from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
+from services.email_service import player_emails_enabled, send_score_mismatch
 from services.scoring import get_started_matches, is_match_week, match_week_bounds, refresh_upcoming_matches
 from services.standings import get_standings
+
+
+logger = logging.getLogger(__name__)
 
 
 class GameInput(SQLModel):
@@ -507,6 +512,7 @@ def _complete_if_dues_settled(db_match: Match, session: Session) -> None:
 def submit_match_score(
     match_id: int,
     games: list[GameInput],
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
@@ -586,6 +592,9 @@ def submit_match_score(
         new_sub.needs_review_since = review_time
         opp_sub.status = "needs_review"
         opp_sub.needs_review_since = review_time
+        # Only the first time, so resubmitting can't send a pile of emails
+        if db_match.score_status != "needs_review":
+            _email_score_mismatch(db_match, session, background_tasks)
         db_match.score_status = "needs_review"
         session.add(opp_sub)
         session.add(db_match)
@@ -617,6 +626,35 @@ def _games_match(games: list[GameInput], other: list[dict]) -> bool:
         if g.winner_id != o["winner_id"] or g.balls_remaining != o["balls_remaining"]:
             return False
     return True
+
+
+def _email_score_mismatch(
+    db_match: Match, session: Session, background_tasks: BackgroundTasks
+) -> None:
+    """Email both players, unless they turned emails off, that their scores don't match."""
+    if not player_emails_enabled():
+        return
+
+    player1 = session.get(Player, db_match.player1_id)
+    player2 = session.get(Player, db_match.player2_id)
+    for player, opponent in ((player1, player2), (player2, player1)):
+        if player.email_notifications and player.email:
+            background_tasks.add_task(
+                _try_send_score_mismatch,
+                player.email,
+                player.first_name,
+                f"{opponent.first_name} {opponent.last_name}",
+                db_match.match_id,
+            )
+
+
+async def _try_send_score_mismatch(
+    player_email: str, player_name: str, opponent_name: str, match_id: int
+) -> None:
+    try:
+        await send_score_mismatch(player_email, player_name, opponent_name, match_id)
+    except Exception:  # one failed email must not stop the other player's
+        logger.exception("Score mismatch email failed for match %s", match_id)
 
 
 def _notify_score_mismatch(db_match: Match, session: Session) -> None:

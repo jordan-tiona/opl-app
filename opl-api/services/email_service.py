@@ -79,6 +79,22 @@ Good luck!
     await send_email([player_email], 'Match Reminder - CSOPL', body)
 
 
+async def send_score_mismatch(player_email: str, player_name: str, opponent_name: str, match_id: int) -> None:
+    """Ask a player to check their score, because their opponent's is different."""
+    body = f"""Hi {escape(player_name)},
+
+The score you submitted for your match against {escape(opponent_name)} doesn't match theirs.
+
+Please check the two scores and resubmit if yours needs fixing. If they still don't match after
+24 hours, the league admin will step in.
+
+[Check the scores]({UI_URL}/score/{match_id})
+
+— CSOPL
+"""
+    await send_email([player_email], "Your match scores don't match - CSOPL", body)
+
+
 async def send_chat_notification(
     player_email: str,
     player_name: str,
