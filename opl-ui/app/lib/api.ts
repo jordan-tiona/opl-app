@@ -23,6 +23,7 @@ import type {
     MatchChat,
     MatchChatSummary,
     MatchMessage,
+    EmailPreference,
 } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
@@ -375,6 +376,17 @@ export const api = {
                     nights: data.nights,
                     recaptcha_token: data.recaptchaToken,
                 }),
+            }),
+    },
+
+    emailPreference: {
+        get: (token: string): Promise<EmailPreference> =>
+            fetchJson(`${API_BASE}/unsubscribe/?token=${encodeURIComponent(token)}`),
+
+        set: (token: string, subscribed: boolean): Promise<EmailPreference> =>
+            fetchJson(`${API_BASE}/unsubscribe/`, {
+                method: 'POST',
+                body: JSON.stringify({ token, subscribed }),
             }),
     },
 

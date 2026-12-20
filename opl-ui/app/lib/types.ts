@@ -189,6 +189,12 @@ export interface MatchChatSummary {
     unread_count: number
 }
 
+/** One kind of email, from the link at the bottom of it. */
+export interface EmailPreference {
+    kind: 'notifications' | 'reminders'
+    subscribed: boolean
+}
+
 export interface User {
     user_id: number
     email: string

@@ -62,16 +62,7 @@ def create_message(
         session.commit()
 
         if data.send_email:
-            # Collect opted-in player emails
-            players = session.exec(
-                select(Player).where(
-                    Player.player_id.in_(data.player_ids),
-                    Player.email_notifications == True,  # noqa: E712
-                )
-            ).all()
-            emails = [p.email for p in players if p.email]
-            if emails:
-                _schedule_email(background_tasks, emails, data.subject, data.body)
+            _schedule_emails(background_tasks, session, data, Player.player_id.in_(data.player_ids))
 
         return msg
     else:
@@ -86,46 +77,33 @@ def create_message(
         session.commit()
         session.refresh(msg)
 
-        if data.send_email:
-            emails = _resolve_recipient_emails(session, data.recipient_type, data.recipient_id)
-            if emails:
-                _schedule_email(background_tasks, emails, data.subject, data.body)
+        if data.send_email and data.recipient_type == "league":
+            _schedule_emails(background_tasks, session, data)
+        elif data.send_email and data.recipient_type == "division" and data.recipient_id:
+            in_division = select(DivisionPlayer.player_id).where(
+                DivisionPlayer.division_id == data.recipient_id
+            )
+            _schedule_emails(background_tasks, session, data, Player.player_id.in_(in_division))
 
         return msg
 
 
-def _resolve_recipient_emails(
-    session: Session, recipient_type: str, recipient_id: int | None
-) -> list[str]:
-    """Get opted-in email addresses for division/league recipients."""
-    if recipient_type == "league":
-        players = session.exec(
-            select(Player).where(Player.email_notifications == True)  # noqa: E712
-        ).all()
-    elif recipient_type == "division" and recipient_id:
-        dp_rows = session.exec(
-            select(DivisionPlayer).where(DivisionPlayer.division_id == recipient_id)
-        ).all()
-        player_ids = [dp.player_id for dp in dp_rows]
-        if not player_ids:
-            return []
-        players = session.exec(
-            select(Player).where(
-                Player.player_id.in_(player_ids),
-                Player.email_notifications == True,  # noqa: E712
-            )
-        ).all()
-    else:
-        return []
-    return [p.email for p in players if p.email]
-
-
-def _schedule_email(
-    background_tasks: BackgroundTasks, emails: list[str], subject: str, body: str
+def _schedule_emails(
+    background_tasks: BackgroundTasks, session: Session, data: MessageCreate, *who
 ) -> None:
-    from services.email_service import send_email
+    """Email the message to the matching players who are in the league and have emails on."""
+    from services.email_service import send_announcement
 
-    background_tasks.add_task(send_email, emails, subject, body)
+    players = session.exec(
+        select(Player).where(
+            Player.deleted == False,  # noqa: E712
+            Player.email_notifications == True,  # noqa: E712
+            *who,
+        )
+    ).all()
+    recipients = [(p.email, p.player_id) for p in players if p.email]
+    if recipients:
+        background_tasks.add_task(send_announcement, recipients, data.subject, data.body)
 
 
 @router.get("/", response_model=list[MessageOut])

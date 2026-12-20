@@ -29,4 +29,5 @@ export const queryKeys = {
     pendingPayments: ['payments', 'pending'] as const,
     payments: (matchId: number) => ['payments', matchId] as const,
     playerPayments: (playerId: number) => ['payments', 'player', playerId] as const,
+    emailPreference: (token: string) => ['email-preference', token] as const,
 }
