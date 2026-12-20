@@ -10,6 +10,6 @@ export const pageMeta = (title: string): MetaDescriptor[] => [
     { property: 'og:title', content: title },
     { property: 'og:description', content: DESCRIPTION },
     { property: 'og:type', content: 'website' },
-    { property: 'og:image', content: 'https://www.csopl.com/img/pikes-peak.jpg' },
+    { property: 'og:image', content: 'https://www.csopl.com/img/link-preview.png' },
     { name: 'twitter:card', content: 'summary_large_image' },
 ]
