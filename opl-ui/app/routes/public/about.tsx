@@ -14,6 +14,12 @@ import {
 } from '@mui/material'
 import type React from 'react'
 
+import { pageMeta } from '~/lib/meta'
+
+import type { Route } from './+types/about'
+
+export const meta: Route.MetaFunction = () => pageMeta('About CSOPL')
+
 const WEIGHTS = [
     ['0–50', '8–8'],
     ['51–100', '8–7'],

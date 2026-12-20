@@ -1,34 +1,42 @@
 import {
+    CalendarMonth as CalendarIcon,
     EmojiEvents as TrophyIcon,
-    Groups as GroupsIcon,
     Leaderboard as LeaderboardIcon,
 } from '@mui/icons-material'
 import { Box, Button, Card, CardContent, Container, Grid, Typography } from '@mui/material'
 import { useNavigate } from 'react-router'
 
+import { useAuth } from '~/lib/auth'
+
 const features = [
     {
         icon: <LeaderboardIcon sx={{ color: 'primary.light', fontSize: 48 }} />,
-        title: 'Weighted Matches',
+        title: 'Fair Matches',
         description:
-            'An Elo-style rating system determines match weights so every game is competitive, regardless of skill level.',
+            "Your rating moves with every game you play. The difference between two players' ratings sets the weight, so both have a real chance to win.",
     },
     {
-        icon: <GroupsIcon sx={{ color: 'primary.light', fontSize: 48 }} />,
-        title: 'Weekly Divisions',
+        icon: <CalendarIcon sx={{ color: 'primary.light', fontSize: 48 }} />,
+        title: 'Play When It Suits You',
         description:
-            'Play a different opponent from your division each week in a race to three games during a double round robin session.',
+            "There's no set league night. Message your opponent in the app and agree on a time and place, any day that week.",
     },
     {
         icon: <TrophyIcon sx={{ color: 'primary.light', fontSize: 48 }} />,
         title: 'End of Session Tournament',
         description:
-            'Top players from every division qualify for a double elimination tournament with thousands of dollars in the prize pool.',
+            'The top players in each division are invited to a double-elimination tournament with thousands of dollars in the prize pool.',
     },
 ]
 
 export const LandingPage: React.FC = () => {
     const navigate = useNavigate()
+    const { user } = useAuth()
+    const heroLink = !user
+        ? { label: 'About the League', path: '/about' }
+        : user.is_admin
+          ? { label: 'Go to Dashboard', path: '/dashboard' }
+          : { label: 'Go to My Profile', path: '/profile' }
 
     return (
         <Box>
@@ -46,6 +54,8 @@ export const LandingPage: React.FC = () => {
                     src="/img/pikes-peak.jpg"
                     sx={{
                         width: '100%',
+                        height: { xs: 320, sm: 'auto' },
+                        objectFit: 'cover',
                         display: 'block',
                     }}
                 />
@@ -57,9 +67,12 @@ export const LandingPage: React.FC = () => {
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        px: 2,
+                        bgcolor: 'rgba(0,0,0,0.3)',
                     }}
                 >
                     <Typography
+                        component="h1"
                         fontWeight={700}
                         sx={{
                             fontSize: { xs: '1.5rem', sm: '2rem', md: '3rem' },
@@ -68,6 +81,15 @@ export const LandingPage: React.FC = () => {
                         variant="h2"
                     >
                         Colorado Springs One Pocket League
+                    </Typography>
+                    <Typography
+                        sx={{
+                            mt: 1.5,
+                            fontSize: { xs: '1rem', md: '1.375rem' },
+                            textShadow: '1px 1px 6px rgba(0,0,0,0.7)',
+                        }}
+                    >
+                        Weekly one-pocket, with every match weighted to be fair
                     </Typography>
                     <Button
                         size="large"
@@ -81,9 +103,9 @@ export const LandingPage: React.FC = () => {
                             },
                         }}
                         variant="outlined"
-                        onClick={() => navigate('/about')}
+                        onClick={() => navigate(heroLink.path)}
                     >
-                        About CSOPL
+                        {heroLink.label}
                     </Button>
                 </Box>
             </Box>
@@ -91,11 +113,12 @@ export const LandingPage: React.FC = () => {
             <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
                 <Typography
                     gutterBottom
+                    component="h2"
                     sx={{ fontSize: { xs: '1.5rem', md: '2rem' } }}
                     textAlign="center"
                     variant="h3"
                 >
-                    About CSOPL
+                    How It Works
                 </Typography>
                 <Typography
                     color="text.secondary"
@@ -103,9 +126,8 @@ export const LandingPage: React.FC = () => {
                     textAlign="center"
                     variant="body1"
                 >
-                    A ranked, weighted, weekly one-pocket league. Face opponents every week in a
-                    fairly weighted match and compete to earn an invite to the end of session
-                    tournament.
+                    You play one match a week, a race to three games, against someone in your
+                    division. By the end of the session, you've played everyone twice.
                 </Typography>
 
                 <Grid container spacing={4}>
