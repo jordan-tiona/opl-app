@@ -62,6 +62,17 @@ export interface Payment {
     status: 'unpaid' | 'player_pending' | 'confirmed'
 }
 
+/** Dues a player says they sent, waiting for an admin to confirm. */
+export interface PendingPayment {
+    match_id: number
+    player_id: number
+    opponent_id: number | null
+    scheduled_date: string
+    amount: number
+    payment_method: string | null
+    player_confirmed_at: string | null
+}
+
 /** Accounts to send dues to; null means the method is not offered. */
 export interface PaymentMethods {
     cashapp: string | null

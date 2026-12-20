@@ -26,6 +26,7 @@ export const queryKeys = {
     scoreSubmission: (matchId: number) => ['score-submission', matchId] as const,
     matchSubmissions: (matchId: number) => ['score-submission', matchId, 'both'] as const,
     paymentMethods: ['payments', 'methods'] as const,
+    pendingPayments: ['payments', 'pending'] as const,
     payments: (matchId: number) => ['payments', matchId] as const,
     playerPayments: (playerId: number) => ['payments', 'player', playerId] as const,
 }

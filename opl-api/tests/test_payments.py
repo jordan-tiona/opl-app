@@ -109,3 +109,24 @@ def test_payment_methods_are_hidden_from_the_public(league, monkeypatch):
     response = league.call('GET', '/payments/methods/', None)
     assert response.status_code == 401
     assert 'OnePocket' not in response.text
+
+
+def test_pending_payments_are_listed_until_confirmed(setup):
+    league, alice, bob, match = setup
+    deleted = league.match(alice, bob, league.paid)
+    league.pay(deleted, alice)
+    league.call('DELETE', f'/matches/{deleted.match_id}/', league.admin)
+
+    def pending():
+        rows = league.call('GET', '/payments/pending/', league.admin).json()
+        return [(r['match_id'], r['player_id'], r['opponent_id'], r['amount']) for r in rows]
+
+    assert pending() == []
+    league.pay(match, bob)
+    league.pay(match, alice)
+    assert pending() == [
+        (match.match_id, bob.player_id, alice.player_id, 10),
+        (match.match_id, alice.player_id, bob.player_id, 10),
+    ]
+    league.confirm_payment(match, bob)
+    assert [row[1] for row in pending()] == [alice.player_id]

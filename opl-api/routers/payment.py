@@ -25,6 +25,16 @@ class PaymentMethods(BaseModel):
     zelle: str | None
 
 
+class PendingPayment(BaseModel):
+    match_id: int
+    player_id: int
+    opponent_id: int | None
+    scheduled_date: datetime
+    amount: float
+    payment_method: str | None
+    player_confirmed_at: datetime | None
+
+
 @router.get("/", response_model=list[Payment])
 def get_player_payments(
     player_id: int,
@@ -33,6 +43,32 @@ def get_player_payments(
 ):
     """Get all payment records for a player across all matches."""
     return session.exec(select(Payment).where(Payment.player_id == player_id)).all()
+
+
+@router.get("/pending/", response_model=list[PendingPayment])
+def get_pending_payments(
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """Payments players have reported that an admin hasn't confirmed, oldest first."""
+    rows = session.exec(
+        select(Payment, Match)
+        .join(Match, Payment.match_id == Match.match_id)
+        .where(Payment.status == "player_pending", Match.deleted == False)  # noqa: E712
+        .order_by(Payment.player_confirmed_at)
+    ).all()
+    return [
+        PendingPayment(
+            match_id=match.match_id,
+            player_id=payment.player_id,
+            opponent_id=match.player2_id if payment.player_id == match.player1_id else match.player1_id,
+            scheduled_date=match.scheduled_date,
+            amount=payment.amount,
+            payment_method=payment.payment_method,
+            player_confirmed_at=payment.player_confirmed_at,
+        )
+        for payment, match in rows
+    ]
 
 
 @router.get("/methods/", response_model=PaymentMethods)

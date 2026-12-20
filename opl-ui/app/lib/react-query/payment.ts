@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 
 import { api } from '../api'
-import type { Payment, PaymentMethods } from '../types'
+import type { Payment, PaymentMethods, PendingPayment } from '../types'
 
 import { queryKeys } from './query-keys'
 
@@ -9,6 +9,15 @@ export const usePaymentMethods = (): UseQueryResult<PaymentMethods> => {
     return useQuery({
         queryKey: queryKeys.paymentMethods,
         queryFn: () => api.payments.methods(),
+    })
+}
+
+/** Payments waiting for an admin to confirm. Admins only. */
+export const usePendingPayments = (): UseQueryResult<PendingPayment[]> => {
+    return useQuery({
+        queryKey: queryKeys.pendingPayments,
+        queryFn: () => api.payments.listPending(),
+        staleTime: 0,
     })
 }
 
@@ -49,8 +58,12 @@ export const useConfirmPayment = (): UseMutationResult<Payment, Error, { matchId
             api.payments.confirm(matchId, playerId),
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.payments(data.match_id) })
+            queryClient.invalidateQueries({ queryKey: queryKeys.pendingPayments })
             queryClient.invalidateQueries({ queryKey: ['payments', 'player'] })
+            // The second confirmation completes the match
             queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: queryKeys.players })
+            queryClient.invalidateQueries({ queryKey: ['scores'] })
         },
     })
 }
