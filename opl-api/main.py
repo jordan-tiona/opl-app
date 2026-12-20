@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -20,6 +21,8 @@ from routers.session import router as session_router
 from services.auth import DEMO_MODE, JWT_ALGORITHM, JWT_SECRET
 from services.scheduler import start_scheduler, stop_scheduler
 
+logger = logging.getLogger("uvicorn.error")
+
 ALLOWED_ORIGINS = os.environ.get(
     "CORS_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173",
@@ -35,13 +38,18 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+@app.middleware("http")
+async def server_error_middleware(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        logger.exception("Error handling %s %s", request.method, request.url.path)
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Something went wrong on the server. Please try again."},
+        )
+
 
 if DEMO_MODE:
     @app.middleware("http")
@@ -59,6 +67,16 @@ if DEMO_MODE:
                 except jwt.PyJWTError:
                     pass
         return await call_next(request)
+
+# Added last so it wraps the middleware above. Without its headers, browsers hide
+# the response and only report "Failed to fetch".
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(auth_router)
 app.include_router(player_router)

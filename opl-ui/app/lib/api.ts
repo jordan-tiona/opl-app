@@ -42,6 +42,8 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
             ...getAuthHeaders(),
             ...options?.headers,
         },
+    }).catch(() => {
+        throw new Error("Couldn't reach the server. Check your connection and try again.")
     })
 
     if (!response.ok) {
