@@ -22,8 +22,8 @@ import { amber, brown, grey } from '@mui/material/colors'
 import { useMemo, useRef } from 'react'
 
 import { useAuth } from '~/lib/auth'
-import { useDivisionPlayers, useDivisions, useMatches, usePlayerDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
-import type { Match, Player, PlayerScore } from '~/lib/types'
+import { useDivisionPlayers, useDivisions, usePlayerDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
+import type { Player, PlayerScore } from '~/lib/types'
 import { getCurrentSession } from '~/lib/utils'
 
 const getRankColor = (rank: number) => {
@@ -43,47 +43,21 @@ interface PlayerWithStats extends Player {
     stats: { wins: number; losses: number; points: number }
 }
 
-const buildSortedStandings = (
-    players: Player[],
-    matches: Match[],
-    scores: PlayerScore[],
-): PlayerWithStats[] => {
-    const points = new Map(scores.map((s) => [s.player_id, s.score]))
-    const statsMap = new Map(
-        players.map((p) => [
-            p.player_id,
-            { wins: 0, losses: 0, points: points.get(p.player_id) ?? 0 },
-        ]),
-    )
+/** Puts the division in standings order. Players who haven't played yet go last, by rating. */
+const buildSortedStandings = (players: Player[], scores: PlayerScore[]): PlayerWithStats[] => {
+    const playersById = new Map(players.map((p) => [p.player_id, p]))
+    const played = scores.flatMap(({ player_id, score, wins, losses }) => {
+        const player = playersById.get(player_id)
 
-    matches
-        .filter((m) => m.completed)
-        .forEach((match) => {
-            if (match.winner_id) {
-                const winnerStats = statsMap.get(match.winner_id)
+        return player ? [{ ...player, stats: { wins, losses, points: score } }] : []
+    })
+    const playedIds = new Set(scores.map((s) => s.player_id))
+    const notPlayed = players
+        .filter((p) => !playedIds.has(p.player_id))
+        .sort((a, b) => b.rating - a.rating)
+        .map((p) => ({ ...p, stats: { wins: 0, losses: 0, points: 0 } }))
 
-                if (winnerStats) {winnerStats.wins++}
-            }
-
-            if (match.loser_id) {
-                const loserStats = statsMap.get(match.loser_id)
-
-                if (loserStats) {loserStats.losses++}
-            }
-        })
-
-    return players
-        .map((player) => ({
-            ...player,
-            stats: statsMap.get(player.player_id) ?? { wins: 0, losses: 0, points: 0 },
-        }))
-        .sort((a, b) => {
-            if (b.stats.points !== a.stats.points) {return b.stats.points - a.stats.points}
-
-            if (b.rating !== a.rating) {return b.rating - a.rating}
-
-            return b.games_played - a.games_played
-        })
+    return [...played, ...notPlayed]
 }
 
 const RankChip: React.FC<{ rank: number }> = ({ rank }) => {
@@ -220,16 +194,13 @@ const SessionStandings: React.FC<{
     sectionRef: (el: HTMLDivElement | null) => void
 }> = ({ sessionId, sessionName, divisionId, isMobile, sectionRef }) => {
     const { data: divisionPlayers } = useDivisionPlayers(divisionId)
-    const { data: matches, isLoading: matchesLoading } = useMatches({ session_id: sessionId })
-    const { data: scores, isLoading: scoresLoading } = useScores(sessionId, divisionId)
+    const { data: scores, isLoading } = useScores(sessionId, divisionId)
 
     const sorted = useMemo(() => {
-        if (!divisionPlayers || !matches || !scores) {return []}
+        if (!divisionPlayers || !scores) {return []}
 
-        return buildSortedStandings(divisionPlayers, matches, scores)
-    }, [divisionPlayers, matches, scores])
-
-    const isLoading = matchesLoading || scoresLoading
+        return buildSortedStandings(divisionPlayers, scores)
+    }, [divisionPlayers, scores])
 
     return (
         <Box ref={sectionRef} sx={{ mb: 4 }}>
@@ -267,21 +238,17 @@ export const StandingsPage: React.FC = () => {
 
     const { data: targetDivisionPlayers } = useDivisionPlayers(targetDivisionId ?? 0)
 
-    const { data: matches, isLoading: matchesLoading } = useMatches({
-        session_id: playerActiveSession?.session_id ?? undefined,
-    })
-
     const { data: scores, isLoading: scoresLoading } = useScores(playerActiveSession?.session_id ?? 0, targetDivisionId ?? undefined)
 
-    const isLoading = playersLoading || divisionsLoading || sessionsLoading || matchesLoading || scoresLoading
+    const isLoading = playersLoading || divisionsLoading || sessionsLoading || scoresLoading
 
     const playerStandings = useMemo(() => {
-        if (!players || !matches || !scores || user?.is_admin) {return []}
+        if (!players || !scores || user?.is_admin) {return []}
 
         const divPlayers = targetDivisionPlayers ?? []
 
-        return buildSortedStandings(divPlayers, matches, scores)
-    }, [players, matches, scores, targetDivisionPlayers, user?.is_admin])
+        return buildSortedStandings(divPlayers, scores)
+    }, [players, scores, targetDivisionPlayers, user?.is_admin])
 
     if (error) {
         return <Alert severity="error">Failed to load standings: {error.message}</Alert>

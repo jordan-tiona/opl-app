@@ -107,6 +107,7 @@ export const useDeleteMatch = (): UseMutationResult<void, Error, number> => {
         mutationFn: (id: number) => api.matches.delete(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: ['scores'] })
         },
     })
 }

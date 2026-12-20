@@ -133,9 +133,13 @@ export interface Session {
 export type SessionInput = Omit<Session, 'session_id' | 'start_date' | 'end_date' | 'deleted'>
 export type SessionUpdateInput = SessionInput & { update_existing_matches?: boolean }
 
+/** The API lists these in standings order, with ties already broken. */
 export interface PlayerScore {
     player_id: number
     score: number
+    /** Matches, not games */
+    wins: number
+    losses: number
 }
 
 export interface Message {
