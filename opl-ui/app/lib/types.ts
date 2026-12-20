@@ -128,6 +128,8 @@ export interface Session {
     dues: number
     active: boolean
     deleted: boolean
+    /** The divisions that play in it */
+    division_ids: number[]
 }
 
 export type SessionInput = Omit<Session, 'session_id' | 'start_date' | 'end_date' | 'deleted'>

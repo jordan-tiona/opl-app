@@ -36,6 +36,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { DeleteConfirmDialog } from '~/components/common'
 import { ScheduleRoundRobinDialog } from '~/components/divisions'
+import { DivisionPicker } from '~/components/sessions'
 import { useAuth } from '~/lib/auth'
 import {
     useDeleteSession,
@@ -56,10 +57,12 @@ export const SessionDetailPage: React.FC = () => {
 
     const { user } = useAuth()
     const { data: session, isLoading, error } = useSession(sessionId)
-    const { data: divisions } = useDivisions()
+    const { data: allDivisions } = useDivisions()
     const [selectedDivisionId, setSelectedDivisionId] = useState<number>(0)
 
-    const activeDivisionId = selectedDivisionId || (divisions?.[0]?.division_id ?? 0)
+    const divisions = allDivisions?.filter((d) => session?.division_ids.includes(d.division_id))
+    const activeDivisionId =
+        (divisions?.find((d) => d.division_id === selectedDivisionId) ?? divisions?.[0])?.division_id ?? 0
     const { data: divisionPlayersList } = useDivisionPlayers(activeDivisionId)
     const { data: scores } = useScores(sessionId, activeDivisionId)
     const updateSession = useUpdateSession()
@@ -109,6 +112,7 @@ export const SessionDetailPage: React.FC = () => {
                     match_time: formData.match_time ?? null,
                     dues: Number(formData.dues ?? 0),
                     active: formData.active ?? true,
+                    division_ids: formData.division_ids ?? session?.division_ids ?? [],
                     update_existing_matches: updateExistingMatches,
                 },
             })
@@ -208,6 +212,14 @@ export const SessionDetailPage: React.FC = () => {
                             type="number"
                             value={formData.dues ?? 0}
                             onChange={handleInputChange}
+                        />
+                        <DivisionPicker
+                            helperText="Removing a division deletes its scheduled matches in this session."
+                            value={formData.division_ids ?? []}
+                            onChange={(division_ids) => {
+                                setFormData((prev) => ({ ...prev, division_ids }))
+                                setHasChanges(true)
+                            }}
                         />
                         <Box sx={{ display: 'flex', gap: 2 }}>
                             <Box sx={{ flex: 1 }}>
@@ -321,7 +333,7 @@ export const SessionDetailPage: React.FC = () => {
                     >
                         <Typography variant="h6">Standings ({divisionPlayers.length} players)</Typography>
                         <Button
-                            disabled={divisionPlayers.length === 0}
+                            disabled={divisionPlayers.length === 0 || hasChanges}
                             startIcon={<ScheduleIcon />}
                             variant="outlined"
                             onClick={() => setScheduleOpen(true)}
@@ -411,7 +423,9 @@ export const SessionDetailPage: React.FC = () => {
                         )
                     ) : (
                         <Typography align="center" color="text.secondary" sx={{ py: 3 }}>
-                            No players in this division yet.
+                            {activeDivisionId
+                                ? 'No players in this division yet.'
+                                : 'Choose the divisions for this session above, then save.'}
                         </Typography>
                     )}
                 </CardContent>

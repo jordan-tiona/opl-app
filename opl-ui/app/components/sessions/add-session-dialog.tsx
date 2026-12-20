@@ -11,16 +11,19 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
-import { useCreateSession } from '~/lib/react-query'
+import { useCreateSession, useDivisions } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
 import type { SessionInput } from '~/lib/types'
 import { isValidDues } from '~/lib/utils'
+
+import { DivisionPicker } from './division-picker'
 
 const initialFormState: SessionInput = {
     name: '',
     match_time: null,
     dues: 10,
     active: true,
+    division_ids: [],
 }
 
 interface AddSessionDialogProps {
@@ -33,12 +36,18 @@ export const AddSessionDialog: React.FC<AddSessionDialogProps> = ({
     onClose,
 }: AddSessionDialogProps) => {
     const createSession = useCreateSession()
+    const { data: divisions } = useDivisions()
     const { showSnackbar } = useSnackbar()
     const [formData, setFormData] = useState<SessionInput>(initialFormState)
+
+    // Every division is in until you choose otherwise
+    const [chosenDivisionIds, setChosenDivisionIds] = useState<number[] | null>(null)
+    const divisionIds = chosenDivisionIds ?? divisions?.map((d) => d.division_id) ?? []
 
     useEffect(() => {
         if (open) {
             setFormData(initialFormState)
+            setChosenDivisionIds(null)
         }
     }, [open])
 
@@ -50,7 +59,11 @@ export const AddSessionDialog: React.FC<AddSessionDialogProps> = ({
 
     const handleSubmit = async () => {
         try {
-            await createSession.mutateAsync({ ...formData, dues: Number(formData.dues) })
+            await createSession.mutateAsync({
+                ...formData,
+                dues: Number(formData.dues),
+                division_ids: divisionIds,
+            })
             showSnackbar('Session created', 'success')
             onClose()
         } catch (err) {
@@ -82,6 +95,7 @@ export const AddSessionDialog: React.FC<AddSessionDialogProps> = ({
                         value={formData.dues}
                         onChange={handleInputChange}
                     />
+                    <DivisionPicker value={divisionIds} onChange={setChosenDivisionIds} />
                     <FormControlLabel
                         control={
                             <Switch

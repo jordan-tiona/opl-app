@@ -229,18 +229,22 @@ export const StandingsPage: React.FC = () => {
     const { data: players, isLoading: playersLoading, error } = usePlayers()
     const { data: divisions, isLoading: divisionsLoading } = useDivisions()
     const { data: sessions, isLoading: sessionsLoading } = useSessions({ active: true })
-    const { data: playerActiveDivisions } = usePlayerDivisions(user?.player_id ?? 0, true)
+    const { data: playerDivisions, isLoading: playerDivisionsLoading } = usePlayerDivisions(user?.player_id ?? 0, true)
     const sectionRefs = useRef<Map<number, HTMLDivElement>>(new Map())
 
-    // For non-admin: find their active division and session
-    const targetDivisionId = user?.is_admin ? null : (playerActiveDivisions?.[0]?.division_id ?? null)
-    const playerActiveSession = getCurrentSession(sessions ?? [])
+    // For non-admin: find the session they're playing in, and their division in it
+    const playerActiveSession = getCurrentSession(
+        sessions?.filter((s) => playerDivisions?.some((d) => s.division_ids.includes(d.division_id))) ?? [],
+    )
+    const targetDivisionId = user?.is_admin
+        ? null
+        : (playerDivisions?.find((d) => playerActiveSession?.division_ids.includes(d.division_id))?.division_id ?? null)
 
     const { data: targetDivisionPlayers } = useDivisionPlayers(targetDivisionId ?? 0)
 
     const { data: scores, isLoading: scoresLoading } = useScores(playerActiveSession?.session_id ?? 0, targetDivisionId ?? undefined)
 
-    const isLoading = playersLoading || divisionsLoading || sessionsLoading || scoresLoading
+    const isLoading = playersLoading || divisionsLoading || sessionsLoading || playerDivisionsLoading || scoresLoading
 
     const playerStandings = useMemo(() => {
         if (!players || !scores || user?.is_admin) {return []}
@@ -259,11 +263,13 @@ export const StandingsPage: React.FC = () => {
 
     // Build session+division combos for admin view
     const adminCombos = activeSessions.flatMap((session) =>
-        (divisions ?? []).map((division) => ({
-            session,
-            division,
-            key: `${session.session_id}-${division.division_id}`,
-        }))
+        (divisions ?? [])
+            .filter((division) => session.division_ids.includes(division.division_id))
+            .map((division) => ({
+                session,
+                division,
+                key: `${session.session_id}-${division.division_id}`,
+            })),
     )
     const showSessionNav = user?.is_admin && adminCombos.length > 1
 

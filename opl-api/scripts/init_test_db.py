@@ -25,6 +25,7 @@ from models import (
     Message,
     Payment,
     Player,
+    SessionDivision,
     User,
 )
 from models import Session as OPLSession
@@ -61,7 +62,13 @@ def session_name(start_date: datetime) -> str:
 
 def init_sessions_table(start_date: datetime):
     with Session(engine) as session:
-        session.add(OPLSession(name=session_name(start_date), dues=10))
+        opl_session = OPLSession(name=session_name(start_date), dues=10)
+        session.add(opl_session)
+        session.flush()
+        for division in session.exec(select(Division)).all():
+            session.add(SessionDivision(
+                session_id=opl_session.session_id, division_id=division.division_id
+            ))
         session.commit()
 
 

@@ -21,11 +21,11 @@ import type { Session } from '~/lib/types'
 
 interface SessionCardProps {
     session: Session
-    divisionName?: string
+    divisionNames?: string
     onDelete?: () => void
 }
 
-export const SessionCard: React.FC<SessionCardProps> = ({ session, divisionName, onDelete }: SessionCardProps) => {
+export const SessionCard: React.FC<SessionCardProps> = ({ session, divisionNames, onDelete }: SessionCardProps) => {
     const navigate = useNavigate()
     const { data: matches } = useMatches({ session_id: session.session_id })
 
@@ -46,9 +46,9 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, divisionName,
                         <Typography fontWeight={600} variant="h5">
                             {session.name}
                         </Typography>
-                        {divisionName && (
+                        {divisionNames && (
                             <Typography color="text.secondary" variant="body2">
-                                {divisionName}
+                                {divisionNames}
                             </Typography>
                         )}
                     </Box>

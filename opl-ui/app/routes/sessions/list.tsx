@@ -5,11 +5,13 @@ import { useState } from 'react'
 import { DeleteConfirmDialog } from '~/components/common'
 import { AddSessionDialog, SessionCard } from '~/components/sessions'
 import { useAuth } from '~/lib/auth'
-import { useDeleteSession, useSessions } from '~/lib/react-query'
+import { useDeleteSession, useDivisions, useSessions } from '~/lib/react-query'
+import type { Session } from '~/lib/types'
 
 export const SessionsPage: React.FC = () => {
     const { user } = useAuth()
     const { data: sessions, isLoading, error } = useSessions()
+    const { data: divisions } = useDivisions()
     const deleteSession = useDeleteSession()
     const [dialogOpen, setDialogOpen] = useState(false)
     const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null)
@@ -20,6 +22,13 @@ export const SessionsPage: React.FC = () => {
 
     const activeSessions = sessions?.filter((s) => s.active) ?? []
     const inactiveSessions = sessions?.filter((s) => !s.active) ?? []
+    const getDivisionNames = ({ division_ids }: Session) =>
+        division_ids.length > 0
+            ? divisions
+                  ?.filter((d) => division_ids.includes(d.division_id))
+                  .map((d) => d.name)
+                  .join(', ')
+            : 'No divisions'
     const deleteTarget = sessions?.find((s) => s.session_id === deleteTargetId)
 
     return (
@@ -52,6 +61,7 @@ export const SessionsPage: React.FC = () => {
                         {activeSessions.map((session) => (
                             <Grid key={session.session_id} size={{ xs: 12, sm: 6, md: 4 }}>
                                 <SessionCard
+                                    divisionNames={getDivisionNames(session)}
                                     session={session}
                                     onDelete={user?.is_admin ? () => setDeleteTargetId(session.session_id) : undefined}
                                 />
@@ -75,6 +85,7 @@ export const SessionsPage: React.FC = () => {
                                 {inactiveSessions.map((session) => (
                                     <Grid key={session.session_id} size={{ xs: 12, sm: 6, md: 4 }}>
                                         <SessionCard
+                                            divisionNames={getDivisionNames(session)}
                                             session={session}
                                             onDelete={user?.is_admin ? () => setDeleteTargetId(session.session_id) : undefined}
                                         />

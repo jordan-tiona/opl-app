@@ -6,7 +6,7 @@ from models.message import Message, MessageRecipient
 from models.payment import Payment
 from models.player import Player
 from models.score_submission import MatchScoreSubmission, ScoreSubmissionResponse
-from models.session import Session, SessionResponse
+from models.session import Session, SessionDivision, SessionResponse
 from models.user import User
 
 __all__ = [
@@ -22,6 +22,7 @@ __all__ = [
     "Payment",
     "Player",
     "Session",
+    "SessionDivision",
     "SessionResponse",
     "User",
 ]

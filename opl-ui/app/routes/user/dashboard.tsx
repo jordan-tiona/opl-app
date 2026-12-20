@@ -197,15 +197,17 @@ export const Dashboard: React.FC = () => {
                     </Typography>
                     <Grid container spacing={3}>
                         {sessions.flatMap((session) =>
-                            divisions.map((division) => (
-                                <Grid key={`${session.session_id}-${division.division_id}`} size={{ xs: 12, sm: 6 }}>
-                                    <SessionLeaders
-                                        divisionId={division.division_id}
-                                        divisionName={division.name}
-                                        session={session}
-                                    />
-                                </Grid>
-                            ))
+                            divisions
+                                .filter((division) => session.division_ids.includes(division.division_id))
+                                .map((division) => (
+                                    <Grid key={`${session.session_id}-${division.division_id}`} size={{ xs: 12, sm: 6 }}>
+                                        <SessionLeaders
+                                            divisionId={division.division_id}
+                                            divisionName={division.name}
+                                            session={session}
+                                        />
+                                    </Grid>
+                                )),
                         )}
                     </Grid>
                 </Box>

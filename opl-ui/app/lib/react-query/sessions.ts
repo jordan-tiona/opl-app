@@ -51,13 +51,11 @@ export const useUpdateSession = (): UseMutationResult<
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: SessionUpdateInput }) =>
             api.sessions.update(id, data),
-        onSuccess: (_, { id, data }) => {
+        onSuccess: (_, { id }) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
             queryClient.invalidateQueries({ queryKey: queryKeys.session(id) })
-
-            if (data.update_existing_matches) {
-                queryClient.invalidateQueries({ queryKey: ['matches'] })
-            }
+            // Changing the match time or the divisions changes the matches
+            queryClient.invalidateQueries({ queryKey: ['matches'] })
         },
     })
 }

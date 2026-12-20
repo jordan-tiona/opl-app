@@ -1,5 +1,7 @@
 import pytest
 
+from tests.conftest import games
+
 
 @pytest.mark.parametrize('dues', [10.5, -1])
 def test_dues_must_be_whole_dollars(league, dues):
@@ -25,3 +27,64 @@ def test_ended_sessions_leave_the_active_list(league):
 
     assert created['session_id'] in ids()
     assert created['session_id'] not in ids('?active=true')
+
+
+@pytest.fixture
+def divisions(league):
+    """The league's own division, and a second one."""
+    other = league.call('POST', '/divisions/', league.admin, {'name': 'Other'}).json()
+    return league.division.division_id, other['division_id']
+
+
+def set_divisions(league, division_ids):
+    body = {'name': 'No dues', 'match_time': None, 'active': True, 'dues': 0}
+    url = f'/sessions/{league.free.session_id}/'
+    return league.call('PUT', url, league.admin, {**body, 'division_ids': division_ids})
+
+
+def test_choosing_divisions(league, divisions):
+    first, second = divisions
+    body = {'name': 'Spring', 'division_ids': [second]}
+    assert league.call('POST', '/sessions/', league.admin, body).json()['division_ids'] == [second]
+    assert league.call('POST', '/sessions/', league.admin, {'name': 'X'}).json()['division_ids'] == []
+
+    assert set_divisions(league, [first, second]).json()['division_ids'] == [first, second]
+    assert set_divisions(league, None).json()['division_ids'] == [first, second]
+    assert set_divisions(league, [first, 999]).status_code == 404
+
+    league.call('DELETE', f'/divisions/{second}/', league.admin)
+    assert set_divisions(league, [first]).json()['division_ids'] == [first]
+
+
+def test_removing_a_division_drops_its_unplayed_matches(league, divisions):
+    _, second = divisions
+    match = league.match(league.player('Alice'), league.player('Bob'))
+    assert set_divisions(league, [second]).json()['division_ids'] == [second]
+    league.session.refresh(match)
+    assert match.deleted is True
+
+
+@pytest.mark.parametrize('completed', [True, False])
+def test_a_division_that_has_played_cannot_be_removed(league, divisions, completed):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match, result = league.match(alice, bob), games(*[(alice, bob, 1)] * 3)
+    if completed:
+        league.admin_score(match, result)
+    else:
+        league.submit(match, alice, result)
+
+    assert set_divisions(league, [divisions[1]]).status_code == 409
+    sessions = league.call('GET', '/sessions/', league.admin).json()
+    assert sessions[0]['division_ids'] == [divisions[0]]
+    league.session.refresh(match)
+    assert match.deleted is False
+
+
+def test_session_dates_ignore_deleted_matches(league):
+    league.player('Alice')
+    league.player('Bob')
+    for start in ('2026-03-03', '2026-05-05'):
+        body = {'session_id': league.free.session_id, 'start_date': f'{start}T00:00:00'}
+        league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('GET', url, league.admin).json()['start_date'] == '2026-05-05'

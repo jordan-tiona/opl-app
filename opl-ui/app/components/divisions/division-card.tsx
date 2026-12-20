@@ -30,7 +30,7 @@ export const DivisionCard: React.FC<DivisionCardProps> = ({ division, onDelete }
     const { data: divisionPlayers } = useDivisionPlayers(division.division_id)
     const { data: sessions } = useSessions()
 
-    const activeSessions = sessions?.filter((s) => s.active) ?? []
+    const activeSessions = sessions?.filter((s) => s.active && s.division_ids.includes(division.division_id)) ?? []
 
     return (
         <Card>
