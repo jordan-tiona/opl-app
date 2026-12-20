@@ -1,4 +1,7 @@
-import { createTheme } from '@mui/material/styles'
+import { alpha, createTheme } from '@mui/material/styles'
+
+/** For blue text. The primary blue is too dark to read on the dark background. */
+export const lightBlue = '#8a9bd6'
 
 export const theme = createTheme({
     palette: {
@@ -50,6 +53,31 @@ export const theme = createTheme({
                     '&.MuiButton-text': {
                         color: '#bfb8ad',
                     },
+                    variants: [
+                        {
+                            props: { variant: 'outlined', color: 'primary' },
+                            style: {
+                                color: lightBlue,
+                                borderColor: alpha(lightBlue, 0.5),
+                                '&:hover': {
+                                    borderColor: lightBlue,
+                                    backgroundColor: alpha(lightBlue, 0.08),
+                                },
+                            },
+                        },
+                    ],
+                },
+            },
+        },
+        MuiChip: {
+            styleOverrides: {
+                root: {
+                    variants: [
+                        {
+                            props: { variant: 'outlined', color: 'primary' },
+                            style: { color: lightBlue, borderColor: alpha(lightBlue, 0.7) },
+                        },
+                    ],
                 },
             },
         },
@@ -81,7 +109,7 @@ export const theme = createTheme({
         MuiLink: {
             styleOverrides: {
                 root: {
-                    color: '#8a9bd6',
+                    color: lightBlue,
                 },
             },
         },
