@@ -147,6 +147,11 @@ export const AboutPage: React.FC = () => {
                         Each match is worth up to three points toward the standings:
                     </Text>
                     <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
+                    <Text>
+                        If players are tied on points, the one with the better match record ranks
+                        higher. If that's the same too, it goes to whoever won the matches they
+                        played against each other, then to whoever reached that score first.
+                    </Text>
                 </Section>
 
                 <Section title="League Dues">

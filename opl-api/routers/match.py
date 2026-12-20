@@ -11,6 +11,7 @@ from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, 
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.scoring import is_match_week, match_week_bounds, refresh_upcoming_matches
+from services.standings import get_standings
 
 
 class GameInput(SQLModel):
@@ -29,6 +30,9 @@ class ScheduleInput(SQLModel):
 class PlayerScore(SQLModel):
     player_id: int
     score: int
+    # Matches, not games
+    wins: int
+    losses: int
 
 
 router = APIRouter(
@@ -77,41 +81,12 @@ def get_scores(
     session: Session = Depends(get_session),
     _user: User = Depends(get_current_user),
 ):
+    """Get everyone who has played a match in the session, in standings order."""
     query = select(Match).where(Match.session_id == session_id, Match.completed, Match.deleted == False)  # noqa: E712
     if division_id is not None:
         query = query.where(Match.division_id == division_id)
     matches = session.exec(query).all()
-    match_ids = [m.match_id for m in matches]
-    if not match_ids:
-        return []
-
-    games = session.exec(select(Game).where(Game.match_id.in_(match_ids))).all()
-
-    # Group game wins by match and player
-    match_player_wins: dict[int, dict[int, int]] = {}
-    for game in games:
-        wins = match_player_wins.setdefault(game.match_id, {})
-        wins[game.winner_id] = wins.get(game.winner_id, 0) + 1
-
-    # Calculate scores per match (race-agnostic):
-    # - Shutout (loser won 0 games): winner gets 3pts
-    # - Non-shutout: winner gets 2pts
-    # - Loser reached the hill (1 game from winning): loser gets 1pt
-    player_scores: dict[int, int] = {}
-    for wins_by_player in match_player_wins.values():
-        sorted_players = sorted(wins_by_player.items(), key=lambda x: x[1], reverse=True)
-        winner_id, winner_wins = sorted_players[0]
-        loser_wins = sorted_players[1][1] if len(sorted_players) > 1 else 0
-
-        if loser_wins == 0:
-            player_scores[winner_id] = player_scores.get(winner_id, 0) + 3
-        else:
-            player_scores[winner_id] = player_scores.get(winner_id, 0) + 2
-            if loser_wins == winner_wins - 1:
-                loser_id = sorted_players[1][0]
-                player_scores[loser_id] = player_scores.get(loser_id, 0) + 1
-
-    return [PlayerScore(player_id=pid, score=s) for pid, s in player_scores.items()]
+    return get_standings(session, matches)
 
 
 @router.post("/schedule-round-robin/", response_model=list[Match])

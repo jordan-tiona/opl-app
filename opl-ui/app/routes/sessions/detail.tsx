@@ -83,18 +83,15 @@ export const SessionDetailPage: React.FC = () => {
         }
     }, [session])
 
-    const scoreMap = useMemo(
-        () => new Map(scores?.map((s) => [s.player_id, s.score]) ?? []),
-        [scores],
-    )
+    // Scores come in standings order. Players who haven't played yet go last.
+    const divisionPlayers = useMemo(() => {
+        const standings = new Map(scores?.map((s, rank) => [s.player_id, { rank, score: s.score }]))
+        const getRank = (p: { player_id: number }) => standings.get(p.player_id)?.rank ?? standings.size
 
-    const divisionPlayers = useMemo(
-        () =>
-            (divisionPlayersList ?? [])
-                .map((p) => ({ ...p, score: scoreMap.get(p.player_id) ?? 0 }))
-                .sort((a, b) => b.score - a.score),
-        [divisionPlayersList, scoreMap],
-    )
+        return (divisionPlayersList ?? [])
+            .map((p) => ({ ...p, score: standings.get(p.player_id)?.score ?? 0 }))
+            .sort((a, b) => getRank(a) - getRank(b))
+    }, [divisionPlayersList, scores])
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target

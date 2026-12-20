@@ -45,8 +45,8 @@ const SessionLeaders: React.FC<SessionLeadersProps> = ({
             return []
         }
 
-        return [...scores]
-            .sort((a, b) => b.score - a.score)
+        return scores
+            .filter((s) => s.score > 0)
             .slice(0, 4)
             .map((s) => ({ player: divisionPlayers.get(s.player_id)!, score: s.score }))
             .filter((entry) => entry.player != null)
