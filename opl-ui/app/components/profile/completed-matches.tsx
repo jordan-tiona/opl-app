@@ -1,3 +1,4 @@
+import PaidIcon from '@mui/icons-material/Paid'
 import {
     Box,
     Card,
@@ -5,22 +6,23 @@ import {
     Chip,
     CircularProgress,
     Collapse,
+    IconButton,
     Table,
     TableBody,
     TableCell,
     TableContainer,
     TableHead,
     TableRow,
+    Tooltip,
     Typography,
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import type { Game } from '~/lib/types'
 import { useState } from 'react'
 
-
+import { PaymentDialog } from '~/components/matches/payment-dialog'
 import { useGames } from '~/lib/react-query'
-import type { Match, Player } from '~/lib/types'
+import type { Game, Match, Payment, Player } from '~/lib/types'
 import { formatMatchWeek, getMatchWeight } from '~/lib/utils'
 import { lightBlue } from '~/theme'
 
@@ -30,6 +32,7 @@ interface CompletedMatchesProps {
     matches: Match[]
     player: Player
     players?: Player[]
+    payments?: Payment[]
     isLoading: boolean
 }
 
@@ -37,11 +40,37 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
     matches,
     player,
     players,
+    payments,
     isLoading,
 }) => {
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const [expandedMatch, setExpandedMatch] = useState<number | null>(null)
+    const [receiptMatch, setReceiptMatch] = useState<Match | null>(null)
+
+    const isPaid = (match: Match) =>
+        payments?.some(
+            (p) => p.match_id === match.match_id && p.player_id === player.player_id && p.status === 'confirmed',
+        )
+
+    /** Tapping it opens the receipt without also opening the match's games. */
+    const paidIcon = (match: Match) =>
+        isPaid(match) && (
+            <Tooltip title="Dues paid">
+                <IconButton
+                    aria-label="Dues paid"
+                    color="success"
+                    size="small"
+                    onClick={(e) => {
+                        e.stopPropagation()
+                        setReceiptMatch(match)
+                    }}
+                >
+                    <PaidIcon sx={{ fontSize: 22 }} />
+                </IconButton>
+            </Tooltip>
+        )
+
     const { data: allGames } = useGames({ player_id: player.player_id })
 
     const getMatchRecord = (matchId: number, playerId: number) => {
@@ -73,9 +102,23 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
         )
     }
 
+    const receipt = receiptMatch && (
+        <PaymentDialog
+            open
+            currentPlayer={player}
+            dues={0}
+            match={receiptMatch}
+            opponentName={getPlayerName(
+                (receiptMatch.player1_id === player.player_id ? receiptMatch.player2_id : receiptMatch.player1_id)!,
+            )}
+            onClose={() => setReceiptMatch(null)}
+        />
+    )
+
     if (isMobile) {
         return (
             <Box>
+                {receipt}
                 {matches.map((match) => {
                     const isPlayer1 = match.player1_id === player.player_id
                     const opponentId = isPlayer1 ? match.player2_id : match.player1_id
@@ -148,6 +191,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                                                     </Typography>
                                                 </Typography>
                                             )}
+                                            <Box sx={{ ml: 'auto' }}>{paidIcon(match)}</Box>
                                         </>
                                     )}
                                 </Box>
@@ -178,8 +222,9 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                                             const ow = oppWeight ?? 8
                                             const myScore = iWon ? mw : mw - game.balls_remaining
                                             const oppScore = iWon ? ow - game.balls_remaining : ow
+
                                             return (
-                                                <Typography key={game.game_id} variant="body2" sx={{ mb: 0.5 }}>
+                                                <Typography key={game.game_id} sx={{ mb: 0.5 }} variant="body2">
                                                     Game {index + 1}: {player.first_name} {player.last_name} {iWon ? 'wins' : 'loses'}{' '}
                                                     <Box
                                                         component="strong"
@@ -206,6 +251,8 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
     }
 
     return (
+        <>
+        {receipt}
         <TableContainer component={Card}>
             <Table>
                 <TableHead>
@@ -273,12 +320,15 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                                         ) : !match.completed ? (
                                             <Chip color="warning" label="Not Played" size="small" variant="outlined" />
                                         ) : (
-                                            <Chip
-                                                color={won ? 'success' : 'error'}
-                                                label={won ? 'Won' : 'Lost'}
-                                                size="small"
-                                                variant="outlined"
-                                            />
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, whiteSpace: 'nowrap' }}>
+                                                <Chip
+                                                    color={won ? 'success' : 'error'}
+                                                    label={won ? 'Won' : 'Lost'}
+                                                    size="small"
+                                                    variant="outlined"
+                                                />
+                                                {paidIcon(match)}
+                                            </Box>
                                         )}
                                     </TableCell>
                                     <TableCell>
@@ -331,5 +381,6 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                 </TableBody>
             </Table>
         </TableContainer>
+        </>
     )
 }

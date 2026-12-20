@@ -17,7 +17,8 @@ import { useRef, useState } from 'react'
 
 import { useMatchPayments, usePaymentMethods, useReportPayment } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
-import type { Match, Player } from '~/lib/types'
+import type { Match, Payment, Player } from '~/lib/types'
+import { formatMatchWeek, parseUtc } from '~/lib/utils'
 import { lightBlue } from '~/theme'
 
 /** How far a finger has to move sideways to count as a swipe, in pixels. */
@@ -51,6 +52,47 @@ interface PaymentDialogProps {
     currentPlayer: Player
     /** The session's dues, in dollars. */
     dues: number
+    opponentName?: string
+}
+
+const METHOD_NAMES: Record<string, string> = { cashapp: 'Cash App', venmo: 'Venmo', zelle: 'Zelle' }
+
+const formatWhen = (timestamp: string | null) =>
+    timestamp
+        ? parseUtc(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        : null
+
+/** What a player sees once their dues are confirmed. */
+const Receipt: React.FC<{ payment: Payment; match: Match; opponentName?: string }> = ({
+    payment,
+    match,
+    opponentName,
+}) => {
+    const rows: [string, string | null][] = [
+        ['Match', `${formatMatchWeek(match.scheduled_date)}${opponentName ? ` vs. ${opponentName}` : ''}`],
+        ['Amount', `$${payment.amount}`],
+        ['Paid with', payment.payment_method ? (METHOD_NAMES[payment.payment_method] ?? payment.payment_method) : null],
+        ['Reported', formatWhen(payment.player_confirmed_at)],
+        ['Confirmed', formatWhen(payment.admin_confirmed_at)],
+    ]
+
+    return (
+        <Box sx={{ py: 1 }}>
+            <Typography color="success.main" fontWeight={600} sx={{ mb: 2 }}>
+                ✓ Your dues for this match have been paid and confirmed.
+            </Typography>
+            <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 3, rowGap: 1, m: 0 }}>
+                {rows
+                    .filter(([, value]) => value)
+                    .map(([label, value]) => (
+                        <Box key={label} sx={{ display: 'contents' }}>
+                            <Typography color="text.secondary" component="dt">{label}</Typography>
+                            <Typography component="dd" sx={{ m: 0 }}>{value}</Typography>
+                        </Box>
+                    ))}
+            </Box>
+        </Box>
+    )
 }
 
 export const PaymentDialog: React.FC<PaymentDialogProps> = ({
@@ -59,6 +101,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     match,
     currentPlayer,
     dues,
+    opponentName,
 }) => {
     const { showSnackbar } = useSnackbar()
     const { data: methods, isLoading: methodsLoading, error: methodsError } = usePaymentMethods()
@@ -140,13 +183,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
 
     const renderPaymentOptions = () => {
         if (myPayment?.status === 'confirmed') {
-            return (
-                <Box sx={{ py: 2 }}>
-                    <Typography color="success.main" fontWeight={600}>
-                        ✓ Your ${myPayment.amount} dues payment has been confirmed.
-                    </Typography>
-                </Box>
-            )
+            return <Receipt match={match} opponentName={opponentName} payment={myPayment} />
         }
 
         if (myPayment?.status === 'player_pending') {
@@ -242,8 +279,16 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     return (
         <Dialog fullWidth maxWidth="sm" open={open} onClose={onClose}>
             <DialogTitle>
-                Pay Dues — Match #{match.match_id}
-                {myPayment && <Box component="span" sx={{ ml: 1 }}>{paymentStatusChip()}</Box>}
+                {myPayment?.status === 'confirmed' ? 'Dues Receipt' : 'Pay Dues'}
+                {myPayment?.status === 'player_pending' && (
+                    <Box component="span" sx={{ ml: 1 }}>{paymentStatusChip()}</Box>
+                )}
+                {myPayment?.status !== 'confirmed' && (
+                    <Typography color="text.secondary" variant="body2">
+                        {formatMatchWeek(match.scheduled_date)}
+                        {opponentName && ` vs. ${opponentName}`}
+                    </Typography>
+                )}
             </DialogTitle>
             <DialogContent>
                 {isLoading ? (
@@ -253,11 +298,15 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                 ) : (
                     <Box>
                         {renderPaymentOptions()}
-                        <Divider sx={{ my: 2 }} />
-                        <Typography color="text.secondary" variant="caption">
-                            Both players must pay and have their payments confirmed before the match
-                            is officially scored and ratings update.
-                        </Typography>
+                        {!match.completed && (
+                            <>
+                                <Divider sx={{ my: 2 }} />
+                                <Typography color="text.secondary" variant="caption">
+                                    Both players must pay and have their payments confirmed before the match
+                                    is officially scored and ratings update.
+                                </Typography>
+                            </>
+                        )}
                     </Box>
                 )}
             </DialogContent>
