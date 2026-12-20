@@ -1,4 +1,5 @@
 import argparse
+import asyncio
 import json
 import random
 import sys
@@ -12,10 +13,26 @@ from alembic import command
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from models import Division, DivisionPlayer, Game, Match, Player, User
-from models import Session as OPLSession
-from services.database import engine
 from _db_guard import require_local_db
+
+from models import (
+    Division,
+    DivisionPlayer,
+    Game,
+    Match,
+    MatchMessage,
+    MatchScoreSubmission,
+    Message,
+    Payment,
+    Player,
+    User,
+)
+from models import Session as OPLSession
+from services.auth import DEMO_PLAYER_EMAIL
+from services.database import engine
+from services.scheduler import escalate_score_mismatches
+from services.scoring import refresh_upcoming_matches
+from utils import calculate_rating_change, get_match_weight
 
 TEST_DATA = json.loads((Path(__file__).parent / "test_data.json").read_text())
 
@@ -31,30 +48,29 @@ def progress_bar(current: int, total: int, width: int = 30):
 
 def init_divisions_table():
     with Session(engine) as session:
-        session.add(Division(
-            name="Tuesday Night",
-            day_of_week=1,  # Tuesday
-        ))
-        session.add(Division(
-            name="Flexible",
-            day_of_week=None,  # Flexible match dates
-        ))
+        # No day of the week: players arrange their own time
+        session.add(Division(name="Pikes Peak"))
+        session.add(Division(name="Cheyenne"))
         session.commit()
 
 
-def init_sessions_table():
+def session_name(start_date: datetime) -> str:
+    season = ("Winter", "Spring", "Summer", "Fall")[start_date.month % 12 // 3]
+    return f"{season} {start_date.year}"
+
+
+def init_sessions_table(start_date: datetime):
     with Session(engine) as session:
-        session.add(OPLSession(
-            name="Spring 2026",
-            match_time="19:00",
-            dues=0,
-        ))
+        session.add(OPLSession(name=session_name(start_date), dues=10))
         session.commit()
 
 
 def init_players_table(num_players: int, player_emails: list[str]):
     players = random.sample(TEST_DATA, min(num_players, len(TEST_DATA)))
-    divisions = [1] * (len(players) // 2) + [2] * (len(players) - len(players) // 2)
+    # The first test player joins division 1. Keep that one even, so they never have a
+    # bye, and the other one odd, so that byes still show up somewhere.
+    division1_size = (len(players) // 2 - 1) // 2 * 2 + 1
+    divisions = [1] * division1_size + [2] * (len(players) - division1_size)
     random.shuffle(divisions)
     total = len(players) + len(player_emails)
     with Session(engine) as session:
@@ -62,8 +78,8 @@ def init_players_table(num_players: int, player_emails: list[str]):
             player = Player(
                 first_name=p["first_name"],
                 last_name=p["last_name"],
-                phone=p["phone"],
-                email=p["email"],
+                phone=f"719-555-{100 + i:04d}",
+                email=f"{p['first_name']}.{p['last_name']}@example.com".lower(),
                 games_played=0,
                 # Made-up addresses: never email them.
                 email_notifications=False,
@@ -75,15 +91,16 @@ def init_players_table(num_players: int, player_emails: list[str]):
             session.add(DivisionPlayer(division_id=divisions[i], player_id=player.player_id))
             progress_bar(i + 1, total)
 
-        # Assign the first test player to whichever division will have an odd count (ensuring byes)
-        div1_count = divisions.count(1)
-        bye_division_id = 1 if div1_count % 2 == 0 else 2
-
         for j, email in enumerate(player_emails):
+            if email == DEMO_PLAYER_EMAIL:
+                first_name, last_name = "Sam", "Keller"
+            else:
+                first_name = "Demo"
+                last_name = "Account" if len(player_emails) == 1 else f"Account {j + 1}"
             test_player = Player(
-                first_name="Demo",
-                last_name="Account" if len(player_emails) == 1 else f"Account {j + 1}",
-                phone=f"555-{j + 1:04d}",
+                first_name=first_name,
+                last_name=last_name,
+                phone=f"719-555-{199 - j:04d}",
                 email=email,
                 games_played=0,
             )
@@ -95,7 +112,7 @@ def init_players_table(num_players: int, player_emails: list[str]):
                 existing_user.player_id = test_player.player_id
             else:
                 session.add(User(email=email, player_id=test_player.player_id))
-            division_id = bye_division_id if j == 0 else 1
+            division_id = 1 if j == 0 else 2
             session.add(DivisionPlayer(division_id=division_id, player_id=test_player.player_id))
             progress_bar(len(players) + j + 1, total)
 
@@ -119,92 +136,215 @@ def init_matches_table(start_date: datetime):
         session.commit()
 
 
-def init_games_table():
-    from datetime import timedelta
+def play_match(match: Match, p1: Player, p2: Player, skills: dict[int, float]) -> list[dict]:
+    """Make up a result. Players below their real skill win more often, so ratings settle."""
+    edge = (skills[p1.player_id] - p1.rating) - (skills[p2.player_id] - p2.rating)
+    p1_chance = min(0.85, max(0.15, 0.5 + edge / 700))
+    p1_weight, p2_weight = get_match_weight(p1.rating, p2.rating)
 
-    from utils import calculate_rating_change
+    games = []
+    wins = {p1.player_id: 0, p2.player_id: 0}
+    while max(wins.values()) < match.race:
+        p1_won = random.random() < p1_chance
+        winner, loser = (p1, p2) if p1_won else (p2, p1)
+        games.append({
+            "winner_id": winner.player_id,
+            "loser_id": loser.player_id,
+            "balls_remaining": random.randint(1, p2_weight if p1_won else p1_weight),
+        })
+        wins[winner.player_id] += 1
+    return games
+
+
+def complete_match(session: Session, match: Match, p1: Player, p2: Player, games: list[dict]):
+    match.player1_rating, match.player2_rating = p1.rating, p2.rating
+    match.player1_weight, match.player2_weight = get_match_weight(p1.rating, p2.rating)
+    played = match.scheduled_date + timedelta(days=random.randint(0, 5), hours=random.randint(17, 20))
+    players = {p1.player_id: p1, p2.player_id: p2}
+
+    for i, game in enumerate(games):
+        winner, loser = players[game["winner_id"]], players[game["loser_id"]]
+        winner_change, loser_change = calculate_rating_change(
+            winner.games_played, loser.games_played, game["balls_remaining"]
+        )
+        session.add(Game(
+            match_id=match.match_id,
+            winner_rating=winner.rating,
+            loser_rating=loser.rating,
+            winner_rating_change=winner_change,
+            loser_rating_change=loser_change,
+            played_date=played + timedelta(minutes=25 * i),
+            **game,
+        ))
+        winner.rating += winner_change
+        loser.rating += loser_change
+        winner.games_played += 1
+        loser.games_played += 1
+
+    # The last game always goes to the match winner
+    match.winner_id, match.loser_id = games[-1]["winner_id"], games[-1]["loser_id"]
+    match.completed = True
+
+
+def submit_scores(session: Session, match: Match, games1: list[dict], games2: list[dict], **fields):
+    for player_id, games in ((match.player1_id, games1), (match.player2_id, games2)):
+        session.add(MatchScoreSubmission(
+            match_id=match.match_id,
+            submitted_by_player_id=player_id,
+            games_json=json.dumps(games),
+            **fields,
+        ))
+
+
+def report_payment(session: Session, match: Match, player_id: int, method: str, confirmed: bool = False):
+    sent = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=random.randint(4, 40))
+    session.add(Payment(
+        match_id=match.match_id,
+        player_id=player_id,
+        amount=10,
+        payment_method=method,
+        player_confirmed_at=sent,
+        admin_confirmed_at=sent + timedelta(hours=2) if confirmed else None,
+        status="confirmed" if confirmed else "player_pending",
+    ))
+
+
+def add_chat(session: Session, match: Match, first_sender_id: int, texts: list[str], unread: int = 0):
+    """A chat where the players take turns. The last `unread` messages haven't been seen."""
+    other_id = match.player2_id if first_sender_id == match.player1_id else match.player1_id
+    start = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=len(texts) + 1)
+    for i, text in enumerate(texts):
+        sent = start + timedelta(hours=i, minutes=random.randint(0, 40))
+        session.add(MatchMessage(
+            match_id=match.match_id,
+            sender_id=other_id if i % 2 else first_sender_id,
+            body=text,
+            created_at=sent,
+            read_at=None if i >= len(texts) - unread else sent + timedelta(minutes=10),
+            notified_at=sent,  # never email these
+        ))
+
+
+def play_session():
+    """Play every match up to today, leaving a few at each stage for the app to show."""
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    this_week = today - timedelta(days=today.weekday())
+    last_week = this_week - timedelta(weeks=1)
+    next_week = this_week + timedelta(weeks=1)
 
     with Session(engine) as session:
-        # Load all players into a dict to avoid per-match queries
-        all_players = {p.player_id: p for p in session.exec(select(Player)).all()}
-        now = datetime.now(UTC).replace(tzinfo=None)
-        current_week_monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-        matches = session.exec(select(Match).order_by(Match.scheduled_date)).all()
-        completed_matches = [m for m in matches if m.scheduled_date < current_week_monday]
-        uncompleted_matches = [m for m in matches if m.scheduled_date >= current_week_monday]
+        players = {p.player_id: p for p in session.exec(select(Player)).all()}
+        # Test players are added last
+        test_player = max(players.values(), key=lambda p: p.player_id)
+        skills = {player_id: random.gauss(600, 110) for player_id in players}
+        skills[test_player.player_id] = 690
 
-        # Index uncompleted matches by player_id for fast lookup
-        uncompleted_by_player: dict[int, list[Match]] = {}
-        for m in uncompleted_matches:
-            if m.is_bye:
-                continue
-            uncompleted_by_player.setdefault(m.player1_id, []).append(m)
-            uncompleted_by_player.setdefault(m.player2_id, []).append(m)
+        matches = session.exec(select(Match).order_by(Match.scheduled_date, Match.match_id)).all()
+        for match in matches:
+            if match.is_bye and match.scheduled_date < this_week:
+                match.completed = True
+        matches = [m for m in matches if not m.is_bye]
 
-        for m in completed_matches:
-            if m.is_bye:
-                m.completed = True
+        def in_week(week: datetime) -> tuple[Match | None, list[Match]]:
+            """The test player's match that week, and everyone else's."""
+            week_matches = [m for m in matches if m.scheduled_date == week]
+            theirs = [
+                m for m in week_matches if test_player.player_id in (m.player1_id, m.player2_id)
+            ]
+            return next(iter(theirs), None), [m for m in week_matches if m not in theirs]
 
-        num_games = 0
-        base_date = datetime.now() - timedelta(days=30)
-        completed_matches = [m for m in completed_matches if not m.is_bye]
-        total = len(completed_matches)
-        games_to_add = []
-        for match_idx, match in enumerate(completed_matches):
-            p1 = all_players[match.player1_id]
-            p2 = all_players[match.player2_id]
+        my_last, others_last = in_week(last_week)
+        my_current, others_current = in_week(this_week)
+        my_next, _ = in_week(next_week)
+        disputed, awaiting_both, awaiting_one = others_last[:3]
 
-            match.player1_rating = p1.rating
-            match.player2_rating = p2.rating
+        # How far into the week it is decides how many of this week's matches are done
+        done_this_week = others_current[: len(others_current) * today.weekday() // 7]
+        unfinished = [m for m in (disputed, awaiting_both, awaiting_one, my_last) if m]
+        to_play = [m for m in matches if m.scheduled_date < this_week and m not in unfinished]
+        to_play += done_this_week
 
-            game_wins: dict[int, int] = {p1.player_id: 0, p2.player_id: 0}
-            while max(game_wins.values()) < 3:
-                winner, loser = random.sample([p1, p2], 2)
-                balls_remaining = random.randint(1, 8)
+        for i, match in enumerate(to_play):
+            p1, p2 = players[match.player1_id], players[match.player2_id]
+            complete_match(session, match, p1, p2, play_match(match, p1, p2, skills))
+            progress_bar(i + 1, len(to_play))
 
-                winner_change, loser_change = calculate_rating_change(
-                    winner.games_played, loser.games_played, balls_remaining
-                )
+        # Agreed on the score, waiting for dues
+        for match in (awaiting_both, awaiting_one, my_last):
+            if match:
+                games = play_match(match, players[match.player1_id], players[match.player2_id], skills)
+                submit_scores(session, match, games, games, status="confirmed")
+                match.score_status = "confirmed"
+        report_payment(session, awaiting_both, awaiting_both.player1_id, "venmo")
+        report_payment(session, awaiting_both, awaiting_both.player2_id, "cashapp")
+        report_payment(session, awaiting_one, awaiting_one.player1_id, "zelle", confirmed=True)
+        report_payment(session, awaiting_one, awaiting_one.player2_id, "venmo")
+        if my_last:
+            opponent_id = my_last.player1_id + my_last.player2_id - test_player.player_id
+            report_payment(session, my_last, test_player.player_id, "cashapp")
+            report_payment(session, my_last, opponent_id, "venmo", confirmed=True)
 
-                played_date = base_date + timedelta(hours=num_games * 6)
+        # One player remembers the first game differently
+        p1, p2 = players[disputed.player1_id], players[disputed.player2_id]
+        games = play_match(disputed, p1, p2, skills)
+        other_games = [{**games[0], "balls_remaining": games[0]["balls_remaining"] % 4 + 1}, *games[1:]]
+        submit_scores(
+            session, disputed, games, other_games,
+            status="needs_review",
+            needs_review_since=datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=30),
+        )
+        disputed.score_status = "needs_review"
+        add_chat(session, disputed, p1.player_id, [
+            "I think you put the wrong score in for the first game",
+            "Pretty sure mine is right, I wrote it down",
+            "Ok, let's have the admin sort it out",
+        ])
 
-                games_to_add.append(Game(
-                    match_id=match.match_id,
-                    winner_id=winner.player_id,
-                    loser_id=loser.player_id,
-                    winner_rating=winner.rating,
-                    loser_rating=loser.rating,
-                    winner_rating_change=winner_change,
-                    loser_rating_change=loser_change,
-                    balls_remaining=balls_remaining,
-                    played_date=played_date,
-                ))
+        if my_current:
+            add_chat(session, my_current, test_player.player_id, [
+                "Hey, when works for you this week?",
+                "Weekends are best for me. Sunday afternoon?",
+                "Sunday at 2 works. Same place as last time?",
+                "Perfect, see you then",
+            ])
+        if my_next:
+            opponent_id = my_next.player1_id + my_next.player2_id - test_player.player_id
+            add_chat(session, my_next, opponent_id, [
+                "Looks like we play each other next week. Are you free Wednesday evening?",
+                "Wednesday works, any time after 6",
+                "Great, how about 6:30?",
+            ], unread=1)
 
-                winner.rating += winner_change
-                loser.rating += loser_change
-                winner.games_played += 1
-                loser.games_played += 1
-                num_games += 1
-                game_wins[winner.player_id] = game_wins.get(winner.player_id, 0) + 1
-
-            match.completed = True
-            match.winner_id = max(game_wins, key=game_wins.get)
-            match.loser_id = min(game_wins, key=game_wins.get)
-            progress_bar(match_idx + 1, total)
-
-            # Update ratings on uncompleted matches using in-memory index
-            for pid in (p1.player_id, p2.player_id):
-                player = all_players[pid]
-                for m in uncompleted_by_player.get(pid, []):
-                    if m.player1_id == pid:
-                        m.player1_rating = player.rating
-                    if m.player2_id == pid:
-                        m.player2_rating = player.rating
-
-        print(f"\n  Committing {len(games_to_add)} games...", flush=True)
-        session.add_all(games_to_add)
+        session.flush()
+        refresh_upcoming_matches(session, players)
         session.commit()
-        print("  Committed.", flush=True)
+
+
+def init_announcements(start_date: datetime):
+    with Session(engine) as session:
+        admin = session.exec(select(User).where(User.is_admin)).first()
+        session.add(Message(
+            subject=f"Welcome to {session_name(start_date)}",
+            body=(
+                "Welcome to the new session! Your full schedule is on your profile.\n\n"
+                "You can play your match any day from Monday to Sunday. Use the chat button next to "
+                "the match to agree on a time and place with your opponent."
+            ),
+            sender_id=admin.user_id,
+            recipient_type="league",
+            created_at=start_date - timedelta(days=2),
+        ))
+        session.add(Message(
+            subject="Enter your scores by Sunday",
+            body=(
+                "A quick reminder that **both players** need to enter the score, and that scoring "
+                "closes on Sunday night. Once your scores match, you can pay your dues from your profile."
+            ),
+            sender_id=admin.user_id,
+            recipient_type="league",
+            created_at=datetime.now(UTC).replace(tzinfo=None) - timedelta(days=3),
+        ))
+        session.commit()
 
 
 if __name__ == "__main__":
@@ -214,6 +354,8 @@ if __name__ == "__main__":
     parser.add_argument("--start-date", type=str, default=None, help="Schedule start date (YYYY-MM-DD). Defaults to today")
     parser.add_argument("--player-email", type=str, nargs="+", default=[], help="Email address(es) for test players")
     args = parser.parse_args()
+    if args.num_players < 10:
+        parser.error("--num-players must be at least 10")
 
     print("Script starting...", flush=True)
     if args.start_date:
@@ -258,7 +400,7 @@ if __name__ == "__main__":
     print("  Done.\n", flush=True)
 
     print("Creating sessions...", flush=True)
-    init_sessions_table()
+    init_sessions_table(start_date)
     print("  Done.\n", flush=True)
 
     print(f"Creating {args.num_players} players...", flush=True)
@@ -271,7 +413,13 @@ if __name__ == "__main__":
     init_matches_table(start_date)
     print("  Done.\n", flush=True)
 
-    print("Generating games...", flush=True)
-    init_games_table()
+    print("Playing matches...", flush=True)
+    play_session()
+    # Turns the old score mismatch into a dispute, as the API does every hour
+    asyncio.run(escalate_score_mismatches())
+    print("  Done.\n", flush=True)
+
+    print("Writing announcements...", flush=True)
+    init_announcements(start_date)
     print("\nDone!", flush=True)
     sys.exit(0)

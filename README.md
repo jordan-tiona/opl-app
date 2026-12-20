@@ -188,15 +188,16 @@ Use `deploy.sh` to deploy either environment:
 
 Pushes to `main` automatically deploy both prod and demo via GitHub Actions.
 
-#### Seed Database on Fly.io
+#### Seed the Demo Database on Fly.io
 
-Use `seed-db.sh` to seed a deployed database. This temporarily scales the machine to 1GB RAM, runs the seed script, then scales back to 256MB.
+Use `seed-db.sh` to wipe and reseed the demo database. It can't be used on prod, where it would delete the league. This temporarily scales the machine to 1GB RAM, runs the seed script, then scales back to 256MB.
 
 ```bash
 ./seed-db.sh demo                                    # seeds demo DB (defaults to --player-email demo@csopl.com)
 ./seed-db.sh demo --player-email custom@example.com  # seeds demo DB with custom email
-./seed-db.sh prod --player-email you@gmail.com       # seeds prod DB with specified email
 ```
+
+The demo is reseeded every Monday by the `Reseed demo` workflow, so its dates stay current. To do it at any other time, run that workflow from the Actions tab.
 
 ### Demo Mode
 
