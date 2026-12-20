@@ -1,14 +1,9 @@
 import {
+    Alert,
     Box,
     Button,
-    Checkbox,
     Container,
     Divider,
-    FormControl,
-    FormControlLabel,
-    FormGroup,
-    FormHelperText,
-    FormLabel,
     Paper,
     TextField,
     Typography,
@@ -17,26 +12,23 @@ import { useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 
 import { api } from '../../lib/api'
+import { pageMeta } from '../../lib/meta'
 import { useSnackbar } from '../../lib/snackbar'
 
-const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
+import type { Route } from './+types/join'
 
-const NIGHTS = ['Tuesday', 'Wednesday', 'Thursday'] as const
+export const meta: Route.MetaFunction = () => pageMeta('Join CSOPL')
+
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
 export const JoinPage: React.FC = () => {
     const [name, setName] = useState('')
     const [email, setEmail] = useState('')
     const [phone, setPhone] = useState('')
-    const [nights, setNights] = useState<string[]>([])
     const [submitting, setSubmitting] = useState(false)
+    const [submitted, setSubmitted] = useState(false)
     const { executeRecaptcha } = useGoogleReCaptcha()
     const { showSnackbar } = useSnackbar()
-
-    const toggleNight = (night: string) => {
-        setNights((prev) =>
-            prev.includes(night) ? prev.filter((n) => n !== night) : [...prev, night],
-        )
-    }
 
     const validate = (): string | null => {
         if (!name.trim()) {return 'Name is required'}
@@ -45,8 +37,6 @@ export const JoinPage: React.FC = () => {
             {return 'A valid email is required'}
 
         if (!phone.trim()) {return 'Phone number is required'}
-
-        if (nights.length === 0) {return 'Select at least one preferred night'}
 
         return null
     }
@@ -60,8 +50,10 @@ export const JoinPage: React.FC = () => {
 
             return
         }
+
         if (DEMO_MODE) {
             showSnackbar('Join form is disabled in demo mode', 'info')
+
             return
         }
 
@@ -75,17 +67,21 @@ export const JoinPage: React.FC = () => {
         try {
             const recaptchaToken = await executeRecaptcha('join')
 
-            await api.join.submit({ name: name.trim(), email: email.trim(), phone: phone.trim(), nights, recaptchaToken })
-            showSnackbar('Your request has been submitted!', 'success')
-            setName('')
-            setEmail('')
-            setPhone('')
-            setNights([])
+            await api.join.submit({ name: name.trim(), email: email.trim(), phone: phone.trim(), recaptchaToken })
+            setSubmitted(true)
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Submission failed', 'error')
         } finally {
             setSubmitting(false)
         }
+    }
+
+    if (submitted) {
+        return (
+            <Container maxWidth="sm" sx={{ py: { xs: 4, md: 6 } }}>
+                <Alert severity="success">Thanks for signing up! We&apos;ll be in touch soon.</Alert>
+            </Container>
+        )
     }
 
     return (
@@ -129,24 +125,10 @@ export const JoinPage: React.FC = () => {
                         onChange={(e) => setPhone(e.target.value)}
                     />
 
-                    <FormControl required>
-                        <FormLabel>Preferred Nights</FormLabel>
-                        <FormGroup row>
-                            {NIGHTS.map((night) => (
-                                <FormControlLabel
-                                    control={
-                                        <Checkbox
-                                            checked={nights.includes(night)}
-                                            onChange={() => toggleNight(night)}
-                                        />
-                                    }
-                                    key={night}
-                                    label={night}
-                                />
-                            ))}
-                        </FormGroup>
-                        <FormHelperText>Select at least one night</FormHelperText>
-                    </FormControl>
+                    <Typography color="text.secondary" variant="body2">
+                        Once you're added, you'll sign in with your Google account and get emails about
+                        your matches. You can turn those off at any time.
+                    </Typography>
 
                     <Button
                         disabled={submitting}
@@ -163,7 +145,8 @@ export const JoinPage: React.FC = () => {
 }
 
 const JoinPageWrapper: React.FC = () => {
-    if (DEMO_MODE) return <JoinPage />
+    if (DEMO_MODE) {return <JoinPage />}
+
     return (
         <GoogleReCaptchaProvider reCaptchaKey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}>
             <JoinPage />

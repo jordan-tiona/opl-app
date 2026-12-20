@@ -2,7 +2,7 @@ import Alert from '@mui/material/Alert'
 import Snackbar from '@mui/material/Snackbar'
 import { createContext, useCallback, useContext, useState } from 'react'
 
-type Severity = 'success' | 'error'
+type Severity = 'success' | 'error' | 'info'
 
 interface SnackbarContextValue {
     showSnackbar: (message: string, severity: Severity) => void

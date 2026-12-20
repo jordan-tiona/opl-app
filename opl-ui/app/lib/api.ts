@@ -364,7 +364,6 @@ export const api = {
             name: string
             email: string
             phone: string
-            nights: string[]
             recaptchaToken: string
         }): Promise<{ message: string }> =>
             fetchJson(`${API_BASE}/join/`, {
@@ -373,7 +372,6 @@ export const api = {
                     name: data.name,
                     email: data.email,
                     phone: data.phone,
-                    nights: data.nights,
                     recaptcha_token: data.recaptchaToken,
                 }),
             }),

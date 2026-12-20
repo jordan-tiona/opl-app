@@ -1,30 +1,22 @@
+from html import escape
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, StringConstraints
 
 from services.email_service import send_email
 from services.recaptcha import verify_recaptcha
 
 router = APIRouter(prefix="/join", tags=["join"])
 
-VALID_NIGHTS = {"Tuesday", "Wednesday", "Thursday"}
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class JoinRequest(BaseModel):
-    name: str
+    name: ShortText
     email: EmailStr
-    phone: str
-    nights: list[str]
+    phone: ShortText
     recaptcha_token: str
-
-    @field_validator("nights")
-    @classmethod
-    def validate_nights(cls, v: list[str]) -> list[str]:
-        if not v:
-            raise ValueError("At least one night must be selected")
-        invalid = set(v) - VALID_NIGHTS
-        if invalid:
-            raise ValueError(f"Invalid nights: {invalid}")
-        return v
 
 
 @router.post("/")
@@ -34,10 +26,9 @@ async def submit_join_request(data: JoinRequest):
 
     body = f"""# New CSOPL Join Request
 
-- **Name:** {data.name}
-- **Google Email:** {data.email}
-- **Phone:** {data.phone}
-- **Preferred Nights:** {', '.join(data.nights)}
+- **Name:** {escape(data.name)}
+- **Google Email:** {escape(data.email)}
+- **Phone:** {escape(data.phone)}
 """
     await send_email(["joincsopl@csopl.com"], "New Join Request - CSOPL", body)
     return {"message": "Your request has been submitted successfully."}
