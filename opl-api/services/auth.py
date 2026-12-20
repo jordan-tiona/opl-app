@@ -9,13 +9,13 @@ from google.oauth2 import id_token
 from sqlmodel import Session
 
 import config  # noqa: F401  (loads .env before the env reads below)
-from models import User
+from models import Player, User
 from services.database import get_session
 
 GOOGLE_CLIENT_ID = os.environ.get("OPL_GOOGLE_CLIENT_ID", "")
 JWT_SECRET = os.environ.get("JWT_SECRET", "dev-secret-change-in-production")
 JWT_ALGORITHM = "HS256"
-JWT_EXPIRATION_HOURS = 24
+JWT_EXPIRATION_DAYS = 30  # Removing a player still cuts them off right away (see get_current_user)
 
 ADMIN_EMAIL = "admin@csopl.com"
 DEMO_MODE = os.environ.get("DEMO_MODE", "").lower() == "true"
@@ -42,9 +42,17 @@ def create_jwt(user: User) -> str:
         "user_id": user.user_id,
         "email": user.email,
         "is_admin": user.is_admin,
-        "exp": datetime.now(UTC) + timedelta(hours=JWT_EXPIRATION_HOURS),
+        "exp": datetime.now(UTC) + timedelta(days=JWT_EXPIRATION_DAYS),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def is_removed(session: Session, user: User) -> bool:
+    """Removing a player keeps their login for match history, but it can't be used."""
+    if user.is_admin or not user.player_id:
+        return False
+    player = session.get(Player, user.player_id)
+    return player is None or player.deleted
 
 
 def get_current_user(
@@ -60,7 +68,7 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid or expired token") from None
 
     user = session.get(User, user_id)
-    if not user:
+    if not user or is_removed(session, user):
         raise HTTPException(status_code=401, detail="User not found")
     return user
 

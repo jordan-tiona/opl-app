@@ -118,3 +118,30 @@ def test_malformed_google_credential_is_a_401(league, monkeypatch):
     monkeypatch.setattr(services.auth.id_token, 'verify_oauth2_token', reject)
     response = league.client.post('/auth/login', json={'credential': 'garbage'})
     assert response.status_code == 401
+
+
+def test_sign_in_lasts_thirty_days(league):
+    token = league.headers(league.player('Alice'))['Authorization'].removeprefix('Bearer ')
+    expires = jwt.decode(token, options={'verify_signature': False})['exp']
+    days = (datetime.fromtimestamp(expires, UTC) - datetime.now(UTC)).total_seconds() / 86400
+    assert 29.9 < days <= 30
+
+
+def test_removing_a_player_signs_them_out_right_away(league, monkeypatch):
+    alice = league.player('Alice')
+    signed_in = league.headers(alice)
+    assert league.client.get('/players/', headers=signed_in).status_code == 200
+    assert league.call('DELETE', f'/players/{alice.player_id}/', league.admin).status_code == 200
+    assert league.client.get('/players/', headers=signed_in).status_code == 401
+    assert google_login(league, monkeypatch, alice.email).status_code == 403
+
+
+def test_a_player_added_back_can_sign_in_again(league, monkeypatch):
+    alice = league.player('Alice')
+    league.call('DELETE', f'/players/{alice.player_id}/', league.admin)
+    again = {'first_name': 'Alice', 'last_name': 'Test', 'phone': '', 'email': alice.email}
+    assert league.call('POST', '/players/', league.admin, again).status_code == 200
+    response = google_login(league, monkeypatch, alice.email)
+    assert response.status_code == 200
+    headers = {'Authorization': f'Bearer {response.json()["token"]}'}
+    assert league.client.get('/players/', headers=headers).status_code == 200
