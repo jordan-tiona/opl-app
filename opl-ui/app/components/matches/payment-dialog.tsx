@@ -8,14 +8,29 @@ import {
     DialogContent,
     DialogTitle,
     Divider,
-    Stack,
+    Tab,
+    Tabs,
     Typography,
 } from '@mui/material'
 import { QRCodeSVG } from 'qrcode.react'
+import { useRef, useState } from 'react'
 
 import { useMatchPayments, usePaymentMethods, useReportPayment } from '~/lib/react-query'
 import { useSnackbar } from '~/lib/snackbar'
 import type { Match, Player } from '~/lib/types'
+import { lightBlue } from '~/theme'
+
+/** How far a finger has to move sideways to count as a swipe, in pixels. */
+const SWIPE_DISTANCE = 50
+
+interface PaymentOption {
+    key: 'cashapp' | 'venmo' | 'zelle'
+    name: string
+    /** Opens the payment in the app. Zelle has no such link. */
+    url?: string
+    qr: string
+    caption: string
+}
 
 /** A scannable QR code on a white tile so it stays readable in dark mode. */
 const QrTile: React.FC<{ value: string; caption: string }> = ({ value, caption }) => (
@@ -23,7 +38,7 @@ const QrTile: React.FC<{ value: string; caption: string }> = ({ value, caption }
         <Box sx={{ p: 1, bgcolor: '#fff', borderRadius: 1, lineHeight: 0 }}>
             <QRCodeSVG level="M" marginSize={2} size={148} value={value} />
         </Box>
-        <Typography color="text.secondary" variant="caption">
+        <Typography color="text.secondary" textAlign="center" variant="caption">
             {caption}
         </Typography>
     </Box>
@@ -54,6 +69,51 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     const venmoUrl =
         methods?.venmo && `https://venmo.com/${methods.venmo}?txn=pay&amount=${dues}&note=OPL+Dues`
     const zelleInfo = methods?.zelle
+
+    const options: PaymentOption[] = []
+
+    if (cashAppUrl) {
+        options.push({
+            key: 'cashapp',
+            name: 'CashApp',
+            url: cashAppUrl,
+            qr: cashAppUrl,
+            caption: `Scan to pay $${dues} via CashApp`,
+        })
+    }
+
+    if (venmoUrl) {
+        options.push({
+            key: 'venmo',
+            name: 'Venmo',
+            url: venmoUrl,
+            qr: venmoUrl,
+            caption: `Scan with your phone camera to pay $${dues} via Venmo`,
+        })
+    }
+
+    if (zelleInfo) {
+        options.push({
+            key: 'zelle',
+            name: 'Zelle',
+            qr: zelleInfo,
+            caption: 'Scan to copy the Zelle recipient',
+        })
+    }
+
+    const [selectedKey, setSelectedKey] = useState<PaymentOption['key'] | null>(null)
+    const selected = options.find((option) => option.key === selectedKey) ?? options[0]
+    const touchStartX = useRef(0)
+
+    const handleTouchEnd = (e: React.TouchEvent) => {
+        const distance = e.changedTouches[0].clientX - touchStartX.current
+
+        if (Math.abs(distance) < SWIPE_DISTANCE) {return}
+
+        const next = options[options.indexOf(selected) + (distance < 0 ? 1 : -1)]
+
+        if (next) {setSelectedKey(next.key)}
+    }
 
     const myPayment = payments?.find((p) => p.player_id === currentPlayer.player_id)
 
@@ -107,91 +167,74 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                     method you used to notify the admin.
                 </Typography>
 
-                <Stack spacing={2}>
-                    {cashAppUrl && (
-                        <Box>
-                            <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
-                                CashApp
-                            </Typography>
-                            <QrTile caption={`Scan to pay $${dues} via CashApp`} value={cashAppUrl} />
-                            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                                <Button
-                                    href={cashAppUrl}
-                                    rel="noopener noreferrer"
-                                    size="small"
-                                    target="_blank"
-                                    variant="outlined"
-                                >
-                                    Open CashApp
-                                </Button>
+                {selected ? (
+                    <>
+                        <Tabs
+                            aria-label="Payment method"
+                            sx={{ '& .MuiTabs-indicator': { bgcolor: lightBlue } }}
+                            textColor="inherit"
+                            value={selected.key}
+                            variant="fullWidth"
+                            onChange={(_, key) => setSelectedKey(key)}
+                        >
+                            {options.map((option) => (
+                                <Tab
+                                    key={option.key}
+                                    label={option.name}
+                                    sx={{ textTransform: 'none' }}
+                                    value={option.key}
+                                />
+                            ))}
+                        </Tabs>
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                pt: 2,
+                                touchAction: 'pan-y',
+                            }}
+                            onTouchEnd={handleTouchEnd}
+                            onTouchStart={(e) => {
+                                touchStartX.current = e.touches[0].clientX
+                            }}
+                        >
+                            {selected.key === 'zelle' && (
+                                <Typography sx={{ overflowWrap: 'anywhere' }} variant="body2">
+                                    Send to <strong>{zelleInfo}</strong>
+                                </Typography>
+                            )}
+                            <QrTile caption={selected.caption} value={selected.qr} />
+                            <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+                                {selected.url && (
+                                    <Button
+                                        href={selected.url}
+                                        rel="noopener noreferrer"
+                                        size="small"
+                                        target="_blank"
+                                        variant="outlined"
+                                    >
+                                        Open {selected.name}
+                                    </Button>
+                                )}
                                 <Button
                                     disabled={reportPayment.isPending}
                                     size="small"
                                     variant="contained"
-                                    onClick={() => handleReport('cashapp')}
+                                    onClick={() => handleReport(selected.key)}
                                 >
-                                    I&apos;ve Paid via CashApp
+                                    I&apos;ve Paid via {selected.name}
                                 </Button>
                             </Box>
                         </Box>
-                    )}
-
-                    {venmoUrl && (
-                        <Box>
-                            <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
-                                Venmo
-                            </Typography>
-                            <QrTile caption={`Scan with your phone camera to pay $${dues} via Venmo`} value={venmoUrl} />
-                            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                                <Button
-                                    href={venmoUrl}
-                                    rel="noopener noreferrer"
-                                    size="small"
-                                    target="_blank"
-                                    variant="outlined"
-                                >
-                                    Open Venmo
-                                </Button>
-                                <Button
-                                    disabled={reportPayment.isPending}
-                                    size="small"
-                                    variant="contained"
-                                    onClick={() => handleReport('venmo')}
-                                >
-                                    I&apos;ve Paid via Venmo
-                                </Button>
-                            </Box>
-                        </Box>
-                    )}
-
-                    {zelleInfo && (
-                        <Box>
-                            <Typography fontWeight={600} sx={{ mb: 1 }} variant="body2">
-                                Zelle
-                            </Typography>
-                            <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
-                                Send <strong>${dues}</strong> to: <strong>{zelleInfo}</strong>
-                            </Typography>
-                            <QrTile caption="Scan to copy the Zelle recipient" value={zelleInfo} />
-                            <Button
-                                disabled={reportPayment.isPending}
-                                size="small"
-                                variant="contained"
-                                onClick={() => handleReport('zelle')}
-                            >
-                                I&apos;ve Paid via Zelle
-                            </Button>
-                        </Box>
-                    )}
-
-                    {!cashAppUrl && !venmoUrl && !zelleInfo && (
-                        <Typography color="text.secondary" variant="body2">
-                            {methodsError
-                                ? "Couldn't load the payment options. Please try again."
-                                : 'Payment info not configured. Contact the admin.'}
-                        </Typography>
-                    )}
-                </Stack>
+                    </>
+                ) : (
+                    <Typography color="text.secondary" variant="body2">
+                        {methodsError
+                            ? "Couldn't load the payment options. Please try again."
+                            : 'Payment info not configured. Contact the admin.'}
+                    </Typography>
+                )}
             </Box>
         )
     }
