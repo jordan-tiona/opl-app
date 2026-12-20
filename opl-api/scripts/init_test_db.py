@@ -192,6 +192,14 @@ def complete_match(session: Session, match: Match, p1: Player, p2: Player, games
     match.winner_id, match.loser_id = games[-1]["winner_id"], games[-1]["loser_id"]
     match.completed = True
 
+    # A match only counts once both players' dues are confirmed
+    for player_id in players:
+        now = datetime.now(UTC).replace(tzinfo=None)
+        paid = min(played + timedelta(hours=random.randint(1, 30)), now - timedelta(hours=21))
+        report_payment(
+            session, match, player_id, random.choice(PAYMENT_METHODS), confirmed=True, sent=paid
+        )
+
 
 def submit_scores(session: Session, match: Match, games1: list[dict], games2: list[dict], **fields):
     for player_id, games in ((match.player1_id, games1), (match.player2_id, games2)):
@@ -203,15 +211,27 @@ def submit_scores(session: Session, match: Match, games1: list[dict], games2: li
         ))
 
 
-def report_payment(session: Session, match: Match, player_id: int, method: str, confirmed: bool = False):
-    sent = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=random.randint(4, 40))
+PAYMENT_METHODS = ["cashapp", "venmo", "zelle"]
+
+
+def report_payment(
+    session: Session,
+    match: Match,
+    player_id: int,
+    method: str,
+    confirmed: bool = False,
+    sent: datetime | None = None,
+):
+    now = datetime.now(UTC).replace(tzinfo=None)
+    sent = sent or now - timedelta(hours=random.randint(4, 40))
+    confirmed_at = min(sent + timedelta(hours=random.randint(1, 20)), now - timedelta(minutes=30))
     session.add(Payment(
         match_id=match.match_id,
         player_id=player_id,
         amount=10,
         payment_method=method,
         player_confirmed_at=sent,
-        admin_confirmed_at=sent + timedelta(hours=2) if confirmed else None,
+        admin_confirmed_at=confirmed_at if confirmed else None,
         status="confirmed" if confirmed else "player_pending",
     ))
 
