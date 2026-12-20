@@ -5,6 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Deploys that overlap fail when they update the same machines. If several are
+# waiting, only the newest runs, and it includes the others' changes.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   test:
     uses: ./.github/workflows/test.yml
