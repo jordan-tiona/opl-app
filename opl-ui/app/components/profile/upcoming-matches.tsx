@@ -35,6 +35,7 @@ import { MatchChatDialog } from '~/components/messages'
 import { useMatchChats } from '~/lib/react-query'
 import type { Match, Payment, Player, Session } from '~/lib/types'
 import { getMatchWeight, isChatOpen, isMatchWeek } from '~/lib/utils'
+import { lightBlue } from '~/theme'
 
 interface UpcomingMatchesProps {
     matches: Match[]
@@ -215,7 +216,7 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
                                             vs. {opponentName} ({currentOppRating})
                                         </Typography>
                                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                            <Typography color="primary" variant="body1">
+                                            <Typography sx={{ color: lightBlue }} variant="body1">
                                                 Weight: {weight}
                                             </Typography>
                                             {renderActions(match)}
