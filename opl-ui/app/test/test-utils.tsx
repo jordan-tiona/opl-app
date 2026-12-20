@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
 import type { ReactElement } from 'react'
 
+import { SnackbarProvider } from '~/lib/snackbar'
 import type { User } from '~/lib/types'
 import { theme } from '~/theme'
 
@@ -20,7 +21,9 @@ function AllProviders({ children }: { children: React.ReactNode }) {
 
     return (
         <QueryClientProvider client={queryClient}>
-            <ThemeProvider theme={theme}>{children}</ThemeProvider>
+            <ThemeProvider theme={theme}>
+                <SnackbarProvider>{children}</SnackbarProvider>
+            </ThemeProvider>
         </QueryClientProvider>
     )
 }

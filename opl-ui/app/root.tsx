@@ -2,13 +2,14 @@ import CssBaseline from '@mui/material/CssBaseline'
 import LinearProgress from '@mui/material/LinearProgress'
 import { ThemeProvider } from '@mui/material/styles'
 import { GoogleOAuthProvider } from '@react-oauth/google'
-import { QueryClient, QueryClientProvider, useIsFetching } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useIsFetching, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse } from 'react-router'
 
 import type { Route } from './+types/root'
 import { AuthProvider } from './lib/auth'
 import { pageMeta } from './lib/meta'
-import { SnackbarProvider } from './lib/snackbar'
+import { SnackbarProvider, useSnackbar } from './lib/snackbar'
 import { theme } from './theme'
 import './app.css'
 
@@ -68,6 +69,29 @@ const GlobalLoadingIndicator: React.FC = () => {
     )
 }
 
+/**
+ * Shows an error whenever a change fails (a delete refused, the server down), so nothing
+ * fails silently. Pages that show their own message for a failure still do; theirs shows last.
+ */
+const MutationErrors: React.FC = () => {
+    const client = useQueryClient()
+    const { showSnackbar } = useSnackbar()
+
+    useEffect(
+        () =>
+            client.getMutationCache().subscribe((event) => {
+                if (event.type === 'updated' && event.action.type === 'error') {
+                    const error = event.action.error
+
+                    showSnackbar(error instanceof Error ? error.message : 'Something went wrong', 'error')
+                }
+            }),
+        [client, showSnackbar],
+    )
+
+    return null
+}
+
 export const App: React.FC = () => {
     return (
         <GoogleOAuthProvider clientId={import.meta.env.VITE_OPL_CLIENT_ID}>
@@ -76,6 +100,7 @@ export const App: React.FC = () => {
                     <CssBaseline />
                     <GlobalLoadingIndicator />
                     <SnackbarProvider>
+                        <MutationErrors />
                         <AuthProvider>
                             <Outlet />
                         </AuthProvider>

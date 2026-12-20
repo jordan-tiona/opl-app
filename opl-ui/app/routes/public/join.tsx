@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 
 import { api } from '../../lib/api'
+import { DEMO_MODE, env } from '../../lib/env'
 import { pageMeta } from '../../lib/meta'
 import { useSnackbar } from '../../lib/snackbar'
 
@@ -19,7 +20,6 @@ import type { Route } from './+types/join'
 
 export const meta: Route.MetaFunction = () => pageMeta('Join CSOPL')
 
-const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
 export const JoinPage: React.FC = () => {
     const [name, setName] = useState('')
@@ -148,7 +148,7 @@ const JoinPageWrapper: React.FC = () => {
     if (DEMO_MODE) {return <JoinPage />}
 
     return (
-        <GoogleReCaptchaProvider reCaptchaKey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}>
+        <GoogleReCaptchaProvider reCaptchaKey={env.VITE_RECAPTCHA_SITE_KEY}>
             <JoinPage />
         </GoogleReCaptchaProvider>
     )

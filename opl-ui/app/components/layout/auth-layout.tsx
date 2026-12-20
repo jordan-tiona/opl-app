@@ -14,11 +14,11 @@ import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { useAuth } from '~/lib/auth'
+import { DEMO_MODE } from '~/lib/env'
 import { saveReturnPath } from '~/lib/return-path'
 
 import { Sidebar } from './sidebar'
 
-const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
 const adminPaths = ['/dashboard', '/players', '/divisions', '/sessions', '/matches']
 

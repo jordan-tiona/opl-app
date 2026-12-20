@@ -63,7 +63,7 @@ if DEMO_MODE:
                     jwt.decode(auth[7:], JWT_SECRET, algorithms=[JWT_ALGORITHM])
                     return JSONResponse(
                         status_code=403,
-                        content={"detail": "Demo mode: read-only"},
+                        content={"detail": "This is a demo, so changes can't be saved."},
                     )
                 except jwt.PyJWTError:
                     pass
