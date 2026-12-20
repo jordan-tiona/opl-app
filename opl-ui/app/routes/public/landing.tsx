@@ -42,33 +42,19 @@ export const LandingPage: React.FC = () => {
         <Box>
             <Box
                 sx={{
-                    bgcolor: 'primary.light',
+                    background: 'radial-gradient(circle at 50% 40%, #4d5790, #262c52 75%)',
                     color: 'white',
                     textAlign: 'center',
-                    position: 'relative',
                 }}
             >
                 <Box
-                    alt="Pikes Peak"
-                    component="img"
-                    src="/img/pikes-peak.jpg"
                     sx={{
-                        width: '100%',
-                        height: { xs: 320, sm: 'auto' },
-                        objectFit: 'cover',
-                        display: 'block',
-                    }}
-                />
-                <Box
-                    sx={{
-                        position: 'absolute',
-                        inset: 0,
+                        minHeight: { xs: 320, md: 440 },
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
                         px: 2,
-                        bgcolor: 'rgba(0,0,0,0.3)',
                     }}
                 >
                     <Typography
