@@ -78,7 +78,21 @@ def test_skips_deleted_players_and_inactive_divisions(league):
     league.division.active = False
     league.session.add(league.division)
     league.session.commit()
-    assert schedule(league).status_code == 404
+    assert schedule(league).status_code == 400
+
+
+def test_schedules_only_the_sessions_divisions(league):
+    league.player('Alice')
+    league.player('Bob')
+    other = league.call('POST', '/divisions/', league.admin, {'name': 'Other'}).json()
+    for name in ('Cara', 'Dan'):
+        player = league.player(name)
+        base = '/divisions/{}/players/{}/'
+        url = base.format(league.division.division_id, player.player_id)
+        league.call('DELETE', url, league.admin)
+        league.call('POST', base.format(other['division_id'], player.player_id), league.admin)
+
+    assert {m['division_id'] for m in schedule(league).json()} == {league.division.division_id}
 
 
 def test_unknown_session(league):

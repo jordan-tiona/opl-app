@@ -7,10 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_
 from sqlmodel import Session, SQLModel, select
 
-from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, User
+from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
-from services.scoring import is_match_week, match_week_bounds, refresh_upcoming_matches
+from services.scoring import get_started_matches, is_match_week, match_week_bounds, refresh_upcoming_matches
 from services.standings import get_standings
 
 
@@ -102,6 +102,18 @@ def schedule_round_robin(
     if not opl_session or opl_session.deleted:
         raise HTTPException(status_code=404, detail=f"Session {body.session_id} not found")
 
+    divisions = session.exec(
+        select(Division)
+        .join(SessionDivision, Division.division_id == SessionDivision.division_id)
+        .where(
+            SessionDivision.session_id == body.session_id,
+            Division.active,
+            Division.deleted == False,  # noqa: E712
+        )
+    ).all()
+    if not divisions:
+        raise HTTPException(status_code=400, detail="Choose the divisions for this session first")
+
     old_matches = session.exec(
         select(Match).where(
             Match.session_id == body.session_id,
@@ -111,12 +123,7 @@ def schedule_round_robin(
     ).all()
 
     # A match players have already scored or paid for must not disappear
-    old_ids = [m.match_id for m in old_matches]
-    in_progress = set(
-        session.exec(
-            select(MatchScoreSubmission.match_id).where(MatchScoreSubmission.match_id.in_(old_ids))
-        ).all()
-    ) | set(session.exec(select(Payment.match_id).where(Payment.match_id.in_(old_ids))).all())
+    in_progress = get_started_matches(session, old_matches)
     if in_progress:
         raise HTTPException(
             status_code=409,
@@ -129,10 +136,6 @@ def schedule_round_robin(
         m.deleted = True
         session.add(m)
 
-    # Schedule matches for each active, non-deleted division
-    divisions = session.exec(
-        select(Division).where(Division.active, Division.deleted == False)  # noqa: E712
-    ).all()
     all_matches = []
     for division in divisions:
         players = session.exec(
@@ -155,7 +158,7 @@ def schedule_round_robin(
         all_matches.extend(matches)
 
     if not all_matches:
-        raise HTTPException(status_code=404, detail="No players found in any division")
+        raise HTTPException(status_code=404, detail="No players found in this session's divisions")
 
     session.add_all(all_matches)
     session.commit()

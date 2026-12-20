@@ -16,7 +16,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from main import app
-from models import Division, DivisionPlayer, Match, Player, User
+from models import Division, DivisionPlayer, Match, Player, SessionDivision, User
 from models import Session as LeagueSession
 from services.auth import create_jwt, get_current_user, require_admin
 from services.database import get_session
@@ -129,6 +129,12 @@ class League:
         self.division = self._save(Division(name='Tuesday', day_of_week=1))
         self.free = self._save(LeagueSession(name='No dues', dues=0))
         self.paid = self._save(LeagueSession(name='With dues', dues=10))
+        for league_session in (self.free, self.paid):
+            self._save(
+                SessionDivision(
+                    session_id=league_session.session_id, division_id=self.division.division_id
+                )
+            )
 
     def _save(self, row):
         self.session.add(row)

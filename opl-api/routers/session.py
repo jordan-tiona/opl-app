@@ -7,10 +7,11 @@ from sqlalchemy import func
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from models import Match, Session, User
+from models import Division, Match, Session, SessionDivision, User
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
 from services.database import get_session
+from services.scoring import get_started_matches
 
 
 class SessionCreate(BaseModel):
@@ -18,6 +19,7 @@ class SessionCreate(BaseModel):
     match_time: str | None = None
     dues: int = Field(default=10, ge=0)
     active: bool = True
+    division_ids: list[int] = []
 
 
 class SessionUpdate(BaseModel):
@@ -25,6 +27,8 @@ class SessionUpdate(BaseModel):
     match_time: str | None
     dues: int = Field(default=10, ge=0)
     active: bool
+    # None leaves them as they are
+    division_ids: list[int] | None = None
     update_existing_matches: bool = False
 
 router = APIRouter(
@@ -43,10 +47,19 @@ def _build_session_responses(session: DBSession, sessions: list[Session]) -> lis
             func.min(Match.scheduled_date).label("start_date"),
             func.max(Match.scheduled_date).label("end_date"),
         )
-        .where(Match.session_id.in_(session_ids))
+        .where(Match.session_id.in_(session_ids), Match.deleted == False)  # noqa: E712
         .group_by(Match.session_id)
     ).all()
     date_map = {r.session_id: (str(r.start_date.date()), str(r.end_date.date())) for r in rows}
+
+    division_ids: dict[int, list[int]] = {}
+    for link in session.exec(
+        select(SessionDivision)
+        .join(Division, SessionDivision.division_id == Division.division_id)
+        .where(SessionDivision.session_id.in_(session_ids), Division.deleted == False)  # noqa: E712
+        .order_by(SessionDivision.division_id)
+    ):
+        division_ids.setdefault(link.session_id, []).append(link.division_id)
 
     return [
         SessionResponse(
@@ -56,11 +69,54 @@ def _build_session_responses(session: DBSession, sessions: list[Session]) -> lis
             dues=s.dues,
             active=s.active,
             deleted=s.deleted,
+            division_ids=division_ids.get(s.session_id, []),
             start_date=date_map.get(s.session_id, (None, None))[0],
             end_date=date_map.get(s.session_id, (None, None))[1],
         )
         for s in sessions
     ]
+
+
+def _set_divisions(session: DBSession, session_id: int, division_ids: list[int]) -> None:
+    """Change which divisions play in a session, dropping unplayed matches of removed ones."""
+    links = {
+        link.division_id: link
+        for link in session.exec(
+            select(SessionDivision).where(SessionDivision.session_id == session_id)
+        )
+    }
+    added = set(division_ids) - links.keys()
+    removed = links.keys() - set(division_ids)
+
+    for division_id in added:
+        division = session.get(Division, division_id)
+        if not division or division.deleted:
+            raise HTTPException(status_code=404, detail="Division not found")
+
+    # A deleted division has no matches left, so it can always go
+    matches = session.exec(
+        select(Match).where(
+            Match.session_id == session_id,
+            Match.division_id.in_(removed),
+            Match.deleted == False,  # noqa: E712
+        )
+    ).all()
+    started = get_started_matches(session, matches)
+    for match in matches:
+        if match.match_id in started or (match.completed and not match.is_bye):
+            name = session.get(Division, match.division_id).name
+            raise HTTPException(
+                status_code=409,
+                detail=f"{name} has already played matches in this session, so it can't be removed",
+            )
+
+    for match in matches:
+        match.deleted = True
+        session.add(match)
+    for division_id in removed:
+        session.delete(links[division_id])
+    for division_id in added:
+        session.add(SessionDivision(session_id=session_id, division_id=division_id))
 
 
 @router.get("/", response_model=list[SessionResponse])
@@ -82,8 +138,10 @@ def get_session_by_id(session_id: int, session: DBSession = Depends(get_session)
 
 @router.post("/", response_model=SessionResponse)
 def create_session(body: SessionCreate, session: DBSession = Depends(get_session), _admin: User = Depends(require_admin)):
-    db_session = Session(**body.model_dump())
+    db_session = Session(**body.model_dump(exclude={"division_ids"}))
     session.add(db_session)
+    session.flush()
+    _set_divisions(session, db_session.session_id, body.division_ids)
     session.commit()
     session.refresh(db_session)
     return _build_session_responses(session, [db_session])[0]
@@ -99,6 +157,8 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
     db_session.match_time = body.match_time
     db_session.dues = body.dues
     db_session.active = body.active
+    if body.division_ids is not None:
+        _set_divisions(session, session_id, body.division_ids)
 
     if body.update_existing_matches and body.match_time is not None:
         h, m = map(int, body.match_time.split(':'))

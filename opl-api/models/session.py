@@ -12,6 +12,14 @@ class Session(SQLModel, table=True):
     deleted: bool = Field(default=False)
 
 
+class SessionDivision(SQLModel, table=True):
+    """A division that plays in a session."""
+
+    __tablename__ = "session_divisions"
+    session_id: int = Field(foreign_key="sessions.session_id", primary_key=True)
+    division_id: int = Field(foreign_key="divisions.division_id", primary_key=True)
+
+
 class SessionResponse(BaseModel):
     session_id: int
     name: str
@@ -19,5 +27,6 @@ class SessionResponse(BaseModel):
     dues: int
     active: bool
     deleted: bool
+    division_ids: list[int]
     start_date: str | None = None
     end_date: str | None = None

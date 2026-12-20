@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from models import Match, Player
+from models import Match, MatchScoreSubmission, Payment, Player
 from utils import get_match_weight
 
 # Match dates are stored without a time zone and mean local time here.
@@ -27,6 +27,16 @@ def is_match_week(scheduled_date: datetime, weeks_early: int = 0) -> bool:
     week_start, week_end = match_week_bounds(scheduled_date)
     now = datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
     return week_start - timedelta(weeks=weeks_early) <= now <= week_end
+
+
+def get_started_matches(session: Session, matches: Iterable[Match]) -> set[int]:
+    """Return the IDs of the matches that players have already scored or paid for."""
+    match_ids = [m.match_id for m in matches]
+    return {
+        match_id
+        for model in (MatchScoreSubmission, Payment)
+        for match_id in session.exec(select(model.match_id).where(model.match_id.in_(match_ids)))
+    }
 
 
 def refresh_upcoming_matches(session: Session, player_ids: Iterable[int]) -> None:
