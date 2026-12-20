@@ -6,7 +6,7 @@ import {
     Typography,
 } from '@mui/material'
 import { useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 
 import {
     CompletedMatches,
@@ -16,6 +16,7 @@ import {
     UpcomingMatches,
 } from '~/components/profile'
 import { useAuth } from '~/lib/auth'
+import { useBack } from '~/lib/back'
 import {
     usePlayer,
     usePlayerDivisions,
@@ -30,8 +31,9 @@ import { getMatchWeek, isAwaitingDues } from '~/lib/utils'
 
 export const ProfilePage: React.FC = () => {
     const { user } = useAuth()
-    const navigate = useNavigate()
     const [searchParams] = useSearchParams()
+    // Viewing as a player is opened from their page, so Exit goes back to it
+    const exitViewAs = useBack(`/players/${Number(searchParams.get('player_id')) || ''}`)
     const impersonateId = user?.is_admin ? Number(searchParams.get('player_id')) || null : null
     const effectivePlayerId = impersonateId ?? user?.player_id ?? 0
     const { data: player, isLoading: playerLoading } = usePlayer(effectivePlayerId)
@@ -127,13 +129,13 @@ export const ProfilePage: React.FC = () => {
         <Box>
             {impersonateId && (
                 <Alert
-                    severity="info"
-                    sx={{ mb: 2 }}
                     action={
-                        <Button color="inherit" size="small" onClick={() => navigate(`/players/${impersonateId}`)}>
+                        <Button color="inherit" size="small" onClick={exitViewAs.go}>
                             Exit
                         </Button>
                     }
+                    severity="info"
+                    sx={{ mb: 2 }}
                 >
                     Viewing as {player.first_name} {player.last_name}
                 </Alert>

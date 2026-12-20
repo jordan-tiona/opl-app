@@ -15,6 +15,7 @@ import {
 } from '@mui/material'
 import { useNavigate } from 'react-router'
 
+import { backTo } from '~/lib/back'
 import { useDivisionPlayers, useSessions } from '~/lib/react-query'
 import type { Division } from '~/lib/types'
 
@@ -57,7 +58,7 @@ export const DivisionCard: React.FC<DivisionCardProps> = ({ division, onDelete }
                         )}
                         <IconButton
                             size="small"
-                            onClick={() => navigate(`/divisions/${division.division_id}`)}
+                            onClick={() => navigate(`/divisions/${division.division_id}`, backTo('Divisions'))}
                         >
                             <LaunchIcon />
                         </IconButton>
@@ -100,7 +101,7 @@ export const DivisionCard: React.FC<DivisionCardProps> = ({ division, onDelete }
                                     label={s.name}
                                     size="small"
                                     variant="filled"
-                                    onClick={() => navigate(`/sessions/${s.session_id}`)}
+                                    onClick={() => navigate(`/sessions/${s.session_id}`, backTo('Divisions'))}
                                 />
                             ))}
                         </Box>

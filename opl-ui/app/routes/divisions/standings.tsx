@@ -102,6 +102,7 @@ const PlayerName: React.FC<{ player: Player; linked: boolean; bold: boolean; str
             component={RouterLink}
             fontWeight={bold ? 600 : 400}
             noWrap={stretch}
+            state={{ backLabel: 'Standings' }}
             sx={stretch ? { display: 'block', '&::after': { content: '""', position: 'absolute', inset: 0 } } : undefined}
             to={`/players/${player.player_id}`}
             underline="hover"

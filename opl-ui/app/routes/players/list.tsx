@@ -29,9 +29,11 @@ import {
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 
+
 import { DeleteConfirmDialog } from '~/components/common'
 import { AddPlayerDialog } from '~/components/players/add-player-dialog'
 import { useAuth } from '~/lib/auth'
+import { backTo } from '~/lib/back'
 import { useDeletePlayer, useDivisionPlayers, useDivisions, usePlayers } from '~/lib/react-query'
 
 export const PlayersPage: React.FC = () => {
@@ -161,7 +163,7 @@ export const PlayersPage: React.FC = () => {
                     {filteredPlayers?.map((player) => (
                         <Card key={player.player_id}>
                             <CardActionArea
-                                onClick={() => navigate(`/players/${player.player_id}`)}
+                                onClick={() => navigate(`/players/${player.player_id}`, backTo('Players'))}
                             >
                                 <CardContent>
                                     <Box
@@ -236,7 +238,7 @@ export const PlayersPage: React.FC = () => {
                                     hover
                                     key={player.player_id}
                                     sx={{ cursor: 'pointer' }}
-                                    onClick={() => navigate(`/players/${player.player_id}`)}
+                                    onClick={() => navigate(`/players/${player.player_id}`, backTo('Players'))}
                                 >
                                     <TableCell>
                                         {player.first_name} {player.last_name}
