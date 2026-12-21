@@ -19,7 +19,7 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 
 ![Player profile](docs/screenshots/player-profile.png)
 
-**On a phone** — the whole app is built mobile-first, since league night happens at a pool hall, not at a desk. The player's match list, with game-by-game results and rating changes:
+**On a phone** — the whole app is built mobile-first, since players check their schedule and report scores at the pool hall, not at a desk. The player's match list, with game-by-game results and rating changes:
 
 <img src="docs/screenshots/player-matches-mobile.png" alt="Player match list on mobile" width="320">
 
@@ -29,12 +29,14 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 - Add players and group them into divisions
 - Create sessions with an auto-generated double round-robin schedule
 - Review and correct match scores, and manage league-wide messaging
+- Get new sign-ups from the public join form and feedback from the contact form
 
 **For players**
 - Profile with rating history, match history, and upcoming matches
 - Score matches in the app; both players submit independently and disagreements go to a dispute flow
-- Submit league dues after a match, which officially records the result and updates ratings and standings
-- Standings per division and a message center
+- Submit league dues after a match, which officially records the result and updates ratings and standings, and see a receipt once dues are confirmed
+- Standings per division, a message center, and a chat with each opponent around their match week
+- Email reminders for upcoming matches and unread messages, which players can turn off
 
 **Rating and handicapping**
 - Custom Elo-style rating; everyone starts at 600 and ratings move with every reported game
@@ -106,8 +108,8 @@ uv run python scripts/init_test_db.py
 ```
 
 **Options:**
-- `--num-players <N>` — Number of players to create (default: 20)
-- `--start-date YYYY-MM-DD` — Schedule start date (default: today)
+- `--num-players <N>` — Number of players to create (default: 20, minimum 10)
+- `--start-date YYYY-MM-DD` — Schedule start date (default: nine weeks before this Monday)
 - `--player-email <email> [email ...]` — Create additional test players with the specified emails (useful for testing with your Google accounts)
 
 **Examples:**
@@ -119,9 +121,16 @@ uv run python scripts/init_test_db.py --num-players 16 --start-date 2026-03-01
 uv run python scripts/init_test_db.py --player-email you@gmail.com friend@gmail.com
 ```
 
-This script will drop and recreate all tables, create fake players, schedule round-robin matches, and generate games for the earliest half of matches.
+This script will drop and recreate all tables, create fake players, and schedule round-robin matches. It plays every match up to today, with confirmed dues, and leaves a few at each stage (such as a score or dues still pending) so every part of the app has something to show.
 
 The scripts in `opl-api/scripts` refuse to run against anything but SQLite unless you pass `--allow-remote-db`.
+
+### Tests
+
+```bash
+cd opl-api && uv run pytest tests -q   # API tests, also run on every pull request
+cd opl-ui && yarn test                 # UI tests
+```
 
 ### Fly.io Deployment
 
@@ -136,8 +145,11 @@ fly secrets set -a csopl-api \
   DATABASE_URL="your-database-url" \
   JWT_SECRET="your-jwt-secret" \
   OPL_GOOGLE_CLIENT_ID="your-google-client-id" \
-  CORS_ORIGINS="https://csopl-ui.fly.dev"
+  CORS_ORIGINS="https://www.csopl.com" \
+  RECAPTCHA_SECRET_KEY="your-recaptcha-secret-key"
 ```
+
+`RECAPTCHA_SECRET_KEY` is the reCAPTCHA v3 secret the join and contact forms are checked with. Its site key goes in the UI build as `VITE_RECAPTCHA_SITE_KEY`.
 
 The accounts players send dues to are secrets too. The API shows them only to signed-in members, so keep them out of the repo and the UI build, which are public. Leave one out to hide that payment method. Use single quotes, because of the `$`:
 
@@ -168,6 +180,7 @@ The UI requires build args since Vite embeds environment variables at build time
 fly deploy -c fly.ui.toml \
   --build-arg VITE_API_BASE_URL="https://csopl-api.fly.dev" \
   --build-arg VITE_OPL_CLIENT_ID="your-google-client-id" \
+  --build-arg VITE_RECAPTCHA_SITE_KEY="your-recaptcha-site-key" \
   --remote-only \
   --depot=false
 ```
@@ -209,7 +222,7 @@ A read-only demo instance allows potential employers to explore the app without 
 #### How It Works
 
 - When `DEMO_MODE=true` is set on the API, a `POST /auth/demo-login` endpoint is available that returns a JWT for a demo admin or player account without Google auth
-- All non-GET requests (except `/auth/*`) are blocked with `403 "Demo mode: read-only"` for authenticated users
+- All non-GET requests (except `/auth/*`) are blocked with `403 "This is a demo, so changes can't be saved."` for authenticated users, which the UI shows as an error message
 - When `VITE_DEMO_MODE=true` is set on the UI, "Try Admin" and "Try Player" buttons replace the Google Sign In, and a persistent banner indicates data is read-only
 - The demo player account is controlled by the `DEMO_PLAYER_EMAIL` env var (defaults to `demo@csopl.com`)
 
