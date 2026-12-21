@@ -22,26 +22,32 @@ import {
     Paper,
     Select,
     Stack,
-    Tab,
     Table,
     TableBody,
     TableCell,
     TableContainer,
     TableHead,
     TableRow,
-    Tabs,
     TextField,
     Typography,
     useMediaQuery,
     useTheme,
 } from '@mui/material'
 import React, { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 
-import { DeleteConfirmDialog } from '~/components/common'
+import { DeleteConfirmDialog, PageTabs } from '~/components/common'
 import { AddExistingPlayerDialog, DivisionMatches } from '~/components/divisions'
 import { AddPlayerDialog } from '~/components/players'
-import { backTo, type Division, divisionSession, useAuth, useBack, useSnackbar } from '~/lib'
+import {
+    backTo,
+    type Division,
+    divisionSession,
+    useAuth,
+    useBack,
+    useSnackbar,
+    useUrlTab,
+} from '~/lib'
 import {
     useDeleteDivision,
     useDivision,
@@ -51,7 +57,6 @@ import {
     useSessions,
     useUpdateDivision,
 } from '~/lib/react-query'
-import { lightBlue } from '~/theme'
 
 const DAYS_OF_WEEK = [
     { value: null, label: 'No specific day (flexible)' },
@@ -65,8 +70,6 @@ const DAYS_OF_WEEK = [
 ]
 
 const TABS = ['details', 'matches'] as const
-
-type DivisionTab = (typeof TABS)[number]
 
 export const DivisionDetailPage: React.FC = () => {
     const { id } = useParams()
@@ -98,24 +101,7 @@ export const DivisionDetailPage: React.FC = () => {
     } | null>(null)
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
-    // Kept in the URL so coming back to the page keeps the tab
-    const [searchParams, setSearchParams] = useSearchParams()
-    const tab = TABS.find((t) => t === searchParams.get('tab')) ?? 'details'
-    const setTab = (next: DivisionTab) =>
-        setSearchParams(
-            (prev) => {
-                const params = new URLSearchParams(prev)
-
-                if (next === 'details') {
-                    params.delete('tab')
-                } else {
-                    params.set('tab', next)
-                }
-
-                return params
-            },
-            { replace: true },
-        )
+    const [tab, setTab] = useUrlTab(TABS)
 
     useEffect(() => {
         if (division) {
@@ -210,24 +196,21 @@ export const DivisionDetailPage: React.FC = () => {
                 {division.name}
             </Typography>
 
-            <Tabs
-                sx={{
-                    mb: 3,
-                    borderBottom: 1,
-                    borderColor: 'divider',
-                    '& .Mui-selected': { color: `${lightBlue} !important` },
-                    '& .MuiTabs-indicator': { backgroundColor: lightBlue },
-                }}
+            <PageTabs
+                tabs={[
+                    { value: 'details', label: 'Details' },
+                    { value: 'matches', label: 'Matches' },
+                ]}
                 value={tab}
-                variant={isMobile ? 'fullWidth' : 'standard'}
-                onChange={(_, next: DivisionTab) => setTab(next)}
-            >
-                <Tab label="Details" value="details" />
-                <Tab label="Matches" value="matches" />
-            </Tabs>
+                onChange={setTab}
+            />
 
             {tab === 'matches' ? (
-                <DivisionMatches divisionId={divisionId} session={matchSession} />
+                <DivisionMatches
+                    divisionId={divisionId}
+                    session={matchSession}
+                    subtitle={matchSession?.name}
+                />
             ) : (
                 <>
                     <Card sx={{ mb: 3 }}>

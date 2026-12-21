@@ -174,4 +174,32 @@ test.describe('admin', () => {
             page.getByText(`${player.first_name} ${player.last_name}`).first(),
         ).toBeVisible()
     })
+
+    test("shows a session's recent matches for each division", async ({ page, request }) => {
+        const [sessions, divisions] = await Promise.all([
+            apiGet<Session[]>(request, admin(), '/sessions/'),
+            apiGet<Division[]>(request, admin(), '/divisions/'),
+        ])
+        const session = sessions.find((s) => s.active && s.division_ids.length > 0)!
+        const division = divisions
+            .filter((d) => session.division_ids.includes(d.division_id))
+            .at(-1)!
+
+        await page.goto(`/sessions/${session.session_id}`)
+        await page.getByRole('tab', { name: 'Matches' }).click()
+        await expect(page).toHaveURL(/tab=matches/)
+        await page.reload()
+        await expect(page.getByRole('heading', { name: 'Recent Matches' })).toBeVisible()
+
+        if (session.division_ids.length > 1) {
+            await page.getByRole('button', { name: division.name, exact: true }).click()
+        }
+
+        await expect(page.getByRole('heading', { name: 'Recent Matches' })).toBeVisible()
+        await expect(page.getByText(division.name, { exact: true }).last()).toBeVisible()
+        await expect(page.getByRole('link', { name: 'All Matches' })).toHaveAttribute(
+            'href',
+            new RegExp(`session_id=${session.session_id}&division_id=${division.division_id}`),
+        )
+    })
 })

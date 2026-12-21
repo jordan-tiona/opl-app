@@ -21,10 +21,16 @@ interface DivisionMatchesProps {
     divisionId: number
     /** The session to show matches from. Without one, every match in the division counts. */
     session: Session | null
+    /** Shown under the heading, such as the session's or the division's name */
+    subtitle?: string
 }
 
 /** A division's matches from this week back, with a link to all of them on the matches page. */
-export const DivisionMatches: React.FC<DivisionMatchesProps> = ({ divisionId, session }) => {
+export const DivisionMatches: React.FC<DivisionMatchesProps> = ({
+    divisionId,
+    session,
+    subtitle,
+}) => {
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const {
@@ -56,9 +62,9 @@ export const DivisionMatches: React.FC<DivisionMatchesProps> = ({ divisionId, se
             >
                 <Box>
                     <Typography variant="h6">Recent Matches</Typography>
-                    {session && (
+                    {subtitle && (
                         <Typography color="text.secondary" variant="body2">
-                            {session.name}
+                            {subtitle}
                         </Typography>
                     )}
                 </Box>
