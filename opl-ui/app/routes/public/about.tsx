@@ -148,6 +148,11 @@ export const AboutPage: React.FC = () => {
                     </Text>
                     <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
                     <Text>
+                        A bye is worth your average points per match, rounded to the nearest point.
+                        It's worked out from your matches so far, so it moves with your average
+                        through the session.
+                    </Text>
+                    <Text>
                         Ties go to the better match record, then head-to-head, then whoever got there
                         first.
                     </Text>

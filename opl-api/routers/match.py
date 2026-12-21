@@ -12,7 +12,13 @@ from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, 
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.scoring import get_started_matches, is_match_week, match_week_bounds, refresh_upcoming_matches
+from services.scoring import (
+    get_started_matches,
+    is_match_week,
+    match_week_bounds,
+    refresh_upcoming_matches,
+    week_has_started,
+)
 from services.standings import get_standings
 
 
@@ -40,6 +46,9 @@ class PlayerScore(SQLModel):
     # Matches, not games
     wins: int
     losses: int
+    # Byes so far, and the points they added to score
+    byes: int = 0
+    bye_points: int = 0
 
 
 router = APIRouter(
@@ -88,12 +97,14 @@ def get_scores(
     session: Session = Depends(get_session),
     _user: User = Depends(get_current_user),
 ):
-    """Get everyone who has played a match in the session, in standings order."""
-    query = select(Match).where(Match.session_id == session_id, Match.completed, Match.deleted == False)  # noqa: E712
+    """Get everyone who has played a match or had a bye in the session, in standings order."""
+    query = select(Match).where(Match.session_id == session_id, Match.deleted == False)  # noqa: E712
     if division_id is not None:
         query = query.where(Match.division_id == division_id)
-    matches = session.exec(query).all()
-    return get_standings(session, matches)
+    matches = session.exec(query.where(Match.completed)).all()
+    # A bye counts from the start of its week
+    byes = [m for m in session.exec(query.where(Match.is_bye)) if week_has_started(m.scheduled_date)]
+    return get_standings(session, matches, byes)
 
 
 @router.post("/schedule-round-robin/", response_model=list[Match])

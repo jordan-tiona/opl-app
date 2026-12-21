@@ -22,6 +22,12 @@ def match_week_bounds(scheduled_date: datetime) -> tuple[datetime, datetime]:
     return week_start, week_end
 
 
+def week_has_started(scheduled_date: datetime) -> bool:
+    """Whether the week of scheduled_date has begun, in league time."""
+    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
+    return match_week_bounds(scheduled_date)[0] <= now
+
+
 def is_match_week(scheduled_date: datetime, weeks_early: int = 0) -> bool:
     """Whether it is the week of the match, or up to weeks_early before it."""
     week_start, week_end = match_week_bounds(scheduled_date)

@@ -144,6 +144,9 @@ export interface PlayerScore {
     /** Matches, not games */
     wins: number
     losses: number
+    /** Byes so far, and the points they added to score */
+    byes: number
+    bye_points: number
 }
 
 export interface Message {

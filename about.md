@@ -34,6 +34,8 @@ Divisions run around ten players, and an odd number means byes. A match is worth
 |3–1|2 points|0 points|
 |3–2|2 points|1 point|
 
+A bye is worth your average points per match, rounded to the nearest point. It's worked out from your matches so far, so it moves with your average through the session.
+
 Ties go to the better match record, then head-to-head, then whoever got there first.
 
 ### Scores and Dues ###
