@@ -8,47 +8,30 @@ interface StatsCardsProps {
 }
 
 export const StatsCards: React.FC<StatsCardsProps> = ({ currentRating, gamesPlayed, matchesWon }) => {
+    const stats = [
+        { label: 'Current Rating', value: currentRating, Icon: StarIcon },
+        { label: 'Games Played', value: gamesPlayed, Icon: GamesIcon },
+        { label: 'Matches Won', value: matchesWon, Icon: TrophyIcon },
+    ]
+
+    // Three across at every size, so they take one row on a phone
     return (
-        <Grid container spacing={2} sx={{ mb: 4 }}>
-            <Grid size={{ xs: 12, sm: 4 }}>
-                <Card>
-                    <CardContent sx={{ textAlign: 'center' }}>
-                        <StarIcon color="primary" sx={{ fontSize: 36 }} />
-                        <Typography sx={{ mt: 1 }} variant="h4">
-                            {currentRating}
-                        </Typography>
-                        <Typography color="text.secondary" variant="body2">
-                            Current Rating
-                        </Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-                <Card>
-                    <CardContent sx={{ textAlign: 'center' }}>
-                        <GamesIcon color="primary" sx={{ fontSize: 36 }} />
-                        <Typography sx={{ mt: 1 }} variant="h4">
-                            {gamesPlayed}
-                        </Typography>
-                        <Typography color="text.secondary" variant="body2">
-                            Games Played
-                        </Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-                <Card>
-                    <CardContent sx={{ textAlign: 'center' }}>
-                        <TrophyIcon color="primary" sx={{ fontSize: 36 }} />
-                        <Typography sx={{ mt: 1 }} variant="h4">
-                            {matchesWon}
-                        </Typography>
-                        <Typography color="text.secondary" variant="body2">
-                            Matches Won
-                        </Typography>
-                    </CardContent>
-                </Card>
-            </Grid>
+        <Grid container spacing={{ xs: 1, sm: 2 }} sx={{ mb: 4 }}>
+            {stats.map(({ label, value, Icon }) => (
+                <Grid key={label} size={4}>
+                    <Card sx={{ height: '100%' }}>
+                        <CardContent sx={{ textAlign: 'center', px: { xs: 1, sm: 2 } }}>
+                            <Icon color="primary" sx={{ fontSize: { xs: 26, sm: 36 } }} />
+                            <Typography sx={{ mt: 1, typography: { xs: 'h5', sm: 'h4' } }}>
+                                {value}
+                            </Typography>
+                            <Typography color="text.secondary" variant="body2">
+                                {label}
+                            </Typography>
+                        </CardContent>
+                    </Card>
+                </Grid>
+            ))}
         </Grid>
     )
 }
