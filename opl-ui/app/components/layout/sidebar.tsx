@@ -2,6 +2,7 @@ import {
     CalendarMonth as CalendarMonthIcon,
     Dashboard as DashboardIcon,
     EmojiEvents as EmojiEventsIcon,
+    HelpOutline as HelpIcon,
     Home as HomeIcon,
     Leaderboard as LeaderboardIcon,
     ContactSupport as ContactSupportIcon,
@@ -50,6 +51,7 @@ const playerNavItems = [
     { label: 'Standings', path: '/standings', icon: <LeaderboardIcon /> },
     { label: 'Messages', path: '/messages', icon: <MailIcon /> },
     { label: 'Contact Us', path: '/contact', icon: <ContactSupportIcon /> },
+    { label: 'Help', path: '/help', icon: <HelpIcon /> },
 ]
 
 interface SidebarProps {
