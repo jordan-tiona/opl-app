@@ -11,6 +11,7 @@ export interface E2EUser {
     is_admin: number
     player_id: number | null
     name: string | null
+    rules_accepted_at: string | null
 }
 
 const users = (): E2EUser[] => JSON.parse(readFileSync(USERS_FILE, 'utf8'))
@@ -27,6 +28,9 @@ const find = (match: (user: E2EUser) => boolean, what: string): E2EUser => {
 
 export const admin = (): E2EUser => find((u) => !!u.is_admin, 'the admin')
 export const demoPlayer = (): E2EUser => find((u) => u.email === PLAYER_EMAIL, PLAYER_EMAIL)
+/** The one seeded player who hasn't agreed to the league rules yet */
+export const newPlayer = (): E2EUser =>
+    find((u) => u.player_id !== null && !u.rules_accepted_at, 'a player new to the rules')
 export const userForPlayer = (playerId: number): E2EUser =>
     find((u) => u.player_id === playerId, `player ${playerId}`)
 

@@ -65,14 +65,32 @@ const run = (args: string[]): void => {
 rmSync(E2E_DB_PATH, { force: true })
 run(['scripts/init_test_db.py', '--player-email', E2E_PLAYER_EMAIL])
 
+// Seeded players have all agreed to the league rules. Clear it for one, outside the demo
+// player's division so no other test plays them, to test being asked.
+run([
+    '-c',
+    `import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("""update users set rules_accepted_at = null where user_id = (
+    select u.user_id from users u join division_players dp on dp.player_id = u.player_id
+    where dp.division_id not in (
+        select d.division_id from division_players d join users me on me.player_id = d.player_id
+        where me.email = ?)
+    order by u.user_id limit 1)""", (sys.argv[2],))
+db.commit()`,
+    E2E_DB_PATH,
+    E2E_PLAYER_EMAIL,
+])
+
 // The tests sign in by making their own tokens, so they need each user's id
 run([
     '-c',
     `import json, sqlite3, sys
 rows = sqlite3.connect(sys.argv[1]).execute(
-    "select u.user_id, u.email, u.is_admin, u.player_id, p.first_name || ' ' || p.last_name"
+    "select u.user_id, u.email, u.is_admin, u.player_id, p.first_name || ' ' || p.last_name,"
+    " u.rules_accepted_at"
     " from users u left join players p on p.player_id = u.player_id").fetchall()
-keys = ('user_id', 'email', 'is_admin', 'player_id', 'name')
+keys = ('user_id', 'email', 'is_admin', 'player_id', 'name', 'rules_accepted_at')
 json.dump([dict(zip(keys, r)) for r in rows], open(sys.argv[2], 'w'))`,
     E2E_DB_PATH,
     E2E_USERS_FILE,

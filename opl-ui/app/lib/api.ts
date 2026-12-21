@@ -79,6 +79,9 @@ export const api = {
 
         me: (): Promise<User> => fetchJson(`${API_BASE}/auth/me`),
 
+        acceptRules: (): Promise<User> =>
+            fetchJson(`${API_BASE}/auth/accept-rules`, { method: 'POST' }),
+
         demoLogin: (role: 'admin' | 'player'): Promise<{ token: string; user: User }> =>
             fetchJson(`${API_BASE}/auth/demo-login`, {
                 method: 'POST',

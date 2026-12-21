@@ -94,7 +94,8 @@ def init_players_table(num_players: int, player_emails: list[str]):
             )
             session.add(player)
             session.flush()
-            session.add(User(email=player.email, player_id=player.player_id))
+            # Seeded players have already agreed to the league rules
+            session.add(User(email=player.email, player_id=player.player_id, rules_accepted_at=datetime.utcnow()))
             session.add(DivisionPlayer(division_id=divisions[i], player_id=player.player_id))
             progress_bar(i + 1, total)
 
@@ -117,8 +118,9 @@ def init_players_table(num_players: int, player_emails: list[str]):
             existing_user = session.exec(select(User).where(User.email == email)).first()
             if existing_user:
                 existing_user.player_id = test_player.player_id
+                existing_user.rules_accepted_at = datetime.utcnow()
             else:
-                session.add(User(email=email, player_id=test_player.player_id))
+                session.add(User(email=email, player_id=test_player.player_id, rules_accepted_at=datetime.utcnow()))
             division_id = 1 if j == 0 else 2
             session.add(DivisionPlayer(division_id=division_id, player_id=test_player.player_id))
             progress_bar(len(players) + j + 1, total)

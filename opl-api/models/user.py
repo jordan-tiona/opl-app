@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlmodel import Field, SQLModel
 
 
@@ -10,3 +12,5 @@ class User(SQLModel, table=True):
     picture: str | None = Field(default=None)
     is_admin: bool = Field(default=False)
     player_id: int | None = Field(default=None, foreign_key="players.player_id")
+    # When they last agreed to the league rules (UTC). The app asks again if the rules change.
+    rules_accepted_at: datetime | None = Field(default=None)

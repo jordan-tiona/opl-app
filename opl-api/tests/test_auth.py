@@ -145,3 +145,21 @@ def test_a_player_added_back_can_sign_in_again(league, monkeypatch):
     assert response.status_code == 200
     headers = {'Authorization': f'Bearer {response.json()["token"]}'}
     assert league.client.get('/players/', headers=headers).status_code == 200
+
+
+def test_accepting_the_league_rules_is_recorded(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    assert league.call('GET', '/auth/me', alice).json()['rules_accepted_at'] is None
+
+    before = datetime.now(UTC).replace(tzinfo=None)
+    response = league.call('POST', '/auth/accept-rules', alice)
+    assert response.status_code == 200
+    accepted = datetime.fromisoformat(response.json()['rules_accepted_at'])
+    assert before - timedelta(seconds=1) <= accepted <= datetime.now(UTC).replace(tzinfo=None)
+    assert league.call('GET', '/auth/me', alice).json()['rules_accepted_at'] is not None
+    # Only for the player who agreed
+    assert league.call('GET', '/auth/me', bob).json()['rules_accepted_at'] is None
+
+
+def test_accepting_the_league_rules_needs_a_login(league):
+    assert league.call('POST', '/auth/accept-rules', None).status_code in (401, 403)

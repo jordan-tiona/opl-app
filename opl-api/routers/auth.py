@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -91,4 +92,16 @@ def demo_login(request: DemoLoginRequest, session: Session = Depends(get_session
 
 @router.get("/me", response_model=User)
 def get_me(user: User = Depends(get_current_user)):
+    return user
+
+
+@router.post("/accept-rules", response_model=User)
+def accept_rules(
+    user: User = Depends(get_current_user), session: Session = Depends(get_session)
+):
+    """Record that the user agreed to the league rules, as of now."""
+    user.rules_accepted_at = datetime.utcnow()
+    session.add(user)
+    session.commit()
+    session.refresh(user)
     return user
