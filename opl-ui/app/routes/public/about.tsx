@@ -94,7 +94,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
     },
     { label: 'Schedule', value: 'One match a week, any day Monday to Sunday. No league night.' },
     { label: 'Weight', value: 'Set by the rating gap, from 8–8 to 12–4' },
-    { label: 'Session', value: 'Everyone in your division, twice' },
+    { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, all of it into the prize pool' },
     { label: 'Tournament', value: 'Top four in each division, double elimination' },
 ]

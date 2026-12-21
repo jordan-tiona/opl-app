@@ -37,12 +37,19 @@ def get_match_weight(rating1: int, rating2: int) -> tuple[int, int]:
     return (low, high)
 
 
-def schedule_round_robin(players: list[Player], start_date: datetime, session_id: int, division_id: int, *, double: bool = True, is_weekly: bool = False, race: int = 3) -> list[Match]:
-    """Generate a round robin schedule using the circle method.
+def schedule_round_robin(players: list[Player], start_date: datetime, session_id: int, division_id: int, *, weeks: int | None = None, double: bool = True, is_weekly: bool = False, race: int = 3) -> list[Match]:
+    """Generate a round robin schedule using the circle method, one round a week.
 
-    When *double* is True (default), each pairing plays twice (home-and-away).
-    When False, each pairing plays only once (single round robin).
-    Rounds are one week apart.
+    Each round of the circle pairs everyone off, and one full cycle of rounds
+    has everyone play everyone once. With *weeks*, the session lasts that many
+    rounds: a shorter session plays part of a cycle, so no one meets an opponent
+    twice; a longer one goes round again, and the rounds of its last, partial
+    cycle are picked at random, so the rematches fall on random opponents. With
+    an odd number of players each round has one bye, so match counts can differ
+    by one.
+
+    Without *weeks*, *double* plays two full cycles (home-and-away), or one
+    when False.
     """
     n = len(players)
     if n < 2:
@@ -68,46 +75,53 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
             ))
         return pairings
 
+    if weeks is None:
+        weeks = num_rounds * (2 if double else 1)
+    full_legs, extra_rounds = divmod(weeks, num_rounds)
+    # (leg, round) for each week: whole cycles in order, then a random part of one
+    rounds = [(leg, r) for leg in range(full_legs) for r in range(num_rounds)]
+    # The weeks past the last whole cycle replay random rounds of it
+    extra = range(extra_rounds) if full_legs == 0 else random.sample(range(num_rounds), extra_rounds)
+    rounds += [(full_legs, r) for r in extra]
+
     matches = []
-    num_legs = 2 if double else 1
-    for leg in range(num_legs):
-        for round_num in range(num_rounds):
-            round_date = start_date + timedelta(weeks=round_num + leg * num_rounds)
-            if is_weekly:
-                # Snap to Monday of the week
-                round_date = round_date - timedelta(days=round_date.weekday())
-            for p1, p2 in get_round_pairings(round_num):
-                if p1 is None or p2 is None:
-                    bye_player = p2 if p1 is None else p1
-                    matches.append(Match(
-                        session_id=session_id,
-                        division_id=division_id,
-                        player1_id=bye_player.player_id,
-                        player1_rating=bye_player.rating,
-                        scheduled_date=round_date,
-                        completed=False,
-                        is_bye=True,
-                        is_weekly=is_weekly,
-                        race=race,
-                    ))
-                    continue
-                # Swap home/away between legs
-                home, away = (p1, p2) if leg == 0 else (p2, p1)
-                w1, w2 = get_match_weight(home.rating, away.rating)
+    for week, (leg, round_num) in enumerate(rounds):
+        round_date = start_date + timedelta(weeks=week)
+        if is_weekly:
+            # Snap to Monday of the week
+            round_date = round_date - timedelta(days=round_date.weekday())
+        for p1, p2 in get_round_pairings(round_num):
+            if p1 is None or p2 is None:
+                bye_player = p2 if p1 is None else p1
                 matches.append(Match(
                     session_id=session_id,
                     division_id=division_id,
-                    player1_id=home.player_id,
-                    player2_id=away.player_id,
-                    player1_rating=home.rating,
-                    player2_rating=away.rating,
-                    player1_weight=w1,
-                    player2_weight=w2,
+                    player1_id=bye_player.player_id,
+                    player1_rating=bye_player.rating,
                     scheduled_date=round_date,
                     completed=False,
+                    is_bye=True,
                     is_weekly=is_weekly,
                     race=race,
                 ))
+                continue
+            # Swap home/away between legs
+            home, away = (p1, p2) if leg % 2 == 0 else (p2, p1)
+            w1, w2 = get_match_weight(home.rating, away.rating)
+            matches.append(Match(
+                session_id=session_id,
+                division_id=division_id,
+                player1_id=home.player_id,
+                player2_id=away.player_id,
+                player1_rating=home.rating,
+                player2_rating=away.rating,
+                player1_weight=w1,
+                player2_weight=w2,
+                scheduled_date=round_date,
+                completed=False,
+                is_weekly=is_weekly,
+                race=race,
+            ))
 
     return matches
 

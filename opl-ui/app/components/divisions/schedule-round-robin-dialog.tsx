@@ -5,20 +5,35 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
-    FormControlLabel,
-    Switch,
     TextField,
+    Typography,
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
-import { useSnackbar } from '~/lib'
-import { useScheduleRoundRobin } from '~/lib/react-query'
+import { DEFAULT_SESSION_WEEKS, describeSchedule, type Division, useSnackbar } from '~/lib'
+import { useDivisionPlayers, useScheduleRoundRobin } from '~/lib/react-query'
+
+const MAX_WEEKS = 52
+
+/** One division's line in the dialog: what the chosen length gives its players. */
+const DivisionPlan: React.FC<{ division: Division; weeks: number }> = ({ division, weeks }) => {
+    const { data: players } = useDivisionPlayers(division.division_id)
+
+    return (
+        <Typography color="text.secondary" variant="body2">
+            <strong>{division.name}</strong>
+            {players && ` (${players.length} players): ${describeSchedule(players.length, weeks)}`}
+        </Typography>
+    )
+}
 
 interface ScheduleRoundRobinDialogProps {
     open: boolean
     onClose: () => void
     sessionId: number
     defaultStartDate: string | null
+    /** The session's divisions, to show what the schedule gives each */
+    divisions: Division[]
 }
 
 export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> = ({
@@ -26,17 +41,18 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     onClose,
     sessionId,
     defaultStartDate,
+    divisions,
 }: ScheduleRoundRobinDialogProps) => {
     const scheduleRoundRobin = useScheduleRoundRobin()
     const { showSnackbar } = useSnackbar()
     const [startDate, setStartDate] = useState(defaultStartDate ?? '')
-    const [double, setDouble] = useState(true)
+    const [weeks, setWeeks] = useState(DEFAULT_SESSION_WEEKS)
     const [race, setRace] = useState(3)
 
     useEffect(() => {
         if (open) {
             setStartDate(defaultStartDate ?? '')
-            setDouble(true)
+            setWeeks(DEFAULT_SESSION_WEEKS)
             setRace(3)
         }
     }, [open, defaultStartDate])
@@ -46,7 +62,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
             const scheduledMatches = await scheduleRoundRobin.mutateAsync({
                 session_id: sessionId,
                 start_date: `${startDate}T00:00:00`,
-                double,
+                weeks,
                 race,
             })
 
@@ -80,15 +96,27 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                         value={race}
                         onChange={(e) => setRace(Math.max(1, parseInt(e.target.value) || 1))}
                     />
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                checked={double}
-                                onChange={(e) => setDouble(e.target.checked)}
-                            />
+                    <TextField
+                        fullWidth
+                        required
+                        helperText="One match a week. Byes count as weeks."
+                        label="Weeks"
+                        slotProps={{ htmlInput: { min: 1, max: MAX_WEEKS } }}
+                        type="number"
+                        value={weeks}
+                        onChange={(e) =>
+                            setWeeks(
+                                Math.min(MAX_WEEKS, Math.max(1, parseInt(e.target.value) || 1)),
+                            )
                         }
-                        label="Double round robin (home & away)"
                     />
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                        {divisions
+                            .filter((d) => d.active)
+                            .map((d) => (
+                                <DivisionPlan division={d} key={d.division_id} weeks={weeks} />
+                            ))}
+                    </Box>
                 </Box>
             </DialogContent>
             <DialogActions>
