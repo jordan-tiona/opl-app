@@ -128,9 +128,16 @@ The scripts in `opl-api/scripts` refuse to run against anything but SQLite unles
 ### Tests
 
 ```bash
-cd opl-api && uv run pytest tests -q   # API tests, also run on every pull request
-cd opl-ui && yarn test                 # UI tests
+cd opl-api && uv run pytest tests -q   # API tests
+cd opl-ui && yarn typecheck && yarn lint && yarn test   # UI types, lint and unit tests
+cd opl-ui && yarn e2e                  # browser tests
 ```
+
+All of these run on every pull request, and before every deploy.
+
+The browser tests (`opl-ui/e2e`) build the UI and run it against a local API with a freshly seeded SQLite database in the temp folder. They sign in by making their own tokens with a test-only secret, so they need no Google account, and they set every API setting themselves, so `opl-api/.env` can't point them at a real database or mail server. They need `opl-api/.venv` (`uv sync` in `opl-api`) and a browser: `npx playwright install chromium`, or `PW_CHANNEL=msedge yarn e2e` to use Edge.
+
+They check that each page loads as a signed-out visitor, a player on a phone and an admin, with no errors, and walk one match through its week: both players enter the score, both report their dues, and the admin confirms them.
 
 ### Fly.io Deployment
 
