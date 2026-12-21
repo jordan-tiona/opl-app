@@ -93,6 +93,52 @@ class TestScheduleRoundRobin:
         assert all(m.player2_id is None for m in byes)
         assert Counter(m.player1_id for m in byes) == dict.fromkeys(range(1, 6), 2)
 
+    def pair_counts(self, matches):
+        return Counter(frozenset((m.player1_id, m.player2_id)) for m in matches if not m.is_bye)
+
+    def matches_each(self, matches):
+        return Counter(p for m in matches if not m.is_bye for p in (m.player1_id, m.player2_id))
+
+    def test_a_short_session_has_no_rematches(self):
+        matches = self.schedule(20, weeks=16)
+        assert set(self.matches_each(matches).values()) == {16}
+        assert set(self.pair_counts(matches).values()) == {1}
+        dates = sorted({m.scheduled_date for m in matches})
+        assert len(dates) == 16
+        assert all(b - a == timedelta(weeks=1) for a, b in pairwise(dates))
+
+    def test_an_odd_division_gives_byes_to_different_players(self):
+        matches = self.schedule(19, weeks=16)
+        byes = Counter(m.player1_id for m in matches if m.is_bye)
+        assert len(byes) == 16 and set(byes.values()) == {1}
+        assert Counter(self.matches_each(matches).values()) == {15: 16, 16: 3}
+        assert set(self.pair_counts(matches).values()) == {1}
+
+    def test_a_longer_session_adds_rematches_against_different_opponents(self):
+        matches = self.schedule(10, weeks=13)
+        pairs = self.pair_counts(matches)
+        assert len(pairs) == 45  # everyone met everyone
+        assert set(self.matches_each(matches).values()) == {13}
+        rematches = Counter(p for pair, n in pairs.items() if n == 2 for p in pair)
+        assert set(rematches.values()) == {4} and len(rematches) == 10
+        assert set(pairs.values()) == {1, 2}
+
+    def test_rematch_weeks_replay_whole_rounds(self):
+        weeks = {}
+        for m in self.schedule(10, weeks=12):
+            weeks.setdefault(m.scheduled_date, set()).add(frozenset((m.player1_id, m.player2_id)))
+        rounds = [weeks[d] for d in sorted(weeks)]
+        first_cycle, rematches = rounds[:9], rounds[9:]
+        assert all(r in first_cycle for r in rematches)
+        assert len({frozenset(r) for r in rematches}) == 3
+
+    def test_many_weeks_go_round_several_times(self):
+        pairs = self.pair_counts(self.schedule(4, weeks=16))
+        assert sorted(pairs.values()) == [5, 5, 5, 5, 6, 6]
+
+    def test_weeks_overrides_double(self):
+        assert len({m.scheduled_date for m in self.schedule(6, weeks=3, double=True)}) == 3
+
     def test_weekly_matches_start_on_monday(self):
         assert {m.scheduled_date.weekday() for m in self.schedule(4, is_weekly=True)} == {0}
 

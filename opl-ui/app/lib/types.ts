@@ -102,6 +102,8 @@ export interface GameInput {
 export interface ScheduleInput {
     session_id: number
     start_date: string
+    /** How many weeks the session lasts */
+    weeks?: number
     double?: boolean
     race?: number
 }
@@ -142,6 +144,9 @@ export interface PlayerScore {
     /** Matches, not games */
     wins: number
     losses: number
+    /** Byes so far, and the points they added to score */
+    byes: number
+    bye_points: number
 }
 
 export interface Message {

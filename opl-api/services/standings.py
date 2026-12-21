@@ -1,9 +1,11 @@
 """Points and standings for the matches of a session."""
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
+from math import floor
 
 from sqlmodel import Session, select
 
@@ -16,6 +18,9 @@ class Standing:
     score: int = 0
     wins: int = 0
     losses: int = 0
+    # Byes so far, and the points they're worth, which are included in score
+    byes: int = 0
+    bye_points: int = 0
     # When the player got to their current score
     reached_at: datetime = datetime.min
 
@@ -25,8 +30,14 @@ class Standing:
         return Fraction(self.wins, (self.wins + self.losses) or 1)
 
 
-def get_standings(session: Session, matches: list[Match]) -> list[Standing]:
+def get_standings(
+    session: Session, matches: list[Match], byes: Iterable[Match] = ()
+) -> list[Standing]:
     """Rank everyone who played in these completed matches, best first.
+
+    Each of *byes* is worth the player's average points per match, to the
+    nearest point. It's worked out from the matches so far, so it moves with
+    their average through the session.
 
     Ties on points are broken by match record, then by the matches the tied
     players had against each other, then by who got to that score first.
@@ -74,6 +85,15 @@ def get_standings(session: Session, matches: list[Match]) -> list[Standing]:
             if points:
                 standing.score += points
                 standing.reached_at = max(standing.reached_at, when)
+
+    for player_id, count in Counter(bye.player1_id for bye in byes).items():
+        standing = standings.setdefault(player_id, Standing(player_id))
+        played = standing.wins + standing.losses
+        # Halves round up
+        per_bye = floor(Fraction(standing.score, played) + Fraction(1, 2)) if played else 0
+        standing.byes = count
+        standing.bye_points = per_bye * count
+        standing.score += standing.bye_points
 
     ratings = {
         p.player_id: p.rating
