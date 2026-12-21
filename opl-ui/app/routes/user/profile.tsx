@@ -72,7 +72,7 @@ export const ProfilePage: React.FC = () => {
         player_id: effectivePlayerId || undefined,
     })
     const { data: games } = useGames({ player_id: effectivePlayerId || undefined })
-    const { data: payments } = usePlayerPayments(user?.player_id ?? 0)
+    const { data: payments } = usePlayerPayments(effectivePlayerId)
     const { data: sessions } = useSessions()
     // Build rating history from games
     const ratingHistoryData = useMemo(() => {
@@ -185,6 +185,7 @@ export const ProfilePage: React.FC = () => {
         <CompletedMatches
             isLoading={matchesLoading}
             matches={completedMatches}
+            payments={payments}
             player={player}
             players={players}
         />
