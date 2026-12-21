@@ -13,13 +13,11 @@ import {
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
-import { DEMO_MODE, saveReturnPath, useAuth } from '~/lib'
+import { DEMO_MODE, isAdminPath, saveReturnPath, useAuth } from '~/lib'
 
 import { RulesDialog } from './rules-dialog'
 import { Sidebar } from './sidebar'
 
-
-const adminPaths = ['/dashboard', '/players', '/divisions', '/sessions', '/matches']
 
 export const AuthLayout: React.FC = () => {
     const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -66,7 +64,7 @@ export const AuthLayout: React.FC = () => {
     }
 
     // Redirect non-admin users away from admin routes
-    if (!user.is_admin && adminPaths.some((p) => location.pathname.startsWith(p))) {
+    if (!user.is_admin && isAdminPath(location.pathname)) {
         return <Navigate replace to="/profile" />
     }
 

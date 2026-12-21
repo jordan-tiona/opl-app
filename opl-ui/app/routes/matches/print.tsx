@@ -1,11 +1,39 @@
 import { Alert, Box, CircularProgress, GlobalStyles, Typography } from '@mui/material'
 import { useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { ScoreSheet } from '~/components/matches'
-import { useMatch, useMatches , usePlayers } from '~/lib/react-query'
+import { saveReturnPath, useAuth } from '~/lib'
+import { useMatch, useMatches, usePlayers } from '~/lib/react-query'
 
+/** Sits outside the signed-in layout, so it prints without the sidebar. It still needs a
+ * signed-in user, so it sends anyone else to sign in, like the layout does. */
 const PrintMatchesPage: React.FC = () => {
+    const { user, loading } = useAuth()
+    const location = useLocation()
+
+    useEffect(() => {
+        if (!loading && !user) {
+            saveReturnPath(location.pathname + location.search)
+        }
+    }, [loading, user, location])
+
+    if (loading) {
+        return (
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
+                <CircularProgress />
+            </Box>
+        )
+    }
+
+    if (!user) {
+        return <Navigate replace to="/login" />
+    }
+
+    return <PrintSheets />
+}
+
+const PrintSheets: React.FC = () => {
     const [searchParams] = useSearchParams()
     const matchId = searchParams.get('match_id')
     const date = searchParams.get('date')
