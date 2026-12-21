@@ -1,6 +1,8 @@
 import { Add as AddIcon, Remove as RemoveIcon } from '@mui/icons-material'
 import { Box, IconButton, Stack, Typography } from '@mui/material'
 
+import { gameWinner, type GameScore } from '~/lib'
+
 interface PlayerStepperProps {
     label: string
     value: number
@@ -23,6 +25,7 @@ const PlayerStepper: React.FC<PlayerStepperProps> = ({ label, value, min, max, o
             {label}
         </Typography>
         <IconButton
+            aria-label={`One ball less for ${label}`}
             disabled={value <= min}
             size="large"
             sx={{ p: 1.5 }}
@@ -42,6 +45,7 @@ const PlayerStepper: React.FC<PlayerStepperProps> = ({ label, value, min, max, o
             {value}
         </Typography>
         <IconButton
+            aria-label={`One ball more for ${label}`}
             disabled={value >= max}
             size="large"
             sx={{ p: 1.5 }}
@@ -51,11 +55,6 @@ const PlayerStepper: React.FC<PlayerStepperProps> = ({ label, value, min, max, o
         </IconButton>
     </Stack>
 )
-
-export interface GameScore {
-    player1Score: number
-    player2Score: number
-}
 
 interface GameStepperProps {
     index: number
@@ -78,9 +77,10 @@ export const GameStepper: React.FC<GameStepperProps> = ({
     onChange,
     onDelete,
 }) => {
-    const p1Won = game.player1Score === p1Weight && game.player2Score < p2Weight
-    const p2Won = game.player2Score === p2Weight && game.player1Score < p1Weight
-    const isValid = p1Won || p2Won
+    const winner = gameWinner(game, p1Weight, p2Weight)
+    const p1Won = winner === 1
+    const p2Won = winner === 2
+    const isValid = winner !== null
 
     return (
         <Box

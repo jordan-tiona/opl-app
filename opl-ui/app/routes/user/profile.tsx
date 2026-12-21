@@ -20,7 +20,7 @@ import {
     StatsCards,
     UpcomingMatches,
 } from '~/components/profile'
-import { getMatchWeek, isAwaitingDues, type Match, useAuth, useBack, useHelpHint } from '~/lib'
+import { groupPlayerMatches, type Match, useAuth, useBack, useHelpHint } from '~/lib'
 import {
     usePlayer,
     usePlayerDivisions,
@@ -101,36 +101,11 @@ export const ProfilePage: React.FC = () => {
         return history
     }, [games, player])
 
-    // A match stays in the upcoming list, with its score and pay buttons, until its
-    // week ends, and for as long as it is waiting for dues.
-    const now = new Date()
-    const isOver = (m: Match) =>
-        m.completed || (!isAwaitingDues(m) && now > getMatchWeek(m.scheduled_date)[1])
-
-    const upcomingMatches =
-        matches
-            ?.filter((m) => !isOver(m))
-            .sort(
-                (a, b) =>
-                    new Date(a.scheduled_date).getTime() - new Date(b.scheduled_date).getTime(),
-            ) ?? []
-
-    const completedMatches =
-        matches
-            ?.filter(isOver)
-            .sort(
-                (a, b) =>
-                    new Date(b.scheduled_date).getTime() - new Date(a.scheduled_date).getTime(),
-            ) ?? []
-
-    // The overview shows what needs doing now: every match whose week has started and
-    // is still open, then the next one coming up.
-    const weekStarted = (m: Match) => now >= getMatchWeek(m.scheduled_date)[0]
-    const nextUp = upcomingMatches.find((m) => !weekStarted(m))
-    const currentMatches = [
-        ...upcomingMatches.filter(weekStarted),
-        ...(nextUp ? [nextUp] : []),
-    ]
+    const {
+        upcoming: upcomingMatches,
+        completed: completedMatches,
+        current: currentMatches,
+    } = groupPlayerMatches(matches ?? [])
 
     if (!effectivePlayerId) {
         return (
