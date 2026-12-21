@@ -16,7 +16,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { DEMO_MODE, saveReturnPath, useAuth } from '~/lib'
 
 import { RulesDialog } from './rules-dialog'
-import { Sidebar } from './sidebar'
+import { MOBILE_BAR_HEIGHT, Sidebar } from './sidebar'
 
 
 const adminPaths = ['/dashboard', '/players', '/divisions', '/sessions', '/matches']
@@ -79,11 +79,12 @@ export const AuthLayout: React.FC = () => {
                     <AppBar
                         color="default"
                         elevation={1}
-                        position="static"
+                        position="sticky"
                         sx={{ bgcolor: 'primary.main' }}
                     >
-                        <Toolbar variant="dense">
+                        <Toolbar sx={{ minHeight: MOBILE_BAR_HEIGHT }} variant="dense">
                             <IconButton
+                                aria-label="Open menu"
                                 edge="start"
                                 sx={{ mr: 1 }}
                                 onClick={() => setSidebarOpen(true)}

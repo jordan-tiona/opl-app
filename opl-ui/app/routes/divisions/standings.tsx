@@ -23,6 +23,7 @@ import { amber, brown, grey } from '@mui/material/colors'
 import { useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router'
 
+import { MOBILE_BAR_HEIGHT } from '~/components/layout'
 import { getCurrentSession, type Player, type PlayerScore, useAuth } from '~/lib'
 import { useDivisionPlayers, useDivisions, usePlayerDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
 
@@ -265,6 +266,7 @@ export const StandingsPage: React.FC = () => {
     const { data: sessions, isLoading: sessionsLoading } = useSessions({ active: true })
     const { data: playerDivisions, isLoading: playerDivisionsLoading } = usePlayerDivisions(user?.player_id ?? 0, true)
     const sectionRefs = useRef<Map<number, HTMLDivElement>>(new Map())
+    const navRef = useRef<HTMLDivElement>(null)
 
     // For non-admin: find the session they're playing in, and their division in it
     const playerActiveSession = getCurrentSession(
@@ -307,8 +309,17 @@ export const StandingsPage: React.FC = () => {
     )
     const showSessionNav = user?.is_admin && adminCombos.length > 1
 
+    // On a phone the top bar and the division chips both stay on screen, so land the division
+    // just below them rather than underneath
     const scrollToCombo = (key: string) => {
-        sectionRefs.current.get(key as unknown as number)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        const section = sectionRefs.current.get(key as unknown as number)
+
+        if (!section) {return}
+
+        const covered = (isMobile ? MOBILE_BAR_HEIGHT : 0) + (navRef.current?.offsetHeight ?? 0)
+        const top = window.scrollY + section.getBoundingClientRect().top - covered - 8
+
+        window.scrollTo({ top, behavior: 'smooth' })
     }
 
     return (
@@ -319,13 +330,14 @@ export const StandingsPage: React.FC = () => {
 
             {showSessionNav && (
                 <Box
+                    ref={navRef}
                     sx={{
                         display: 'flex',
                         flexWrap: 'wrap',
                         gap: 1,
                         mb: 3,
                         position: 'sticky',
-                        top: 0,
+                        top: { xs: MOBILE_BAR_HEIGHT, md: 0 },
                         zIndex: 10,
                         bgcolor: 'background.default',
                         py: 1,
