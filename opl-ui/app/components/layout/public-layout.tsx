@@ -1,6 +1,8 @@
 import {
+    ContactSupport as ContactSupportIcon,
     Dashboard as DashboardIcon,
     EmojiEvents as EmojiEventsIcon,
+    HelpOutline as HelpIcon,
     Home as HomeIcon,
     Leaderboard as LeaderboardIcon,
     Login as LoginIcon,
@@ -53,6 +55,7 @@ const isInAppBrowser = () => {
 const navItems = [
     { label: 'Home', path: '/' },
     { label: 'About CSOPL', path: '/about' },
+    { label: 'Help', path: '/help' },
     { label: 'Join CSOPL', path: '/join' }, // Remove when registration closes (see routes.ts)
 ]
 
@@ -71,6 +74,8 @@ const playerNavItems = [
     { label: 'My Profile', path: '/profile', icon: <PersonIcon /> },
     { label: 'Standings', path: '/standings', icon: <LeaderboardIcon /> },
     { label: 'Messages', path: '/messages', icon: <MailIcon /> },
+    { label: 'Contact Us', path: '/contact', icon: <ContactSupportIcon /> },
+    { label: 'Help', path: '/help', icon: <HelpIcon /> },
 ]
 
 const InAppBrowserBanner: React.FC = () => {

@@ -40,7 +40,10 @@ def login(request: LoginRequest, session: Session = Depends(get_session)):
     user = session.exec(select(User).where(func.lower(User.email) == email)).first()
 
     if (not user and email != ADMIN_EMAIL) or (user and is_removed(session, user)):
-        raise HTTPException(status_code=403, detail="Account not found. Contact an admin to be added.")
+        raise HTTPException(status_code=403, detail=(
+                "We couldn't find a CSOPL account for that Google account. Make sure you chose "
+                "the one you signed up with, or text (719) 822-1937 for help."
+            ),)
 
     if not user:
         # Auto-create admin user on first login

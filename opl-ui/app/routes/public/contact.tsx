@@ -3,6 +3,7 @@ import {
     Button,
     Container,
     Divider,
+    Link,
     MenuItem,
     Paper,
     TextField,
@@ -12,6 +13,7 @@ import { useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 
 import { api } from '../../lib/api'
+import { LEAGUE_PHONE, LEAGUE_SMS } from '../../lib/contact'
 import { DEMO_MODE, env } from '../../lib/env'
 import { useSnackbar } from '../../lib/snackbar'
 
@@ -84,6 +86,8 @@ export const ContactPage: React.FC = () => {
             <Paper sx={{ p: 4 }}>
                 <Typography color="text.secondary" sx={{ mb: 3 }} variant="body1">
                     Have a bug to report, an issue, or a question? Let us know and we'll get back to you.
+                    You can also text the league at{' '}
+                    <Link href={LEAGUE_SMS}>{LEAGUE_PHONE}</Link>.
                 </Typography>
 
                 <Box component="form" sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} onSubmit={handleSubmit}>

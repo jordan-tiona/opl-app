@@ -3,6 +3,7 @@ import {
     Box,
     Button,
     CircularProgress,
+    Link,
     Tab,
     Tabs,
     Typography,
@@ -10,7 +11,7 @@ import {
     useTheme,
 } from '@mui/material'
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link as RouterLink, useSearchParams } from 'react-router'
 
 import {
     CompletedMatches,
@@ -21,6 +22,7 @@ import {
 } from '~/components/profile'
 import { useAuth } from '~/lib/auth'
 import { useBack } from '~/lib/back'
+import { useHelpHint } from '~/lib/help-hint'
 import {
     usePlayer,
     usePlayerDivisions,
@@ -64,6 +66,7 @@ export const ProfilePage: React.FC = () => {
     const exitViewAs = useBack(`/players/${Number(searchParams.get('player_id')) || ''}`)
     const impersonateId = user?.is_admin ? Number(searchParams.get('player_id')) || null : null
     const effectivePlayerId = impersonateId ?? user?.player_id ?? 0
+    const helpHint = useHelpHint()
     const { data: player, isLoading: playerLoading } = usePlayer(effectivePlayerId)
     const { data: players } = usePlayers()
     const { data: playerDivisions } = usePlayerDivisions(effectivePlayerId, true)
@@ -209,6 +212,16 @@ export const ProfilePage: React.FC = () => {
             <Typography sx={{ mb: isMobile ? 2 : 3 }} variant="h4">
                 {impersonateId ? `${player.first_name}'s Profile` : 'My Profile'}
             </Typography>
+
+            {helpHint.show && !user?.is_admin && (
+                <Alert severity="info" sx={{ mb: 3 }} onClose={helpHint.dismiss}>
+                    New to the app?{' '}
+                    <Link color="inherit" component={RouterLink} fontWeight={600} to="/help">
+                        Here's how it works
+                    </Link>
+                    : scheduling, scores, dues and more.
+                </Alert>
+            )}
 
             {isMobile ? (
                 <>
