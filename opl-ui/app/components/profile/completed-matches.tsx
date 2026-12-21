@@ -20,10 +20,16 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 
-import { PaymentDialog } from '~/components/matches/payment-dialog'
+import { PaymentDialog } from '~/components/matches'
+import {
+    formatMatchWeek,
+    type Game,
+    getMatchWeight,
+    type Match,
+    type Payment,
+    type Player,
+} from '~/lib'
 import { useGames } from '~/lib/react-query'
-import type { Game, Match, Payment, Player } from '~/lib/types'
-import { formatMatchWeek, getMatchWeight } from '~/lib/utils'
 import { lightBlue } from '~/theme'
 
 import { MatchGamesDetail } from './'

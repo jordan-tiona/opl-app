@@ -1,8 +1,8 @@
 import { Box, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { useState } from 'react'
 
+import type { Player, Session } from '~/lib'
 import { useMatches } from '~/lib/react-query'
-import type { Player, Session } from '~/lib/types'
 
 import { MatchAccordion } from './match-accordion'
 import { MatchCard } from './match-card'

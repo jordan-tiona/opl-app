@@ -15,11 +15,16 @@ import {
 import { QRCodeSVG } from 'qrcode.react'
 import { useRef, useState } from 'react'
 
-import { DEMO_MODE } from '~/lib/env'
+import {
+    DEMO_MODE,
+    formatMatchWeek,
+    type Match,
+    parseUtc,
+    type Payment,
+    type Player,
+    useSnackbar,
+} from '~/lib'
 import { useMatchPayments, usePaymentMethods, useReportPayment } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { Match, Payment, Player } from '~/lib/types'
-import { formatMatchWeek, parseUtc } from '~/lib/utils'
 import { lightBlue } from '~/theme'
 
 /** Tab names in the demo, matching the real dialog. */

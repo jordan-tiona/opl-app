@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { DeleteConfirmDialog } from '~/components/common'
 import { AddDivisionDialog, DivisionCard } from '~/components/divisions'
-import { useAuth } from '~/lib/auth'
+import { useAuth } from '~/lib'
 import { useDeleteDivision, useDivisions } from '~/lib/react-query'
 
 export const DivisionsPage: React.FC = () => {

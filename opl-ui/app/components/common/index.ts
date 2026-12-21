@@ -1,1 +1,1 @@
-export { DeleteConfirmDialog } from './delete-confirm-dialog'
+export * from './delete-confirm-dialog'

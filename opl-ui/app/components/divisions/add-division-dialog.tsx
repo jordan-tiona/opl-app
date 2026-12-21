@@ -13,9 +13,8 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
+import { type DivisionInput, useSnackbar } from '~/lib'
 import { useCreateDivision } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { DivisionInput } from '~/lib/types'
 
 const DAYS_OF_WEEK = [
     { value: null, label: 'No specific day (flexible)' },

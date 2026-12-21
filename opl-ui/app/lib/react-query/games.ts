@@ -1,7 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
-import type { Game } from '../../lib/types'
-import { api } from '../api'
+import { api, type Game } from '~/lib'
 
 import { queryKeys } from './query-keys'
 

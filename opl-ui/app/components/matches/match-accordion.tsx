@@ -13,9 +13,16 @@ import {
 import { memo, useCallback, useState } from 'react'
 
 
+import {
+    type Game,
+    type GameInput,
+    getMatchStatus,
+    getMatchWeight,
+    isPastDue,
+    type Match,
+    type Player,
+} from '~/lib'
 import { useGames, useRescoreMatch } from '~/lib/react-query'
-import type { Game, GameInput, Match, Player } from '~/lib/types'
-import { getMatchStatus, getMatchWeight, isPastDue } from '~/lib/utils'
 
 import { GameRecorder } from './game-recorder'
 import { GameResults } from './game-results'

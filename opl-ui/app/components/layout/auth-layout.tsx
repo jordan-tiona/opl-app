@@ -13,9 +13,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
-import { useAuth } from '~/lib/auth'
-import { DEMO_MODE } from '~/lib/env'
-import { saveReturnPath } from '~/lib/return-path'
+import { DEMO_MODE, saveReturnPath, useAuth } from '~/lib'
 
 import { Sidebar } from './sidebar'
 

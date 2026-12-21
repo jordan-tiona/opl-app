@@ -15,11 +15,14 @@ import {
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { MatchAccordion, MatchCard, MatchFilters } from '~/components/matches'
-import type { CompletionFilter } from '~/components/matches/match-filters'
+import {
+    type CompletionFilter,
+    MatchAccordion,
+    MatchCard,
+    MatchFilters,
+} from '~/components/matches'
+import { isPastDue, type Player, toLocalDateString } from '~/lib'
 import { useMarkIncompletedMatch, useMatches, usePlayers } from '~/lib/react-query'
-import type { Player } from '~/lib/types'
-import { isPastDue, toLocalDateString } from '~/lib/utils'
 
 const MatchesPage: React.FC = () => {
     const theme = useTheme()

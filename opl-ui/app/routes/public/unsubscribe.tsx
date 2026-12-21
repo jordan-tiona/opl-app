@@ -1,9 +1,8 @@
 import { Alert, Button, CircularProgress, Container, Paper, Typography } from '@mui/material'
 import { useSearchParams } from 'react-router'
 
-import { pageMeta } from '~/lib/meta'
+import { type EmailPreference, pageMeta } from '~/lib'
 import { useEmailPreference, useSetEmailPreference } from '~/lib/react-query'
-import type { EmailPreference } from '~/lib/types'
 
 import type { Route } from './+types/unsubscribe'
 

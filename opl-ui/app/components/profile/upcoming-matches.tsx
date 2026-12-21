@@ -28,11 +28,18 @@ import {
 import { cloneElement, type ReactElement, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { PaymentDialog } from '~/components/matches/payment-dialog'
+import { PaymentDialog } from '~/components/matches'
 import { MatchChatDialog } from '~/components/messages'
+import {
+    getMatchWeight,
+    isChatOpen,
+    isMatchWeek,
+    type Match,
+    type Payment,
+    type Player,
+    type Session,
+} from '~/lib'
 import { useMatchChats } from '~/lib/react-query'
-import type { Match, Payment, Player, Session } from '~/lib/types'
-import { getMatchWeight, isChatOpen, isMatchWeek } from '~/lib/utils'
 import { lightBlue } from '~/theme'
 
 /** A couple of pixels bigger than MUI's small icons, so they're easier to tap. */

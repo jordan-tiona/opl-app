@@ -16,9 +16,8 @@ import {
 } from '@mui/material'
 import { useNavigate } from 'react-router'
 
-import { backTo } from '~/lib/back'
+import { backTo, type Session } from '~/lib'
 import { useMatches } from '~/lib/react-query'
-import type { Session } from '~/lib/types'
 
 interface SessionCardProps {
     session: Session

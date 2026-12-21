@@ -14,10 +14,8 @@ import {
 } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
-import { useAuth } from '~/lib/auth'
+import { formatMatchWeek, getMatchWeek, useAuth, useSnackbar } from '~/lib'
 import { useMarkMatchChatRead, useMatchChat, useSendMatchMessage } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import { formatMatchWeek, getMatchWeek } from '~/lib/utils'
 
 const MAX_LENGTH = 1000 // same limit as the API
 

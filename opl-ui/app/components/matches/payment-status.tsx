@@ -1,9 +1,7 @@
 import { Box, Button, Chip, Divider, Stack, Typography } from '@mui/material'
 
-import { useAuth } from '~/lib/auth'
+import { type Match, type Player, useAuth, useSnackbar } from '~/lib'
 import { useConfirmPayment, useMatchPayments } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { Match, Player } from '~/lib/types'
 
 interface PaymentStatusProps {
     match: Match

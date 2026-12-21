@@ -10,9 +10,7 @@ import type React from 'react'
 import { useEffect } from 'react'
 import { Link as RouterLink } from 'react-router'
 
-import { LEAGUE_PHONE, LEAGUE_SMS } from '~/lib/contact'
-import { markHelpSeen } from '~/lib/help-hint'
-import { pageMeta } from '~/lib/meta'
+import { LEAGUE_PHONE, LEAGUE_SMS, markHelpSeen, pageMeta } from '~/lib'
 
 import type { Route } from './+types/help'
 

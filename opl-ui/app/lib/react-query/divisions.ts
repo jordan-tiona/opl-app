@@ -6,8 +6,13 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api } from '../api'
-import type { Division, DivisionInput, DivisionUpdateInput, Player } from '../types'
+import {
+    api,
+    type Division,
+    type DivisionInput,
+    type DivisionUpdateInput,
+    type Player,
+} from '~/lib'
 
 import { queryKeys } from './query-keys'
 

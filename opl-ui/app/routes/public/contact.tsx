@@ -12,10 +12,7 @@ import {
 import { useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 
-import { api } from '../../lib/api'
-import { LEAGUE_PHONE, LEAGUE_SMS } from '../../lib/contact'
-import { DEMO_MODE, env } from '../../lib/env'
-import { useSnackbar } from '../../lib/snackbar'
+import { api, DEMO_MODE, env, LEAGUE_PHONE, LEAGUE_SMS, useSnackbar } from '~/lib'
 
 
 const REASONS = ['Bug Report', 'Issue with My Account', 'Issue Concerning CSOPL', 'General Question', 'Other'] as const

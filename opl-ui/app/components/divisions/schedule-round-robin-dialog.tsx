@@ -11,8 +11,8 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
+import { useSnackbar } from '~/lib'
 import { useScheduleRoundRobin } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
 
 interface ScheduleRoundRobinDialogProps {
     open: boolean

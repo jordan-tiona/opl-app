@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 
-import { api } from '../api'
-import type { GameInput, Match, MatchScoreSubmission, ScoreSubmissionResponse } from '../types'
+import {
+    api,
+    type GameInput,
+    type Match,
+    type MatchScoreSubmission,
+    type ScoreSubmissionResponse,
+} from '~/lib'
 
 import { queryKeys } from './query-keys'
 

@@ -6,7 +6,7 @@ import {
 import { Box, Button, Card, CardContent, Container, Grid, Typography } from '@mui/material'
 import { useNavigate } from 'react-router'
 
-import { useAuth } from '~/lib/auth'
+import { useAuth } from '~/lib'
 
 const features = [
     {

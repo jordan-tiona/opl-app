@@ -9,9 +9,8 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
+import { type PlayerInput, useSnackbar } from '~/lib'
 import { useAddPlayerToDivision, useCreatePlayer } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { PlayerInput } from '~/lib/types'
 
 const initialFormState: PlayerInput = {
     first_name: '',

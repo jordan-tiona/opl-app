@@ -4,8 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-import type { User } from '~/lib/types'
-import { createMockUser } from '~/test/test-utils'
+import type { User } from '~/lib'
 import { theme } from '~/theme'
 
 interface MockAuth {
@@ -21,7 +20,9 @@ jest.unstable_mockModule('~/lib/auth', () => ({
     useAuth: () => mockAuthReturn,
 }))
 
-const { Sidebar } = await import('~/components/layout/sidebar')
+// Imported after the mock, since ~/test and ~/components/layout both load ~/lib
+const { createMockUser } = await import('~/test')
+const { Sidebar } = await import('~/components/layout')
 
 function renderSidebar(initialRoute = '/dashboard') {
     const queryClient = new QueryClient({

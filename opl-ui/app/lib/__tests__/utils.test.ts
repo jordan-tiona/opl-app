@@ -1,4 +1,3 @@
-import type { Match, Session } from '~/lib/types'
 import {
     formatMatchWeek,
     getCurrentSession,
@@ -9,8 +8,10 @@ import {
     isMatchWeek,
     isPastDue,
     isValidDues,
+    type Match,
     parseUtc,
-} from '~/lib/utils'
+    type Session,
+} from '~/lib'
 
 describe('getMatchWeight', () => {
     it('returns [8, 8] for equal ratings', () => {

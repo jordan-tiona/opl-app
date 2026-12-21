@@ -25,8 +25,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { DeleteConfirmDialog } from '~/components/common'
 import { MatchAccordion, MatchCard } from '~/components/matches'
-import { useAuth } from '~/lib/auth'
-import { backTo, useBack } from '~/lib/back'
+import { backTo, type Player, useAuth, useBack } from '~/lib'
 import {
     useAddPlayerToDivision,
     useDeleteMatch,
@@ -40,7 +39,6 @@ import {
     useRemovePlayerFromDivision,
     useUpdatePlayer,
 } from '~/lib/react-query'
-import type { Player } from '~/lib/types'
 
 export const PlayerDetailPage: React.FC = () => {
     const { id } = useParams()

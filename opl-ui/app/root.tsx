@@ -6,11 +6,10 @@ import { QueryClient, QueryClientProvider, useIsFetching, useQueryClient } from 
 import { useEffect } from 'react'
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse } from 'react-router'
 
+import { AuthProvider, pageMeta, SnackbarProvider, useSnackbar } from '~/lib'
+import { theme } from '~/theme'
+
 import type { Route } from './+types/root'
-import { AuthProvider } from './lib/auth'
-import { pageMeta } from './lib/meta'
-import { SnackbarProvider, useSnackbar } from './lib/snackbar'
-import { theme } from './theme'
 import './app.css'
 
 // Pages without their own title use this one

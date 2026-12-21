@@ -31,9 +31,8 @@ import { useNavigate } from 'react-router'
 
 
 import { DeleteConfirmDialog } from '~/components/common'
-import { AddPlayerDialog } from '~/components/players/add-player-dialog'
-import { useAuth } from '~/lib/auth'
-import { backTo } from '~/lib/back'
+import { AddPlayerDialog } from '~/components/players'
+import { backTo, useAuth } from '~/lib'
 import { useDeletePlayer, useDivisionPlayers, useDivisions, usePlayers } from '~/lib/react-query'
 
 export const PlayersPage: React.FC = () => {

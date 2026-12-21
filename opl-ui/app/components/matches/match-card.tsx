@@ -12,9 +12,8 @@ import {
 } from '@mui/material'
 import { memo, useCallback } from 'react'
 
+import { getMatchStatus, getMatchWeight, isPastDue, type Match, type Player } from '~/lib'
 import { useGames } from '~/lib/react-query'
-import type { Match, Player } from '~/lib/types'
-import { getMatchStatus, getMatchWeight, isPastDue } from '~/lib/utils'
 
 import { GameRecorder } from './game-recorder'
 import { GameResults } from './game-results'

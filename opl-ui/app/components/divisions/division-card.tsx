@@ -15,9 +15,8 @@ import {
 } from '@mui/material'
 import { useNavigate } from 'react-router'
 
-import { backTo } from '~/lib/back'
+import { backTo, type Division } from '~/lib'
 import { useDivisionPlayers, useSessions } from '~/lib/react-query'
-import type { Division } from '~/lib/types'
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
