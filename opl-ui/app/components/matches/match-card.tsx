@@ -89,6 +89,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
+                            gap: 1,
                             mb: 1,
                         }}
                     >

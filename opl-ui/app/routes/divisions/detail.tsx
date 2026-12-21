@@ -36,10 +36,12 @@ import {
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
+
 import { DeleteConfirmDialog } from '~/components/common'
 import { AddExistingPlayerDialog } from '~/components/divisions'
 import { AddPlayerDialog } from '~/components/players'
 import { useAuth } from '~/lib/auth'
+import { backTo, useBack } from '~/lib/back'
 import {
     useDeleteDivision,
     useDivision,
@@ -66,6 +68,7 @@ const DAYS_OF_WEEK = [
 export const DivisionDetailPage: React.FC = () => {
     const { id } = useParams()
     const navigate = useNavigate()
+    const back = useBack('/divisions')
     const divisionId = Number(id)
 
     const { user } = useAuth()
@@ -180,9 +183,9 @@ export const DivisionDetailPage: React.FC = () => {
             <Button
                 startIcon={<ArrowBackIcon />}
                 sx={{ mb: 2 }}
-                onClick={() => navigate('/divisions')}
+                onClick={back.go}
             >
-                Back to Divisions
+                {back.label}
             </Button>
 
             <Box
@@ -286,7 +289,7 @@ export const DivisionDetailPage: React.FC = () => {
                                     key={s.session_id}
                                     label={`${s.name} (${s.start_date} - ${s.end_date})`}
                                     variant="filled"
-                                    onClick={() => navigate(`/sessions/${s.session_id}`)}
+                                    onClick={() => navigate(`/sessions/${s.session_id}`, backTo(division?.name ?? 'Division'))}
                                 />
                             ))}
                         </Box>
@@ -299,7 +302,7 @@ export const DivisionDetailPage: React.FC = () => {
                                     key={s.session_id}
                                     label={`${s.name} (${s.start_date} - ${s.end_date})`}
                                     variant="outlined"
-                                    onClick={() => navigate(`/sessions/${s.session_id}`)}
+                                    onClick={() => navigate(`/sessions/${s.session_id}`, backTo(division?.name ?? 'Division'))}
                                 />
                             ))}
                         </Box>
@@ -351,7 +354,7 @@ export const DivisionDetailPage: React.FC = () => {
                                                 <Box
                                                     sx={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
                                                     onClick={() =>
-                                                        navigate(`/players/${player.player_id}`)
+                                                        navigate(`/players/${player.player_id}`, backTo(division?.name ?? 'Division'))
                                                     }
                                                 >
                                                     <Typography noWrap fontWeight={500}>
@@ -410,7 +413,7 @@ export const DivisionDetailPage: React.FC = () => {
                                                     <IconButton
                                                         size="small"
                                                         onClick={() =>
-                                                            navigate(`/players/${player.player_id}`)
+                                                            navigate(`/players/${player.player_id}`, backTo(division?.name ?? 'Division'))
                                                         }
                                                     >
                                                         <EditIcon />

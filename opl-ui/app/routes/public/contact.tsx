@@ -12,9 +12,9 @@ import { useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 
 import { api } from '../../lib/api'
+import { DEMO_MODE, env } from '../../lib/env'
 import { useSnackbar } from '../../lib/snackbar'
 
-const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
 const REASONS = ['Bug Report', 'Issue with My Account', 'Issue Concerning CSOPL', 'General Question', 'Other'] as const
 
@@ -42,8 +42,10 @@ export const ContactPage: React.FC = () => {
 
             return
         }
+
         if (DEMO_MODE) {
             showSnackbar('Contact form is disabled in demo mode', 'info')
+
             return
         }
 
@@ -125,9 +127,10 @@ export const ContactPage: React.FC = () => {
 }
 
 const ContactPageWrapper: React.FC = () => {
-    if (DEMO_MODE) return <ContactPage />
+    if (DEMO_MODE) {return <ContactPage />}
+
     return (
-        <GoogleReCaptchaProvider reCaptchaKey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}>
+        <GoogleReCaptchaProvider reCaptchaKey={env.VITE_RECAPTCHA_SITE_KEY}>
             <ContactPage />
         </GoogleReCaptchaProvider>
     )

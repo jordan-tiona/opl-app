@@ -3,10 +3,14 @@ import {
     Box,
     Button,
     CircularProgress,
+    Tab,
+    Tabs,
     Typography,
+    useMediaQuery,
+    useTheme,
 } from '@mui/material'
 import { useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 
 import {
     CompletedMatches,
@@ -16,6 +20,7 @@ import {
     UpcomingMatches,
 } from '~/components/profile'
 import { useAuth } from '~/lib/auth'
+import { useBack } from '~/lib/back'
 import {
     usePlayer,
     usePlayerDivisions,
@@ -27,11 +32,36 @@ import {
 } from '~/lib/react-query'
 import type { Match } from '~/lib/types'
 import { getMatchWeek, isAwaitingDues } from '~/lib/utils'
+import { lightBlue } from '~/theme'
+
+const TABS = ['overview', 'upcoming', 'completed'] as const
+
+type ProfileTab = (typeof TABS)[number]
 
 export const ProfilePage: React.FC = () => {
     const { user } = useAuth()
-    const navigate = useNavigate()
-    const [searchParams] = useSearchParams()
+    const [searchParams, setSearchParams] = useSearchParams()
+    const theme = useTheme()
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+    // On a phone the page is split into tabs, kept in the URL so coming back keeps your place
+    const tab = TABS.find((t) => t === searchParams.get('tab')) ?? 'overview'
+    const setTab = (next: ProfileTab) =>
+        setSearchParams(
+            (prev) => {
+                const params = new URLSearchParams(prev)
+
+                if (next === 'overview') {
+                    params.delete('tab')
+                } else {
+                    params.set('tab', next)
+                }
+
+                return params
+            },
+            { replace: true },
+        )
+    // Viewing as a player is opened from their page, so Exit goes back to it
+    const exitViewAs = useBack(`/players/${Number(searchParams.get('player_id')) || ''}`)
     const impersonateId = user?.is_admin ? Number(searchParams.get('player_id')) || null : null
     const effectivePlayerId = impersonateId ?? user?.player_id ?? 0
     const { data: player, isLoading: playerLoading } = usePlayer(effectivePlayerId)
@@ -45,7 +75,7 @@ export const ProfilePage: React.FC = () => {
     const { data: payments } = usePlayerPayments(effectivePlayerId)
     const { data: sessions } = useSessions()
     // Build rating history from games
-    const ratingHistory = useMemo(() => {
+    const ratingHistoryData = useMemo(() => {
         if (!games || !player) {
             return []
         }
@@ -94,6 +124,15 @@ export const ProfilePage: React.FC = () => {
                     new Date(b.scheduled_date).getTime() - new Date(a.scheduled_date).getTime(),
             ) ?? []
 
+    // The overview shows what needs doing now: every match whose week has started and
+    // is still open, then the next one coming up.
+    const weekStarted = (m: Match) => now >= getMatchWeek(m.scheduled_date)[0]
+    const nextUp = upcomingMatches.find((m) => !weekStarted(m))
+    const currentMatches = [
+        ...upcomingMatches.filter(weekStarted),
+        ...(nextUp ? [nextUp] : []),
+    ]
+
     if (!effectivePlayerId) {
         return (
             <Box sx={{ textAlign: 'center', py: 8 }}>
@@ -123,12 +162,41 @@ export const ProfilePage: React.FC = () => {
         )
     }
 
+    const profileCard = <ProfileCard division={division} player={player} user={user!} />
+    const ratingHistory = <RatingHistoryCard ratingHistory={ratingHistoryData} />
+    const statsCards = (
+        <StatsCards
+            currentRating={player.rating}
+            gamesPlayed={player.games_played}
+            matchesWon={completedMatches.filter((m) => m.winner_id === player.player_id).length}
+        />
+    )
+    const upcomingList = (list: Match[]) => (
+        <UpcomingMatches
+            isLoading={matchesLoading}
+            matches={list}
+            payments={payments}
+            player={player}
+            players={players}
+            sessions={sessions}
+        />
+    )
+    const completedList = (
+        <CompletedMatches
+            isLoading={matchesLoading}
+            matches={completedMatches}
+            payments={payments}
+            player={player}
+            players={players}
+        />
+    )
+
     return (
         <Box>
             {impersonateId && (
                 <Alert
                     action={
-                        <Button color="inherit" size="small" onClick={() => navigate(`/players/${impersonateId}`)}>
+                        <Button color="inherit" size="small" onClick={exitViewAs.go}>
                             Exit
                         </Button>
                     }
@@ -138,42 +206,70 @@ export const ProfilePage: React.FC = () => {
                     Viewing as {player.first_name} {player.last_name}
                 </Alert>
             )}
-            <Typography sx={{ mb: 3 }} variant="h4">
+            <Typography sx={{ mb: isMobile ? 2 : 3 }} variant="h4">
                 {impersonateId ? `${player.first_name}'s Profile` : 'My Profile'}
             </Typography>
 
-            <ProfileCard division={division} player={player} user={user!} />
+            {isMobile ? (
+                <>
+                    <Tabs
+                        sx={{
+                            mb: 3,
+                            borderBottom: 1,
+                            borderColor: 'divider',
+                            '& .Mui-selected': { color: `${lightBlue} !important` },
+                            '& .MuiTabs-indicator': { backgroundColor: lightBlue },
+                        }}
+                        value={tab}
+                        variant="fullWidth"
+                        onChange={(_, next: ProfileTab) => setTab(next)}
+                    >
+                        <Tab label="Overview" value="overview" />
+                        <Tab label="Upcoming" value="upcoming" />
+                        <Tab label="Completed" value="completed" />
+                    </Tabs>
 
-            <RatingHistoryCard ratingHistory={ratingHistory} />
+                    {tab === 'overview' && (
+                        <>
+                            {profileCard}
+                            <Typography sx={{ mb: 2 }} variant="h5">
+                                Upcoming
+                            </Typography>
+                            {upcomingList(currentMatches)}
+                            {upcomingMatches.length > currentMatches.length && (
+                                <Button
+                                    fullWidth
+                                    sx={{ mt: -1, mb: 4 }}
+                                    variant="outlined"
+                                    onClick={() => setTab('upcoming')}
+                                >
+                                    See all {upcomingMatches.length} upcoming matches
+                                </Button>
+                            )}
+                            {statsCards}
+                            {ratingHistory}
+                        </>
+                    )}
+                    {tab === 'upcoming' && upcomingList(upcomingMatches)}
+                    {tab === 'completed' && completedList}
+                </>
+            ) : (
+                <>
+                    {profileCard}
+                    {ratingHistory}
+                    {statsCards}
 
-            <StatsCards
-                currentRating={player.rating}
-                gamesPlayed={player.games_played}
-                matchesWon={completedMatches.filter((m) => m.winner_id === player.player_id).length}
-            />
+                    <Typography sx={{ mb: 2 }} variant="h5">
+                        Upcoming Matches
+                    </Typography>
+                    {upcomingList(upcomingMatches)}
 
-            <Typography sx={{ mb: 2 }} variant="h5">
-                Upcoming Matches
-            </Typography>
-            <UpcomingMatches
-                isLoading={matchesLoading}
-                matches={upcomingMatches}
-                payments={payments}
-                player={player}
-                players={players}
-                sessions={sessions}
-            />
-
-            <Typography sx={{ mb: 2 }} variant="h5">
-                Completed Matches
-            </Typography>
-            <CompletedMatches
-                isLoading={matchesLoading}
-                matches={completedMatches}
-                payments={payments}
-                player={player}
-                players={players}
-            />
+                    <Typography sx={{ mb: 2 }} variant="h5">
+                        Completed Matches
+                    </Typography>
+                    {completedList}
+                </>
+            )}
         </Box>
     )
 }

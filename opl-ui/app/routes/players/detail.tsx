@@ -22,9 +22,11 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
+
 import { DeleteConfirmDialog } from '~/components/common'
 import { MatchAccordion, MatchCard } from '~/components/matches'
 import { useAuth } from '~/lib/auth'
+import { backTo, useBack } from '~/lib/back'
 import {
     useAddPlayerToDivision,
     useDeleteMatch,
@@ -43,6 +45,7 @@ import type { Player } from '~/lib/types'
 export const PlayerDetailPage: React.FC = () => {
     const { id } = useParams()
     const navigate = useNavigate()
+    const back = useBack('/players')
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const playerId = Number(id)
@@ -168,9 +171,9 @@ export const PlayerDetailPage: React.FC = () => {
                 <Button
                     startIcon={<ArrowBackIcon />}
                     sx={{ color: 'text.secondary' }}
-                    onClick={() => navigate('/players')}
+                    onClick={back.go}
                 >
-                    Back to Players
+                    {back.label}
                 </Button>
                 <Button
                     startIcon={<VisibilityIcon />}
@@ -347,7 +350,7 @@ export const PlayerDetailPage: React.FC = () => {
                                     key={d.division_id}
                                     label={d.name}
                                     variant={d.active ? 'filled' : 'outlined'}
-                                    onClick={!isEditing ? () => navigate(`/divisions/${d.division_id}`) : undefined}
+                                    onClick={!isEditing ? () => navigate(`/divisions/${d.division_id}`, backTo(`${player.first_name} ${player.last_name}`)) : undefined}
                                     {...(isEditing ? {
                                         onDelete: () => setDivisionEdits((prev) => ({
                                             added: prev.added.filter((id) => id !== d.division_id),

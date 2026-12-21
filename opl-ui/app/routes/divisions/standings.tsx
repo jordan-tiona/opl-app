@@ -6,6 +6,7 @@ import {
     CardContent,
     Chip,
     CircularProgress,
+    Link,
     Paper,
     Stack,
     Table,
@@ -20,6 +21,7 @@ import {
 } from '@mui/material'
 import { amber, brown, grey } from '@mui/material/colors'
 import { useMemo, useRef } from 'react'
+import { Link as RouterLink } from 'react-router'
 
 import { useAuth } from '~/lib/auth'
 import { useDivisionPlayers, useDivisions, usePlayerDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
@@ -77,7 +79,40 @@ const RankChip: React.FC<{ rank: number }> = ({ rank }) => {
     return <Typography color="text.secondary">#{rank}</Typography>
 }
 
-const StandingsCards: React.FC<{ players: PlayerWithStats[] }> = ({ players }) => (
+/** Admins can open a player's page from their name. On a phone, the whole card is the link. */
+const PlayerName: React.FC<{ player: Player; linked: boolean; bold: boolean; stretch?: boolean }> = ({
+    player,
+    linked,
+    bold,
+    stretch,
+}) => {
+    const name = `${player.first_name} ${player.last_name}`
+
+    if (!linked) {
+        return (
+            <Typography fontWeight={bold ? 600 : 400} noWrap={stretch}>
+                {name}
+            </Typography>
+        )
+    }
+
+    return (
+        <Link
+            color="inherit"
+            component={RouterLink}
+            fontWeight={bold ? 600 : 400}
+            noWrap={stretch}
+            state={{ backLabel: 'Standings' }}
+            sx={stretch ? { display: 'block', '&::after': { content: '""', position: 'absolute', inset: 0 } } : undefined}
+            to={`/players/${player.player_id}`}
+            underline="hover"
+        >
+            {name}
+        </Link>
+    )
+}
+
+const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean }> = ({ players, linked }) => (
     <Stack spacing={1.5}>
         {players.map((player, index) => {
             const rank = index + 1
@@ -85,16 +120,14 @@ const StandingsCards: React.FC<{ players: PlayerWithStats[] }> = ({ players }) =
             return (
                 <Card
                     key={player.player_id}
-                    sx={{ bgcolor: rank <= 3 ? 'action.hover' : 'inherit' }}
+                    sx={{ bgcolor: rank <= 3 ? 'action.hover' : 'inherit', position: 'relative' }}
                     variant="outlined"
                 >
                     <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                             <RankChip rank={rank} />
                             <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <Typography noWrap fontWeight={rank <= 3 ? 600 : 400}>
-                                    {player.first_name} {player.last_name}
-                                </Typography>
+                                <PlayerName stretch bold={rank <= 3} linked={linked} player={player} />
                             </Box>
                             <Typography color="secondary.main" fontWeight={600}>
                                 {player.stats.points} pts
@@ -125,11 +158,12 @@ const StandingsCards: React.FC<{ players: PlayerWithStats[] }> = ({ players }) =
     </Stack>
 )
 
-const StandingsTable: React.FC<{ players: PlayerWithStats[]; isMobile: boolean }> = ({
+const StandingsTable: React.FC<{ players: PlayerWithStats[]; isMobile: boolean; linked?: boolean }> = ({
     players,
     isMobile,
+    linked = false,
 }) => {
-    if (isMobile) {return <StandingsCards players={players} />}
+    if (isMobile) {return <StandingsCards linked={linked} players={players} />}
 
     return (
         <TableContainer component={Paper}>
@@ -159,9 +193,7 @@ const StandingsTable: React.FC<{ players: PlayerWithStats[]; isMobile: boolean }
                                     <RankChip rank={rank} />
                                 </TableCell>
                                 <TableCell>
-                                    <Typography fontWeight={rank <= 3 ? 600 : 400}>
-                                        {player.first_name} {player.last_name}
-                                    </Typography>
+                                    <PlayerName bold={rank <= 3} linked={linked} player={player} />
                                 </TableCell>
                                 <TableCell align="right">
                                     <Typography color="secondary.main" fontWeight={600}>
@@ -216,7 +248,7 @@ const SessionStandings: React.FC<{
                     <Typography color="text.secondary">No players in this division</Typography>
                 </Paper>
             ) : (
-                <StandingsTable isMobile={isMobile} players={sorted} />
+                <StandingsTable linked isMobile={isMobile} players={sorted} />
             )}
         </Box>
     )

@@ -39,10 +39,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router'
 
 import { useAuth } from '../../lib/auth'
+import { DEMO_MODE } from '../../lib/env'
 import { takeReturnPath } from '../../lib/return-path'
 import { useSnackbar } from '../../lib/snackbar'
 
-const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
 const isInAppBrowser = () => {
     if (typeof navigator === 'undefined') {return false}

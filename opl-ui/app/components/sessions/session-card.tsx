@@ -16,6 +16,7 @@ import {
 } from '@mui/material'
 import { useNavigate } from 'react-router'
 
+import { backTo } from '~/lib/back'
 import { useMatches } from '~/lib/react-query'
 import type { Session } from '~/lib/types'
 
@@ -69,7 +70,7 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, divisionNames
                         )}
                         <IconButton
                             size="small"
-                            onClick={() => navigate(`/sessions/${session.session_id}`)}
+                            onClick={() => navigate(`/sessions/${session.session_id}`, backTo('Sessions'))}
                         >
                             <LaunchIcon />
                         </IconButton>

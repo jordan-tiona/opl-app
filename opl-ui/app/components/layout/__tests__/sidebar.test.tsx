@@ -81,9 +81,9 @@ describe('Sidebar', () => {
         expect(screen.getByText('John Doe')).toBeInTheDocument()
     })
 
-    it('displays the app title', () => {
+    it('shows the logo', () => {
         renderSidebar()
 
-        expect(screen.getByText('One Pocket League')).toBeInTheDocument()
+        expect(screen.getByAltText('CSOPL')).toBeInTheDocument()
     })
 })

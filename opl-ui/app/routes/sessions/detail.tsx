@@ -34,10 +34,12 @@ import {
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
+
 import { DeleteConfirmDialog } from '~/components/common'
 import { ScheduleRoundRobinDialog } from '~/components/divisions'
 import { DivisionPicker } from '~/components/sessions'
 import { useAuth } from '~/lib/auth'
+import { backTo, useBack } from '~/lib/back'
 import {
     useDeleteSession,
     useDivisionPlayers,
@@ -53,6 +55,7 @@ import { isValidDues } from '~/lib/utils'
 export const SessionDetailPage: React.FC = () => {
     const { id } = useParams()
     const navigate = useNavigate()
+    const back = useBack('/sessions')
     const sessionId = Number(id)
 
     const { user } = useAuth()
@@ -151,9 +154,9 @@ export const SessionDetailPage: React.FC = () => {
             <Button
                 startIcon={<ArrowBackIcon />}
                 sx={{ mb: 2 }}
-                onClick={() => navigate('/sessions')}
+                onClick={back.go}
             >
-                Back to Sessions
+                {back.label}
             </Button>
 
             <Box
@@ -353,7 +356,7 @@ export const SessionDetailPage: React.FC = () => {
                                             key={player.player_id}
                                             sx={{ bgcolor: rank <= 3 ? 'action.hover' : 'inherit', cursor: 'pointer' }}
                                             variant="outlined"
-                                            onClick={() => navigate(`/players/${player.player_id}`)}
+                                            onClick={() => navigate(`/players/${player.player_id}`, backTo(session?.name ?? 'Session'))}
                                         >
                                             <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -409,7 +412,7 @@ export const SessionDetailPage: React.FC = () => {
                                                     <IconButton
                                                         size="small"
                                                         onClick={() =>
-                                                            navigate(`/players/${player.player_id}`)
+                                                            navigate(`/players/${player.player_id}`, backTo(session?.name ?? 'Session'))
                                                         }
                                                     >
                                                         <EditIcon />
