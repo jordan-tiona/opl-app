@@ -17,7 +17,7 @@ import type React from 'react'
 import { Link as RouterLink } from 'react-router'
 
 import { LeagueRules } from '~/components/common'
-import { pageMeta } from '~/lib'
+import { DISPUTE_RULES, pageMeta } from '~/lib'
 
 import type { Route } from './+types/about'
 
@@ -161,11 +161,11 @@ export const AboutPage: React.FC = () => {
 
                 <Section title="Scores and Dues">
                     <Text>
-                        Both players enter the score in the app, game by game, before the week is over.
-                        If they don't agree, you sort it out between you, and the admin steps in after
-                        a day. Once the score is confirmed, each player pays dues by Cash App, Venmo or
-                        Zelle. The match counts
-                        for standings and ratings once both players' dues are confirmed.
+                        Both players enter the score in the app, game by game, before the week is
+                        over. If they don't agree, you sort it out between you (see Score Disputes
+                        below). Once the score is confirmed, each player pays dues by Cash App, Venmo
+                        or Zelle. The match counts for standings and ratings once both players' dues
+                        are confirmed.
                     </Text>
                     <Text>
                         You set up each match with your opponent in the app.{' '}
@@ -173,6 +173,32 @@ export const AboutPage: React.FC = () => {
                             Help
                         </Link>{' '}
                         shows how it all works.
+                    </Text>
+                </Section>
+
+                <Section title="Score Disputes">
+                    <Text>
+                        If your scores don't match, talk it over with your opponent and fix
+                        whichever is wrong. If they still don't match after 24 hours:
+                    </Text>
+                    <Box component="ul" sx={{ mt: 0, pl: 3 }}>
+                        {DISPUTE_RULES.map((rule) => (
+                            <Typography
+                                color="text.secondary"
+                                component="li"
+                                key={rule}
+                                sx={{ mb: 0.5 }}
+                            >
+                                {rule}
+                            </Typography>
+                        ))}
+                    </Box>
+                    <Text>
+                        Strikes last six months. A second strike brings a written warning. A third
+                        forfeits the rest of the session: your remaining matches become byes for
+                        your opponents, and so do any matches voided in disputes with you, and you
+                        can't play in the end of session tournament. The admin can overturn any of
+                        this, and can give a strike for a dispute that looks like cheating.
                     </Text>
                 </Section>
 

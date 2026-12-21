@@ -43,7 +43,8 @@ const ICONS: { icon: React.ElementType; color: IconColor; name: string; meaning:
         icon: ErrorIcon,
         color: 'error',
         name: 'Disputed',
-        meaning: 'Not sorted out in time. The admin will settle it.',
+        meaning:
+            'Not sorted out in time, and too different to settle by the rules. The admin will settle it.',
     },
     {
         icon: CheckCircleIcon,

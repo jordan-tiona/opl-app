@@ -1,25 +1,264 @@
-"""Strikes against players, and how often their scores have been disputed."""
+"""Strikes against players, what they lead to, and how often their scores have been disputed.
 
+A strike lasts six months. A player's second active strike brings a written warning; the third
+forfeits the rest of the session: their remaining matches, and any matches voided in disputes
+with them, become byes for their opponents.
+"""
+
+import logging
 from datetime import datetime
 
 from sqlalchemy import or_
 from sqlmodel import Session, func, select
 
-from models import STRIKE_LIFETIME, Match, PlayerRecord, Strike, StrikeResponse
+from models import (
+    STRIKE_LIFETIME,
+    Forfeit,
+    Match,
+    Message,
+    MessageRecipient,
+    Player,
+    PlayerRecord,
+    Strike,
+    StrikeResponse,
+    User,
+)
+from models import Session as LeagueSession
+from services.email_service import UI_URL, player_emails_enabled, send_email
+from services.scoring import LEAGUE_TZ, match_week_bounds
+
+logger = logging.getLogger(__name__)
+
+WARNING_STRIKES = 2
+FORFEIT_STRIKES = 3
+
+
+class Outbox:
+    """Emails to send once the changes behind them are saved."""
+
+    def __init__(self) -> None:
+        self.emails: list[tuple[str, str, str]] = []
+
+    def email(self, address: str | None, subject: str, body: str) -> None:
+        if address:
+            self.emails.append((address, subject, body))
+
+    def email_admins(self, session: Session, subject: str, body: str) -> None:
+        for admin in session.exec(select(User).where(User.is_admin == True)):  # noqa: E712
+            self.email(admin.email, subject, body)
+
+    async def send(self) -> None:
+        if not player_emails_enabled():
+            return
+        for address, subject, body in self.emails:
+            try:
+                await send_email([address], subject, body)
+            except Exception:  # one failed email must not stop the rest
+                logger.exception('Email failed: %s', subject)
+
+
+def post_message(session: Session, subject: str, body: str, player_ids) -> None:
+    """An in-app message from the league to these players."""
+    admin = session.exec(select(User).where(User.is_admin == True)).first()  # noqa: E712
+    if not admin:
+        return
+    message = Message(subject=subject, body=body, sender_id=admin.user_id, recipient_type='player')
+    session.add(message)
+    session.flush()
+    for player_id in dict.fromkeys(p for p in player_ids if p):
+        session.add(MessageRecipient(message_id=message.message_id, player_id=player_id))
+
+
+def full_name(player: Player) -> str:
+    return f'{player.first_name} {player.last_name}'
+
+
+def active_strikes(session: Session, player_id: int, now: datetime | None = None) -> list[Strike]:
+    now = now or datetime.utcnow()
+    return session.exec(
+        select(Strike).where(
+            Strike.player_id == player_id,
+            Strike.removed_at == None,  # noqa: E711
+            Strike.given_at > now - STRIKE_LIFETIME,
+        )
+    ).all()
 
 
 def give_strike(
     session: Session,
     player_id: int,
     reason: str,
+    outbox: Outbox,
     match_id: int | None = None,
     by_user_id: int | None = None,
 ) -> Strike:
+    """Give a strike, then the warning or forfeit it calls for."""
     strike = Strike(
         player_id=player_id, match_id=match_id, reason=reason, given_by_user_id=by_user_id
     )
     session.add(strike)
+    session.flush()
+
+    count = len(active_strikes(session, player_id))
+    player = session.get(Player, player_id)
+    if count == WARNING_STRIKES:
+        _warn(session, player, strike, outbox)
+    elif count >= FORFEIT_STRIKES:
+        match = session.get(Match, match_id) if match_id else None
+        if match and match.session_id:
+            forfeit_session(session, player, match.session_id, strike, outbox)
     return strike
+
+
+def _warn(session: Session, player: Player, strike: Strike, outbox: Outbox) -> None:
+    subject = 'Warning: you have two strikes'
+    body = (
+        f'Hi {player.first_name},\n\n'
+        f'You now have two strikes. The latest was for: {strike.reason}.\n\n'
+        'Strikes last six months. A third strike while these are active means forfeiting the '
+        'rest of the session, and with it your place in the end of session tournament.\n\n'
+        'If you think a strike is a mistake, message the league admin.'
+    )
+    post_message(session, subject, body, [player.player_id])
+    outbox.email(
+        player.email, f'{subject} - CSOPL', body + f'\n\n[Open the app]({UI_URL})\n\n— CSOPL'
+    )
+
+
+def remaining_week(match: Match, now: datetime) -> bool:
+    """Whether the match's week hasn't ended yet."""
+    return now <= match_week_bounds(match.scheduled_date)[1]
+
+
+def forfeit_session(
+    session: Session, player: Player, session_id: int, strike: Strike | None, outbox: Outbox
+) -> Forfeit | None:
+    """Take the player out of the rest of the session. Does nothing if they're already out."""
+    already = session.exec(
+        select(Forfeit).where(
+            Forfeit.player_id == player.player_id,
+            Forfeit.session_id == session_id,
+            Forfeit.reversed_at == None,  # noqa: E711
+        )
+    ).first()
+    if already:
+        return None
+
+    forfeit = Forfeit(
+        player_id=player.player_id,
+        session_id=session_id,
+        strike_id=strike.strike_id if strike else None,
+    )
+    session.add(forfeit)
+
+    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None)
+    opponents: list[int] = []
+    for match in _session_matches(session, player.player_id, session_id):
+        if match.completed:
+            continue
+        if match.is_bye:
+            # No more byes for them either
+            if remaining_week(match, now):
+                match.deleted = True
+                match.forfeited_by_player_id = player.player_id
+                session.add(match)
+            continue
+        voided = match.incompleted and match.disputed_at is not None
+        unplayed = not match.incompleted and match.score_status is None
+        if voided or (unplayed and remaining_week(match, now)):
+            opponents.append(_make_bye(match, player.player_id))
+            session.add(match)
+
+    league_session = session.get(LeagueSession, session_id)
+    session_name = league_session.name if league_session else 'the session'
+    subject = f'You have forfeited the rest of {session_name}'
+    body = (
+        f'Hi {player.first_name},\n\n'
+        f'That is your third strike in six months, so you have forfeited the rest of '
+        f'{session_name}. Your remaining matches are byes for your opponents, and you are no '
+        'longer eligible for the end of session tournament.\n\n'
+        'If you think this is a mistake, message the league admin.'
+    )
+    post_message(session, subject, body, [player.player_id])
+    outbox.email(player.email, f'{subject} - CSOPL', body + '\n\n— CSOPL')
+
+    if opponents:
+        post_message(
+            session,
+            f'{full_name(player)} has left {session_name}',
+            f'{full_name(player)} has forfeited the rest of {session_name}. Your remaining '
+            f'matches against them are now byes, which count for your average points per match.',
+            opponents,
+        )
+    outbox.email_admins(
+        session,
+        f'{full_name(player)} forfeited {session_name} - CSOPL',
+        f'{full_name(player)} got a third strike ({strike.reason if strike else "no strike"}) '
+        f'and has forfeited the rest of {session_name}. {len(opponents)} match(es) became byes '
+        f'for their opponents.\n\nRemoving one of their strikes puts them back in the session.',
+    )
+    return forfeit
+
+
+def _session_matches(session: Session, player_id: int, session_id: int) -> list[Match]:
+    return session.exec(
+        select(Match).where(
+            Match.session_id == session_id,
+            Match.deleted == False,  # noqa: E712
+            or_(Match.player1_id == player_id, Match.player2_id == player_id),
+        )
+    ).all()
+
+
+def _make_bye(match: Match, forfeiter_id: int) -> int:
+    """Turn a match into a bye for the other player, and return the other player's id."""
+    if match.player1_id == forfeiter_id:
+        match.player1_id, match.player2_id = match.player2_id, match.player1_id
+        match.player1_rating, match.player2_rating = match.player2_rating, match.player1_rating
+        match.player1_weight, match.player2_weight = (
+            match.player2_weight or 0,
+            match.player1_weight,
+        )
+    match.player2_id = None
+    match.is_bye = True
+    match.incompleted = False
+    match.forfeited_by_player_id = forfeiter_id
+    return match.player1_id
+
+
+def reverse_forfeits(session: Session, player_id: int) -> None:
+    """Put the player back in every session they forfeited: their matches and byes come back."""
+    forfeits = session.exec(
+        select(Forfeit).where(Forfeit.player_id == player_id, Forfeit.reversed_at == None)  # noqa: E711
+    ).all()
+    for forfeit in forfeits:
+        forfeit.reversed_at = datetime.utcnow()
+        session.add(forfeit)
+        matches = session.exec(
+            select(Match).where(
+                Match.session_id == forfeit.session_id,
+                Match.forfeited_by_player_id == player_id,
+            )
+        ).all()
+        for match in matches:
+            if match.player1_id == player_id:
+                match.deleted = False  # one of their own byes
+            else:
+                match.player2_id = player_id
+                match.is_bye = False
+                # A match voided in a dispute goes back to being void
+                match.incompleted = match.disputed_at is not None
+            match.forfeited_by_player_id = None
+            session.add(match)
+
+
+def remove_strike(session: Session, strike: Strike) -> None:
+    """Take a strike back, and the forfeit it led to if they're now under three."""
+    strike.removed_at = datetime.utcnow()
+    session.add(strike)
+    session.flush()
+    if len(active_strikes(session, strike.player_id)) < FORFEIT_STRIKES:
+        reverse_forfeits(session, strike.player_id)
 
 
 def strike_response(strike: Strike, now: datetime) -> StrikeResponse:
@@ -36,7 +275,11 @@ def player_record(session: Session, player_id: int) -> PlayerRecord:
         select(func.count())
         .select_from(Match)
         .where(
-            or_(Match.player1_id == player_id, Match.player2_id == player_id),
+            or_(
+                Match.player1_id == player_id,
+                Match.player2_id == player_id,
+                Match.forfeited_by_player_id == player_id,
+            ),
             Match.deleted == False,  # noqa: E712
             Match.mismatched_at.is_not(None),
         )

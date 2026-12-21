@@ -5,6 +5,7 @@ from sqlmodel import Session
 
 from models import Strike, StrikeResponse, User
 from services.auth import require_admin
+from services.conduct import remove_strike as take_back
 from services.conduct import strike_response
 from services.database import get_session
 
@@ -22,8 +23,8 @@ def remove_strike(
     if not strike:
         raise HTTPException(status_code=404, detail='Strike not found')
     if strike.removed_at is None:
-        strike.removed_at = datetime.utcnow()
-        session.add(strike)
+        # Under three strikes again, they're back in any session they forfeited
+        take_back(session, strike)
         session.commit()
         session.refresh(strike)
     return strike_response(strike, datetime.utcnow())

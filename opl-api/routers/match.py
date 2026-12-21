@@ -12,7 +12,8 @@ from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, 
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.conduct import give_strike
+from services.conduct import Outbox, give_strike
+from services.disputes import accept_submission, void_match
 from services.scoring import (
     get_started_matches,
     is_match_week,
@@ -485,7 +486,7 @@ def accept_score_submission(
 ):
     """Confirm one player's scores. The match then waits for dues as usual."""
     db_match = _lock_unsettled_match(session, match_id)
-    _accept_submission(session, db_match, submission_id)
+    accept_submission(session, db_match, submission_id)
     session.commit()
     session.refresh(db_match)
     return db_match
@@ -502,6 +503,7 @@ class DisputeResolution(SQLModel):
 def resolve_dispute(
     match_id: int,
     body: DisputeResolution,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
     admin: User = Depends(require_admin),
 ):
@@ -512,31 +514,29 @@ def resolve_dispute(
         raise HTTPException(status_code=400, detail="Only the match's players can get a strike")
 
     if body.submission_id is not None:
-        _accept_submission(session, db_match, body.submission_id)
+        accept_submission(session, db_match, body.submission_id)
     else:
-        for submission in session.exec(
-            select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
-        ):
-            submission.status = "rejected"
-            session.add(submission)
-        db_match.score_status = None
-        db_match.incompleted = True
+        void_match(session, db_match)
 
     # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet
     if db_match.mismatched_at is not None and db_match.disputed_at is None:
         db_match.disputed_at = datetime.utcnow()
+    db_match.dispute_outcome = "admin"
     session.add(db_match)
 
+    outbox = Outbox()
     for player_id in set(body.strike_player_ids):
         give_strike(
             session,
             player_id,
             reason=f"Score dispute in match #{match_id}",
+            outbox=outbox,
             match_id=match_id,
             by_user_id=admin.user_id,
         )
 
     session.commit()
+    background_tasks.add_task(outbox.send)
     session.refresh(db_match)
     return db_match
 
@@ -551,24 +551,6 @@ def _lock_unsettled_match(session: Session, match_id: int) -> Match:
     if db_match.completed or db_match.score_status == "confirmed":
         raise HTTPException(status_code=400, detail="This match already has a confirmed score")
     return db_match
-
-
-def _accept_submission(session: Session, db_match: Match, submission_id: int) -> None:
-    """Confirm one player's scores and reject the other's. The match then waits for dues."""
-    submissions = session.exec(
-        select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == db_match.match_id)
-    ).all()
-    if submission_id not in {s.submission_id for s in submissions}:
-        raise HTTPException(status_code=404, detail="Score not found. It may have been resubmitted.")
-
-    for submission in submissions:
-        accepted = submission.submission_id == submission_id
-        submission.status = "confirmed" if accepted else "rejected"
-        session.add(submission)
-    db_match.score_status = "confirmed"
-    db_match.incompleted = False
-    session.add(db_match)
-    _complete_if_dues_settled(db_match, session)
 
 
 def _complete_if_dues_settled(db_match: Match, session: Session) -> None:
@@ -754,7 +736,10 @@ def _notify_score_mismatch(db_match: Match, session: Session) -> None:
             f"The scores submitted by {p1_name} and {p2_name} for Match #{db_match.match_id} "
             f"don't match.\n\n"
             f"Please open the scoring page to review the difference and resubmit. "
-            f"If this isn't resolved within 24 hours, the league admin will be notified."
+            f"If it isn't sorted out within 24 hours:\n\n"
+            f"- If you only disagree on how many balls were left in one game, the closer score is used.\n"
+            f"- If you disagree on who won one game, the match is voided and you both get a strike.\n"
+            f"- Anything else goes to the league admin."
         ),
         sender_id=admin_user.user_id,
         recipient_type="player",

@@ -1,5 +1,4 @@
 import argparse
-import asyncio
 import json
 import random
 import sys
@@ -31,7 +30,8 @@ from models import (
 from models import Session as OPLSession
 from services.auth import DEMO_PLAYER_EMAIL
 from services.database import engine
-from services.scheduler import escalate_score_mismatches
+from services.conduct import Outbox
+from services.disputes import settle_mismatch
 from services.scoring import refresh_upcoming_matches
 from utils import calculate_rating_change, get_match_weight
 
@@ -213,6 +213,20 @@ def submit_scores(session: Session, match: Match, games1: list[dict], games2: li
         ))
 
 
+def settle_old_mismatches():
+    """Settle score mismatches over a day old, as the API does every hour, but without emails."""
+    with Session(engine) as session:
+        stale = session.exec(
+            select(MatchScoreSubmission).where(MatchScoreSubmission.status == "needs_review")
+        ).all()
+        by_match: dict[int, list[MatchScoreSubmission]] = {}
+        for submission in stale:
+            by_match.setdefault(submission.match_id, []).append(submission)
+        for match_id, submissions in by_match.items():
+            settle_mismatch(session, session.get(Match, match_id), submissions, Outbox())
+        session.commit()
+
+
 PAYMENT_METHODS = ["cashapp", "venmo", "zelle"]
 
 
@@ -286,10 +300,11 @@ def play_session():
         my_current, others_current = in_week(this_week)
         my_next, _ = in_week(next_week)
         disputed, awaiting_both, awaiting_one = others_last[:3]
+        voided = others_last[3] if len(others_last) > 3 else None
 
         # How far into the week it is decides how many of this week's matches are done
         done_this_week = others_current[: len(others_current) * today.weekday() // 7]
-        unfinished = [m for m in (disputed, awaiting_both, awaiting_one, my_last) if m]
+        unfinished = [m for m in (disputed, awaiting_both, awaiting_one, voided, my_last) if m]
         to_play = [m for m in matches if m.scheduled_date < this_week and m not in unfinished]
         to_play += done_this_week
 
@@ -313,19 +328,36 @@ def play_session():
             report_payment(session, my_last, test_player.player_id, "cashapp")
             report_payment(session, my_last, opponent_id, "venmo", confirmed=True)
 
-        # One player remembers the first game differently, and after a day it went to the admin
+        # Scores that didn't match a day and a half ago. They're settled below, as the API does.
+        mismatched_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=30)
+
+        def mismatch(match: Match, games: list[dict], other_games: list[dict]):
+            submit_scores(
+                session, match, games, other_games,
+                status="needs_review",
+                needs_review_since=mismatched_at,
+            )
+            match.score_status = "needs_review"
+            match.mismatched_at = mismatched_at
+
+        # One player remembers the first two games differently, which goes to the admin
         p1, p2 = players[disputed.player1_id], players[disputed.player2_id]
         games = play_match(disputed, p1, p2, skills)
-        other_games = [{**games[0], "balls_remaining": games[0]["balls_remaining"] % 4 + 1}, *games[1:]]
-        mismatched_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=30)
-        submit_scores(
-            session, disputed, games, other_games,
-            status="disputed",
-            needs_review_since=mismatched_at,
-        )
-        disputed.score_status = "disputed"
-        disputed.mismatched_at = mismatched_at
-        disputed.disputed_at = mismatched_at + timedelta(hours=24)
+        mismatch(disputed, games, [
+            {**game, "balls_remaining": game["balls_remaining"] % 4 + 1} if i < 2 else game
+            for i, game in enumerate(games)
+        ])
+
+        # They disagree on who won the last game of a hill-hill match, which voids it
+        if voided:
+            p1, p2 = players[voided.player1_id], players[voided.player2_id]
+            for _ in range(100):
+                games = play_match(voided, p1, p2, skills)
+                if len(games) == 2 * voided.race - 1:
+                    break
+            last = games[-1]
+            flipped = {**last, "winner_id": last["loser_id"], "loser_id": last["winner_id"]}
+            mismatch(voided, games, [*games[:-1], flipped])
         add_chat(session, disputed, p1.player_id, [
             "I think you put the wrong score in for the first game",
             "Pretty sure mine is right, I wrote it down",
@@ -447,8 +479,7 @@ if __name__ == "__main__":
 
     print("Playing matches...", flush=True)
     play_session()
-    # Turns the old score mismatch into a dispute, as the API does every hour
-    asyncio.run(escalate_score_mismatches())
+    settle_old_mismatches()
     print("  Done.\n", flush=True)
 
     print("Writing announcements...", flush=True)

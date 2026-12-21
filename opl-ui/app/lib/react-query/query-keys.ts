@@ -19,6 +19,7 @@ export const queryKeys = {
     sessions: ['sessions'] as const,
     sessionList: (params?: { active?: boolean }) => ['sessions', 'list', params ?? {}] as const,
     session: (id: number) => ['sessions', id] as const,
+    sessionForfeits: (id: number) => ['sessions', id, 'forfeits'] as const,
     scores: (sessionId: number) => ['scores', sessionId] as const,
     messages: ['messages'] as const,
     message: (id: number) => ['messages', id] as const,

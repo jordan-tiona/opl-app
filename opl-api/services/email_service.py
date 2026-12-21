@@ -128,7 +128,11 @@ async def send_score_mismatch(
 The score you submitted for your match against {escape(opponent_name)} doesn't match theirs.
 
 Please check the two scores and resubmit if yours needs fixing. If they still don't match after
-24 hours, the league admin will step in.
+24 hours:
+
+- If you only disagree on how many balls were left in one game, the closer score is used.
+- If you disagree on who won one game, the match is voided and you both get a strike.
+- Anything else goes to the league admin.
 
 [Check the scores]({UI_URL}/score/{match_id})
 

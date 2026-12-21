@@ -35,6 +35,10 @@ export interface Match {
     mismatched_at: string | null
     /** When it went to the admin, because the players didn't agree in time */
     disputed_at: string | null
+    /** How a dispute was settled: by the rules ("adjusted" or "voided"), or by the admin */
+    dispute_outcome: 'adjusted' | 'voided' | 'admin' | null
+    /** The player who forfeited the session, making this a bye for the other player */
+    forfeited_by_player_id: number | null
 }
 
 export interface MatchScoreSubmission {
@@ -244,4 +248,14 @@ export interface DisputeResolution {
     /** The player's score to use, or null to void the match */
     submission_id: number | null
     strike_player_ids: number[]
+}
+
+/** A player out of the rest of a session for their third strike */
+export interface Forfeit {
+    forfeit_id: number
+    player_id: number
+    session_id: number
+    strike_id: number | null
+    created_at: string
+    reversed_at: string | null
 }

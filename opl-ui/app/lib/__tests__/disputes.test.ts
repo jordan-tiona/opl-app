@@ -1,4 +1,12 @@
-import { describeRecord, differingGames, strikeState } from '../disputes'
+import { createMatch } from '~/test/fixtures'
+
+import {
+    describeRecord,
+    differingGames,
+    isUnsettled,
+    needsAdminLook,
+    strikeState,
+} from '../disputes'
 import type { PlayerRecord, Strike } from '../types'
 
 const game = (winner_id: number, balls_remaining: number) => ({
@@ -66,6 +74,31 @@ describe('strikeState', () => {
         expect(strikeState(strike({ active: false }))).toBe('Expired')
         expect(strikeState(strike({ active: false, removed_at: '2026-12-02T12:00:00' }))).toBe(
             'Removed',
+        )
+    })
+})
+
+describe('which disputes need the admin', () => {
+    const now = new Date('2026-12-21T12:00:00Z')
+    const voided = (disputed_at: string) =>
+        createMatch({ incompleted: true, dispute_outcome: 'voided', disputed_at })
+
+    it('shows disputes, and matches the rules voided in the past week', () => {
+        expect(needsAdminLook(createMatch({ score_status: 'disputed' }), now)).toBe(true)
+        expect(needsAdminLook(voided('2026-12-18T12:00:00'), now)).toBe(true)
+        expect(needsAdminLook(voided('2026-12-10T12:00:00'), now)).toBe(false)
+        expect(needsAdminLook(createMatch({ score_status: 'needs_review' }), now)).toBe(false)
+        // Marked not played by the admin
+        expect(needsAdminLook(createMatch({ incompleted: true }), now)).toBe(false)
+    })
+
+    it('lets the admin settle unsettled scores and overturn voids', () => {
+        expect(isUnsettled(createMatch({ score_status: 'needs_review' }))).toBe(true)
+        expect(isUnsettled(voided('2026-12-10T12:00:00'))).toBe(true)
+        expect(isUnsettled(createMatch({ score_status: 'confirmed' }))).toBe(false)
+        expect(isUnsettled(createMatch({ score_status: 'disputed', completed: true }))).toBe(false)
+        expect(isUnsettled(createMatch({ incompleted: true, dispute_outcome: 'admin' }))).toBe(
+            false,
         )
     })
 })
