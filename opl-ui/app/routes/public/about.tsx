@@ -4,6 +4,7 @@ import {
     Divider,
     Link,
     Paper,
+    Stack,
     Table,
     TableBody,
     TableCell,
@@ -13,6 +14,7 @@ import {
     Typography,
 } from '@mui/material'
 import type React from 'react'
+import { Link as RouterLink } from 'react-router'
 
 import { pageMeta } from '~/lib/meta'
 
@@ -76,6 +78,27 @@ const SmallTable: React.FC<{ head: string[]; rows: string[][] }> = ({ head, rows
     </TableContainer>
 )
 
+const BCA_RULES = 'https://www.billiards.com/blogs/articles/official-bca-one-pocket-rules'
+
+const FACTS: { label: string; value: React.ReactNode }[] = [
+    {
+        label: 'Match',
+        value: (
+            <>
+                Race to three,{' '}
+                <Link href={BCA_RULES} rel="noopener noreferrer" target="_blank">
+                    BCA one-pocket rules
+                </Link>
+            </>
+        ),
+    },
+    { label: 'Schedule', value: 'One match a week, any day Monday to Sunday. No league night.' },
+    { label: 'Weight', value: 'Set by the rating gap, from 8–8 to 12–4' },
+    { label: 'Session', value: 'Everyone in your division, twice' },
+    { label: 'Dues', value: '$10 a match, all of it into the prize pool' },
+    { label: 'Tournament', value: 'Top four in each division, double elimination' },
+]
+
 export const AboutPage: React.FC = () => {
     return (
         <Container maxWidth="md" sx={{ py: { xs: 4, md: 6 } }}>
@@ -85,90 +108,73 @@ export const AboutPage: React.FC = () => {
                 sx={{ fontSize: { xs: '1.75rem', md: '2.5rem' } }}
                 variant="h3"
             >
-                What is CSOPL?
+                About CSOPL
             </Typography>
-            <Divider sx={{ mb: 4 }} />
+            <Text>
+                A handicapped one-pocket league in Colorado Springs. You play one weighted match a
+                week, and the top of each division plays for the prize pool at the end of the session.
+            </Text>
+
+            <Paper sx={{ p: 2, mt: 3 }} variant="outlined">
+                <Stack divider={<Divider flexItem />} spacing={1.25}>
+                    {FACTS.map(({ label, value }) => (
+                        <Stack direction="row" key={label} spacing={2}>
+                            <Typography sx={{ width: 96, flexShrink: 0, fontWeight: 600 }} variant="body2">
+                                {label}
+                            </Typography>
+                            <Typography color="text.secondary" variant="body2">
+                                {value}
+                            </Typography>
+                        </Stack>
+                    ))}
+                </Stack>
+            </Paper>
+            <Divider sx={{ my: 4 }} />
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <Text>
-                    The Colorado Springs One Pocket League is a weekly one-pocket league for players
-                    of every level. You play one match a week against someone in your division, with
-                    the weight set by your ratings so both players have a real chance to win. The
-                    top players in each division are invited to a tournament at the end of the
-                    session.
-                </Text>
-
-                <Section title="Your Match Each Week">
-                    <Text>
-                        Every match is a race to three games, played by the{' '}
-                        <Link
-                            href="https://www.billiards.com/blogs/articles/official-bca-one-pocket-rules"
-                            rel="noopener noreferrer"
-                            target="_blank"
-                        >
-                            official BCA one-pocket rules
-                        </Link>
-                        . There's no set league night. You and your opponent pick any time from
-                        Monday to Sunday of that week.
-                    </Text>
-                    <Text>
-                        Your full schedule is in the app. You can message your opponent there to
-                        agree on a time and place, starting the week before your match, without
-                        trading phone numbers. You'll also get a reminder email, which you can turn
-                        off in your profile.
-                    </Text>
-                    <Text>
-                        After the match, you each enter the score of every game in the app before
-                        the week is over. If your scores don't agree, you'll both be asked to check
-                        them, and the league admin steps in if it isn't settled within a day.
-                    </Text>
-                </Section>
-
                 <Section title="Ratings and Weights">
                     <Text>
-                        New players normally start with a rating of 600. Your rating goes up with
-                        each game you win and down with each game you lose, and it moves more when
-                        the loser had more balls left to make. It also moves more in your first
-                        games, then settles as you play.
-                    </Text>
-                    <Text>
-                        The difference between two players' ratings sets the weight, which is how
-                        many balls each player needs to win a game. At 9–7, for example, the
-                        higher-rated player needs nine balls and the lower-rated player needs seven.
+                        Ratings usually start at 600 and move after every game, more when the loser
+                        finished further from out, and more in your first games. The gap between two
+                        ratings sets the weight:
                     </Text>
                     <SmallTable head={['Rating Difference', 'Match Weight']} rows={WEIGHTS} />
                 </Section>
 
-                <Section title="Divisions and Sessions">
+                <Section title="Standings">
                     <Text>
-                        Divisions usually have around ten players, depending on how many sign up for
-                        the session. Over a session you play everyone in your division twice. If
-                        your division has an odd number of players, you'll have a bye some weeks.
-                        Each match is worth up to three points toward the standings:
+                        Divisions run around ten players, and an odd number means byes. A match is
+                        worth up to three points:
                     </Text>
                     <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
                     <Text>
-                        If players are tied on points, the one with the better match record ranks
-                        higher. If that's the same too, it goes to whoever won the matches they
-                        played against each other, then to whoever reached that score first.
+                        Ties go to the better match record, then head-to-head, then whoever got there
+                        first.
                     </Text>
                 </Section>
 
-                <Section title="League Dues">
+                <Section title="Scores and Dues">
                     <Text>
-                        Each player pays league dues for every match (currently $10 per match). Once
-                        your scores are confirmed, you can pay from your profile by Cash App, Venmo
-                        or Zelle. A match counts toward the standings and your rating once the admin
-                        has confirmed both players' dues.
+                        Both players enter the score in the app, game by game, before the week is over.
+                        If they don't agree, you sort it out between you, and the admin steps in after
+                        a day. Once the score is confirmed, each player pays dues by Cash App, Venmo or
+                        Zelle. The match counts
+                        for standings and ratings once both players' dues are confirmed.
+                    </Text>
+                    <Text>
+                        You set up each match with your opponent in the app.{' '}
+                        <Link component={RouterLink} to="/help">
+                            Help
+                        </Link>{' '}
+                        shows how it all works.
                     </Text>
                 </Section>
 
                 <Section title="End of Session Tournament">
                     <Text>
-                        The top players in each division are invited to a double-elimination
-                        tournament at the end of the session. The plan is to take the top four from
-                        each division, depending on how many people are playing. All league dues go
-                        into the prize pool, which adds up to thousands of dollars.
+                        The top four in each division, depending on turnout, play a double-elimination
+                        tournament when the session ends. All league dues go into the prize pool, which
+                        adds up to thousands of dollars.
                     </Text>
                 </Section>
             </Box>
