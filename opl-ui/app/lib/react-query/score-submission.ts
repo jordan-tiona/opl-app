@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult, type Use
 
 import {
     api,
+    type DisputeResolution,
     type GameInput,
     type Match,
     type MatchScoreSubmission,
@@ -28,16 +29,21 @@ export const useMatchSubmissions = (matchId: number): UseQueryResult<MatchScoreS
     })
 }
 
-export const useAcceptSubmission = (): UseMutationResult<Match, Error, { matchId: number; submissionId: number }> => {
+/** Settles a disputed score: one player's score or a void, and any strikes. Admins only. */
+export const useResolveDispute = (): UseMutationResult<
+    Match,
+    Error,
+    { matchId: number; resolution: DisputeResolution }
+> => {
     const queryClient = useQueryClient()
 
     return useMutation({
-        mutationFn: ({ matchId, submissionId }: { matchId: number; submissionId: number }) =>
-            api.scoreSubmissions.accept(matchId, submissionId),
+        mutationFn: ({ matchId, resolution }) => api.scoreSubmissions.resolve(matchId, resolution),
         onSuccess: (_, { matchId }) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
             queryClient.invalidateQueries({ queryKey: ['matches'] })
             queryClient.invalidateQueries({ queryKey: queryKeys.games(matchId) })
+            // Ratings, and each player's record of disputes and strikes
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: ['scores'] })
         },

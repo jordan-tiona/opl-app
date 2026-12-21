@@ -21,6 +21,8 @@ export function createMatch(overrides: Partial<Match> = {}): Match {
         loser_id: null,
         deleted: false,
         score_status: null,
+        mismatched_at: null,
+        disputed_at: null,
         ...overrides,
     }
 }

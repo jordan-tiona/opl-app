@@ -1,7 +1,10 @@
-import { Box, Button, Divider, Stack, Typography } from '@mui/material'
+import { Button, Divider, Typography } from '@mui/material'
+import { useState } from 'react'
 
-import { type GameInput, type Match, type Player, useAuth, useSnackbar } from '~/lib'
-import { useAcceptSubmission, useMatchSubmissions } from '~/lib/react-query'
+import { type Match, type Player, useAuth } from '~/lib'
+import { useMatchSubmissions } from '~/lib/react-query'
+
+import { DisputeDialog } from './dispute-dialog'
 
 interface SubmittedScoresProps {
     match: Match
@@ -10,100 +13,57 @@ interface SubmittedScoresProps {
     weights: [number, number]
 }
 
-const fullName = (player: Player) => `${player.first_name} ${player.last_name}`
-
-/** Lets an admin compare the scores the players entered and settle on one. */
+/** For an admin, a match whose score isn't settled yet, with a button to settle it. */
 export const SubmittedScores: React.FC<SubmittedScoresProps> = ({
     match,
     player1,
     player2,
-    weights: [p1Weight, p2Weight],
+    weights,
 }) => {
     const { user } = useAuth()
-    const { showSnackbar } = useSnackbar()
-    const acceptSubmission = useAcceptSubmission()
+    const [open, setOpen] = useState(false)
     const enabled =
-        !!user?.is_admin && !match.completed && !!match.score_status && match.score_status !== 'confirmed'
+        !!user?.is_admin &&
+        !match.completed &&
+        !!match.score_status &&
+        match.score_status !== 'confirmed'
     const { data: submissions } = useMatchSubmissions(enabled ? match.match_id : 0)
 
     if (!enabled || !submissions?.length) {
         return null
     }
 
-    const entries = [player1, player2].map((player) => {
-        const submission = submissions.find((s) => s.submitted_by_player_id === player.player_id)
-
-        return {
-            player,
-            submission,
-            games: submission ? (JSON.parse(submission.games_json) as GameInput[]) : [],
-        }
-    })
-    const bothSubmitted = entries.every((e) => e.submission)
-
-    const isDifferent = (index: number) => {
-        const [a, b] = entries.map((e) => e.games[index])
-
-        return (
-            bothSubmitted &&
-            (a?.winner_id !== b?.winner_id || a?.balls_remaining !== b?.balls_remaining)
-        )
-    }
-
-    const formatGame = (game: GameInput) => {
-        const p1Won = game.winner_id === player1.player_id
-        const p1Score = p1Won ? p1Weight : p1Weight - game.balls_remaining
-        const p2Score = p1Won ? p2Weight - game.balls_remaining : p2Weight
-
-        return `${player1.first_name} ${p1Score} – ${p2Score} ${player2.first_name}`
-    }
-
-    const handleAccept = async (submissionId: number) => {
-        try {
-            await acceptSubmission.mutateAsync({ matchId: match.match_id, submissionId })
-            showSnackbar('Scores confirmed', 'success')
-        } catch (err) {
-            showSnackbar(err instanceof Error ? err.message : 'Failed to confirm scores', 'error')
-        }
-    }
+    const entered = [player1, player2].filter((p) =>
+        submissions.some((s) => s.submitted_by_player_id === p.player_id),
+    )
+    const summary =
+        match.score_status === 'disputed'
+            ? "The players couldn't agree on the score."
+            : match.score_status === 'needs_review'
+              ? "The players' scores don't match yet."
+              : `Only ${entered[0]?.first_name} has entered a score.`
 
     return (
         <>
-            <Typography fontWeight={600} sx={{ mb: 1 }} variant="subtitle1">
+            <Typography fontWeight={600} variant="subtitle1">
                 Submitted Scores
             </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
-                {entries.map(({ player, submission, games }) => (
-                    <Box key={player.player_id} sx={{ flex: 1 }}>
-                        <Typography color="text.secondary" sx={{ mb: 0.5 }} variant="body2">
-                            {submission
-                                ? `Entered by ${fullName(player)}`
-                                : `${fullName(player)} hasn't entered a score`}
-                        </Typography>
-                        {games.map((game, i) => (
-                            <Typography
-                                color={isDifferent(i) ? 'warning.main' : undefined}
-                                key={i}
-                                variant="body2"
-                            >
-                                Game {i + 1}: {formatGame(game)}
-                            </Typography>
-                        ))}
-                        {submission && (
-                            <Button
-                                disabled={acceptSubmission.isPending}
-                                size="small"
-                                sx={{ mt: 1 }}
-                                variant="contained"
-                                onClick={() => handleAccept(submission.submission_id)}
-                            >
-                                Use These Scores
-                            </Button>
-                        )}
-                    </Box>
-                ))}
-            </Stack>
+            <Typography color="text.secondary" variant="body2">
+                {summary}
+            </Typography>
+            <Button size="small" sx={{ mt: 1 }} variant="contained" onClick={() => setOpen(true)}>
+                Settle Score
+            </Button>
             <Divider sx={{ my: 2 }} />
+            <DisputeDialog
+                match={match}
+                open={open}
+                player1={player1}
+                player2={player2}
+                submissions={submissions}
+                weights={weights}
+                onClose={() => setOpen(false)}
+            />
         </>
     )
 }

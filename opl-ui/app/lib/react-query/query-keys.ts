@@ -1,6 +1,7 @@
 export const queryKeys = {
     players: ['players'] as const,
     player: (id: number) => ['players', id] as const,
+    playerRecord: (id: number) => ['players', id, 'record'] as const,
     matches: (params: {
         start_date?: string
         end_date?: string

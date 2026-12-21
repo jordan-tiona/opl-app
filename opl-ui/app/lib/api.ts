@@ -25,6 +25,9 @@ import type {
     MatchChatSummary,
     MatchMessage,
     EmailPreference,
+    DisputeResolution,
+    PlayerRecord,
+    Strike,
 } from './types'
 
 
@@ -93,6 +96,9 @@ export const api = {
         list: (): Promise<Player[]> => fetchJson(`${API_BASE}/players/`),
 
         get: (id: number): Promise<Player> => fetchJson(`${API_BASE}/players/${id}/`),
+
+        /** Score mismatches, disputes and strikes. Admins only. */
+        record: (id: number): Promise<PlayerRecord> => fetchJson(`${API_BASE}/players/${id}/record/`),
 
         create: (data: PlayerInput): Promise<Player> =>
             fetchJson(`${API_BASE}/players/`, {
@@ -308,13 +314,20 @@ export const api = {
             }),
     },
 
+    strikes: {
+        remove: (id: number): Promise<Strike> =>
+            fetchJson(`${API_BASE}/strikes/${id}/`, { method: 'DELETE' }),
+    },
+
     scoreSubmissions: {
         listForMatch: (matchId: number): Promise<MatchScoreSubmission[]> =>
             fetchJson(`${API_BASE}/matches/${matchId}/submissions/`),
 
-        accept: (matchId: number, submissionId: number): Promise<Match> =>
-            fetchJson(`${API_BASE}/matches/${matchId}/submissions/${submissionId}/accept/`, {
-                method: 'PUT',
+        /** Settle a score the players couldn't agree on. Admins only. */
+        resolve: (matchId: number, resolution: DisputeResolution): Promise<Match> =>
+            fetchJson(`${API_BASE}/matches/${matchId}/resolve/`, {
+                method: 'POST',
+                body: JSON.stringify(resolution),
             }),
 
         get: (matchId: number): Promise<ScoreSubmissionResponse> =>

@@ -31,6 +31,10 @@ export interface Match {
     loser_id: number | null
     deleted: boolean
     score_status: 'pending' | 'confirmed' | 'needs_review' | 'disputed' | null
+    /** When the players' scores first didn't match */
+    mismatched_at: string | null
+    /** When it went to the admin, because the players didn't agree in time */
+    disputed_at: string | null
 }
 
 export interface MatchScoreSubmission {
@@ -210,4 +214,34 @@ export interface User {
     player_id: number | null
     /** When they last agreed to the league rules */
     rules_accepted_at: string | null
+}
+
+export interface Strike {
+    strike_id: number
+    player_id: number
+    match_id: number | null
+    reason: string
+    given_at: string
+    /** null when the league gave it automatically */
+    given_by_user_id: number | null
+    removed_at: string | null
+    expires_at: string
+    active: boolean
+}
+
+/** How often a player's scores have been in question. Admins only. */
+export interface PlayerRecord {
+    player_id: number
+    /** Scores that didn't match at first, which the players then sorted out */
+    mismatches: number
+    /** Scores the players couldn't agree on, which went to the admin */
+    disputes: number
+    /** Newest first, including expired and removed ones */
+    strikes: Strike[]
+}
+
+export interface DisputeResolution {
+    /** The player's score to use, or null to void the match */
+    submission_id: number | null
+    strike_player_ids: number[]
 }

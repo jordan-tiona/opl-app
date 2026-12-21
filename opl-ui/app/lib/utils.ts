@@ -113,6 +113,8 @@ export const getMatchStatus = (match: Match, now = new Date()): MatchStatus => {
 
     if (match.completed) {return { label: 'Completed', color: 'success' }}
 
+    if (match.incompleted && match.disputed_at) {return { label: 'Voided', color: 'error' }}
+
     if (match.incompleted || isPastDue(match, now)) {return { label: 'Not Played', color: 'warning' }}
 
     if (match.score_status === 'disputed') {return { label: 'Disputed', color: 'error' }}

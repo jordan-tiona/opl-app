@@ -2,9 +2,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, func, select
 
+from models import Player, PlayerRecord, User
 from services.auth import get_current_user, require_admin
+from services.conduct import player_record
 from services.database import get_session
-from models import Player, User
 
 router = APIRouter(
     prefix="/players"
@@ -77,6 +78,18 @@ def create_player(player: Player, session: Session = Depends(get_session), _admi
     session.commit()
     session.refresh(player)
     return player
+
+
+@router.get("/{player_id}/record/", response_model=PlayerRecord)
+def get_player_record(
+    player_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """The player's score mismatches, disputes and strikes."""
+    if not session.get(Player, player_id):
+        raise HTTPException(status_code=404, detail="Player not found")
+    return player_record(session, player_id)
 
 
 @router.get("/{player_id}/divisions/")

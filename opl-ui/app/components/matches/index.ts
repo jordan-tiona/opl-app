@@ -1,4 +1,5 @@
 export * from './disputed-matches'
+export * from './dispute-dialog'
 export * from './game-recorder'
 export * from './game-results'
 export * from './match-accordion'

@@ -18,6 +18,7 @@ from routers.message import router as message_router
 from routers.payment import router as payment_router
 from routers.player import router as player_router
 from routers.session import router as session_router
+from routers.strike import router as strike_router
 from routers.unsubscribe import router as unsubscribe_router
 from services.auth import DEMO_MODE, JWT_ALGORITHM, JWT_SECRET
 from services.scheduler import start_scheduler, stop_scheduler
@@ -90,6 +91,7 @@ app.include_router(payment_router)
 app.include_router(contact_router)
 app.include_router(join_router)
 app.include_router(session_router)
+app.include_router(strike_router)
 app.include_router(unsubscribe_router)
 
 @app.get("/")
