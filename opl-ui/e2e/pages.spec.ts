@@ -1,9 +1,23 @@
 import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
+import { isAdminPath } from '../app/lib/access'
 import { recentMatches } from '../app/lib/division-matches'
+import routes from '../app/routes'
 
 import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test } from './helpers'
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+
+// Every page inside the signed-in layout, with any id filled in: the layout decides before the
+// page loads anything. Read from the route config, so a new page is covered without a change here.
+const signedInLayout = routes.find((r) => r.file === 'components/layout/auth-layout.tsx')
+const signedInPaths = (signedInLayout?.children ?? []).map(
+    (r) => `/${r.path!.replace(/:\w+/g, '1')}`,
+)
+
+test('the route config has signed-in pages, and some for admins only', () => {
+    expect(signedInPaths).toContain('/profile')
+    expect(signedInPaths.filter(isAdminPath)).toContain('/players/1')
+})
 
 test.describe('signed out', () => {
     const pages = [
@@ -17,6 +31,25 @@ test.describe('signed out', () => {
         test(`shows ${path}`, async ({ page }) => {
             await page.goto(path)
             await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+        })
+    }
+
+    // The print page is outside the signed-in layout, so it checks for itself
+    for (const path of [...signedInPaths, '/matches/print?match_id=1']) {
+        test(`is sent from ${path} to sign in`, async ({ page }) => {
+            await page.goto(path)
+            await expect(page).toHaveURL(/\/login$/)
+        })
+    }
+})
+
+test.describe('player opening an admin page', () => {
+    test.beforeEach(({ page }) => signIn(page, demoPlayer()))
+
+    for (const path of signedInPaths.filter(isAdminPath)) {
+        test(`is sent from ${path} to their profile`, async ({ page }) => {
+            await page.goto(path)
+            await expect(page).toHaveURL(/\/profile$/)
         })
     }
 })
@@ -121,6 +154,17 @@ test.describe('admin', () => {
             await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
         })
     }
+
+    test("prints a match's score sheet", async ({ page, request }) => {
+        const [match] = await apiGet<Match[]>(
+            request,
+            admin(),
+            `/matches/?player_id=${demoPlayer().player_id}&completed=false`,
+        )
+
+        await page.goto(`/matches/print?match_id=${match.match_id}`)
+        await expect(page.getByText(/1 score sheet ready/)).toBeVisible()
+    })
 
     test('opens a player, a division and a session', async ({ page, request }) => {
         const [players, divisions, sessions] = await Promise.all([
