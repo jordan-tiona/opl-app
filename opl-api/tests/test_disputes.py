@@ -7,7 +7,8 @@ import pytest
 from sqlmodel import Session, select
 
 import services.scheduler
-from models import Match, MatchScoreSubmission, Strike
+from models import Forfeit, Match, MatchScoreSubmission, Message, MessageRecipient, Strike
+from services.scoring import LEAGUE_TZ
 from tests.conftest import games
 
 
@@ -155,3 +156,212 @@ def test_records_are_for_admins(setup):
     league, alice, _, _ = setup
     assert league.call('GET', f'/players/{alice.player_id}/record/', alice).status_code == 403
     assert league.call('GET', '/players/9999/record/', league.admin).status_code == 404
+
+
+# --- Settling by the rules after 24 hours ---
+
+
+def run_escalation(league, monkeypatch, hours=25):
+    for submission in league.session.exec(select(MatchScoreSubmission)).all():
+        if submission.status == 'needs_review':
+            submission.needs_review_since = datetime.utcnow() - timedelta(hours=hours)
+            league.session.add(submission)
+    league.session.commit()
+    monkeypatch.setattr(services.scheduler, 'engine', league.session.get_bind())
+    asyncio.run(services.scheduler.escalate_score_mismatches())
+    league.session.expire_all()
+
+
+def messages_to(league, player):
+    return [
+        m.subject
+        for m in league.session.exec(
+            select(Message)
+            .join(MessageRecipient, MessageRecipient.message_id == Message.message_id)
+            .where(MessageRecipient.player_id == player.player_id)
+        )
+    ]
+
+
+def disagree_on_a_winner(league, match, alice, bob):
+    """Both say 5 games, but disagree on who won the last: 3-2 Alice, or 3-2 Bob."""
+    start = [(alice, bob, 1), (alice, bob, 2), (bob, alice, 1), (bob, alice, 3)]
+    league.submit(match, alice, games(*start, (alice, bob, 2)))
+    league.submit(match, bob, games(*start, (bob, alice, 2)))
+
+
+def test_a_disagreement_over_balls_left_uses_the_closer_score(setup, monkeypatch):
+    league, alice, bob, match = setup
+    league.submit(match, alice, games((alice, bob, 2), (alice, bob, 3), (alice, bob, 1)))
+    league.submit(match, bob, games((alice, bob, 2), (alice, bob, 5), (alice, bob, 1)))
+    run_escalation(league, monkeypatch)
+
+    match = league.session.get(Match, match.match_id)
+    assert match.score_status == 'confirmed'
+    assert match.completed is True
+    assert match.dispute_outcome == 'adjusted'
+    assert match.disputed_at is not None
+    subs = {
+        s.submitted_by_player_id: s.status
+        for s in league.session.exec(select(MatchScoreSubmission))
+    }
+    assert subs == {alice.player_id: 'confirmed', bob.player_id: 'rejected'}
+    assert league.session.exec(select(Strike)).all() == []
+    assert any(s.startswith('Score settled') for s in messages_to(league, bob))
+
+
+def test_a_disagreement_over_who_won_a_game_voids_it_with_a_strike_each(setup, monkeypatch):
+    league, alice, bob, match = setup
+    disagree_on_a_winner(league, match, alice, bob)
+    run_escalation(league, monkeypatch)
+
+    match = league.session.get(Match, match.match_id)
+    assert match.incompleted is True
+    assert match.completed is False
+    assert match.score_status is None
+    assert match.dispute_outcome == 'voided'
+    strikes = league.session.exec(select(Strike)).all()
+    assert sorted(s.player_id for s in strikes) == sorted([alice.player_id, bob.player_id])
+    assert all(s.given_by_user_id is None and s.match_id == match.match_id for s in strikes)
+    assert any(s.startswith('Match voided') for s in messages_to(league, alice))
+    # One strike each: no warning yet
+    assert not any(s.startswith('Warning') for s in messages_to(league, alice))
+
+
+def test_a_voided_match_can_be_overturned(setup, monkeypatch):
+    league, alice, bob, match = setup
+    disagree_on_a_winner(league, match, alice, bob)
+    run_escalation(league, monkeypatch)
+
+    subs = {
+        s.submitted_by_player_id: s.submission_id
+        for s in league.session.exec(select(MatchScoreSubmission))
+    }
+    response = resolve(league, match, submission_id=subs[alice.player_id])
+    assert response.status_code == 200
+    assert response.json()['completed'] is True
+    assert response.json()['winner_id'] == alice.player_id
+
+    alices = league.session.exec(select(Strike).where(Strike.player_id == alice.player_id)).one()
+    assert league.call('DELETE', f'/strikes/{alices.strike_id}/', league.admin).status_code == 200
+    assert record(league, alice)['strikes'][0]['active'] is False
+
+
+def test_bigger_disagreements_go_to_the_admin(setup, monkeypatch):
+    league, alice, bob, match = setup
+    league.submit(match, alice, games((alice, bob, 2), (alice, bob, 3), (alice, bob, 1)))
+    league.submit(match, bob, games((alice, bob, 4), (alice, bob, 5), (alice, bob, 1)))
+    run_escalation(league, monkeypatch)
+
+    match = league.session.get(Match, match.match_id)
+    assert match.score_status == 'disputed'
+    assert match.dispute_outcome == 'admin'
+    assert league.session.exec(select(Strike)).all() == []
+
+
+def test_a_different_number_of_games_goes_to_the_admin(setup, monkeypatch):
+    league, alice, bob, match = setup
+    league.submit(match, alice, games((alice, bob, 2), (alice, bob, 3), (alice, bob, 1)))
+    league.submit(
+        match, bob, games((alice, bob, 2), (bob, alice, 3), (alice, bob, 1), (alice, bob, 1))
+    )
+    run_escalation(league, monkeypatch)
+    assert league.session.get(Match, match.match_id).score_status == 'disputed'
+
+
+# --- What strikes lead to ---
+
+
+def old_strike(league, player, days=30):
+    return league._save(
+        Strike(
+            player_id=player.player_id,
+            reason='Earlier dispute',
+            given_at=datetime.utcnow() - timedelta(days=days),
+        )
+    )
+
+
+def test_a_second_strike_brings_a_warning(setup, monkeypatch):
+    league, alice, bob, match = setup
+    old_strike(league, bob)
+    old_strike(league, alice, days=200)  # expired, so it doesn't count
+    disagree_on_a_winner(league, match, alice, bob)
+    run_escalation(league, monkeypatch)
+
+    assert 'Warning: you have two strikes' in messages_to(league, bob)
+    assert 'Warning: you have two strikes' not in messages_to(league, alice)
+
+
+def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
+    alice, bob, cara, dave, erin, fred = (
+        league.player(n) for n in ('Alice', 'Bob', 'Cara', 'Dave', 'Erin', 'Fred')
+    )
+    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None)
+    week = timedelta(weeks=1)
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+
+    this_week = league.match(alice, bob)
+    next_week = league.match(cara, alice, scheduled_date=now + week)
+    played = league.match(alice, dave, scheduled_date=now - week, completed=True)
+    voided_before = league.match(
+        erin, alice, scheduled_date=now - 2 * week, incompleted=True, disputed_at=now - week
+    )
+    never_played = league.match(alice, fred, scheduled_date=now - 3 * week)
+    own_bye = league.match(alice, None, scheduled_date=now + 2 * week)
+
+    disagree_on_a_winner(league, this_week, alice, bob)
+    run_escalation(league, monkeypatch)
+
+    def get(m):
+        return league.session.get(Match, m.match_id)
+
+    # Byes for everyone with a match left against her, or one voided in a dispute with her
+    for match, opponent in ((this_week, bob), (next_week, cara), (voided_before, erin)):
+        bye = get(match)
+        assert (bye.is_bye, bye.player1_id, bye.player2_id) == (True, opponent.player_id, None)
+        assert bye.forfeited_by_player_id == alice.player_id
+        assert bye.incompleted is False
+    assert get(played).is_bye is False
+    assert get(never_played).is_bye is False
+    assert get(own_bye).deleted is True
+
+    forfeits = league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json()
+    assert [f['player_id'] for f in forfeits] == [alice.player_id]
+    assert 'You have forfeited the rest of No dues' in messages_to(league, alice)
+    assert 'Alice Test has left No dues' in messages_to(league, cara)
+    assert 'Alice Test has left No dues' in messages_to(league, erin)
+
+    # Taking a strike back puts her back in the session
+    strike = league.session.exec(select(Strike).where(Strike.player_id == alice.player_id)).first()
+    assert league.call('DELETE', f'/strikes/{strike.strike_id}/', league.admin).status_code == 200
+    league.session.expire_all()
+    for match, opponent in ((this_week, bob), (next_week, cara), (voided_before, erin)):
+        back = get(match)
+        assert back.is_bye is False
+        assert {back.player1_id, back.player2_id} == {alice.player_id, opponent.player_id}
+        assert back.forfeited_by_player_id is None
+    assert get(this_week).incompleted is True  # still voided
+    assert get(voided_before).incompleted is True
+    assert get(next_week).incompleted is False
+    assert get(own_bye).deleted is False
+    assert league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json() == []
+    assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+
+
+def test_an_admins_third_strike_forfeits_too(setup):
+    league, alice, bob, match = setup
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+    subs = mismatch(league, match, alice, bob)
+    resolve(
+        league,
+        match,
+        submission_id=subs[bob.player_id]['submission_id'],
+        strike_player_ids=[alice.player_id],
+    )
+    forfeits = league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json()
+    assert [f['player_id'] for f in forfeits] == [alice.player_id]
+    # The match itself was played, so it stays as it is
+    assert league.session.get(Match, match.match_id).winner_id == bob.player_id

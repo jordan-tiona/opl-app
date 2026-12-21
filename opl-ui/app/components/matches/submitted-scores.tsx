@@ -1,7 +1,7 @@
 import { Button, Divider, Typography } from '@mui/material'
 import { useState } from 'react'
 
-import { type Match, type Player, useAuth } from '~/lib'
+import { isUnsettled, isVoidedByRule, type Match, type Player, useAuth } from '~/lib'
 import { useMatchSubmissions } from '~/lib/react-query'
 
 import { DisputeDialog } from './dispute-dialog'
@@ -22,11 +22,7 @@ export const SubmittedScores: React.FC<SubmittedScoresProps> = ({
 }) => {
     const { user } = useAuth()
     const [open, setOpen] = useState(false)
-    const enabled =
-        !!user?.is_admin &&
-        !match.completed &&
-        !!match.score_status &&
-        match.score_status !== 'confirmed'
+    const enabled = !!user?.is_admin && isUnsettled(match)
     const { data: submissions } = useMatchSubmissions(enabled ? match.match_id : 0)
 
     if (!enabled || !submissions?.length) {
@@ -36,12 +32,13 @@ export const SubmittedScores: React.FC<SubmittedScoresProps> = ({
     const entered = [player1, player2].filter((p) =>
         submissions.some((s) => s.submitted_by_player_id === p.player_id),
     )
-    const summary =
-        match.score_status === 'disputed'
-            ? "The players couldn't agree on the score."
-            : match.score_status === 'needs_review'
-              ? "The players' scores don't match yet."
-              : `Only ${entered[0]?.first_name} has entered a score.`
+    const summary = isVoidedByRule(match)
+        ? "Voided by the rules: the players disagreed on who won a game, and each got a strike. You can still use one player's score."
+        : match.score_status === 'disputed'
+          ? "The players couldn't agree on the score."
+          : match.score_status === 'needs_review'
+            ? "The players' scores don't match yet."
+            : `Only ${entered[0]?.first_name} has entered a score.`
 
     return (
         <>
@@ -52,7 +49,7 @@ export const SubmittedScores: React.FC<SubmittedScoresProps> = ({
                 {summary}
             </Typography>
             <Button size="small" sx={{ mt: 1 }} variant="contained" onClick={() => setOpen(true)}>
-                Settle Score
+                {isVoidedByRule(match) ? 'Review' : 'Settle Score'}
             </Button>
             <Divider sx={{ my: 2 }} />
             <DisputeDialog

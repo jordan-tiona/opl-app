@@ -49,6 +49,10 @@ export const useRemoveStrike = (): UseMutationResult<Strike, Error, number> => {
         mutationFn: (id: number) => api.strikes.remove(id),
         onSuccess: (strike) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.playerRecord(strike.player_id) })
+            // Under three strikes, a player who forfeited is back in the session
+            queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: ['scores'] })
+            queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
         },
     })
 }

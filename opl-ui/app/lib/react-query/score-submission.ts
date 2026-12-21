@@ -46,6 +46,8 @@ export const useResolveDispute = (): UseMutationResult<
             // Ratings, and each player's record of disputes and strikes
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: ['scores'] })
+            // A third strike forfeits the session
+            queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
         },
     })
 }

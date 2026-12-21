@@ -26,6 +26,7 @@ import type {
     MatchMessage,
     EmailPreference,
     DisputeResolution,
+    Forfeit,
     PlayerRecord,
     Strike,
 } from './types'
@@ -420,6 +421,9 @@ export const api = {
         },
 
         get: (id: number): Promise<Session> => fetchJson(`${API_BASE}/sessions/${id}/`),
+
+        /** The players who have forfeited the rest of the session */
+        forfeits: (id: number): Promise<Forfeit[]> => fetchJson(`${API_BASE}/sessions/${id}/forfeits/`),
 
         create: (data: SessionInput): Promise<Session> =>
             fetchJson(`${API_BASE}/sessions/`, {

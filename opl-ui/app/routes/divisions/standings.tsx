@@ -24,7 +24,15 @@ import { useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router'
 
 import { getCurrentSession, type Player, type PlayerScore, useAuth } from '~/lib'
-import { useDivisionPlayers, useDivisions, usePlayerDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
+import {
+    useDivisionPlayers,
+    useDivisions,
+    usePlayerDivisions,
+    usePlayers,
+    useScores,
+    useSessionForfeits,
+    useSessions,
+} from '~/lib/react-query'
 
 const getRankColor = (rank: number) => {
     switch (rank) {
@@ -110,7 +118,23 @@ const PlayerName: React.FC<{ player: Player; linked: boolean; bold: boolean; str
     )
 }
 
-const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean }> = ({ players, linked }) => (
+/** Out of the session for a third strike, so not eligible for the tournament */
+const ForfeitedChip: React.FC = () => (
+    <Chip
+        color="error"
+        label="Forfeited"
+        size="small"
+        sx={{ ml: 1, verticalAlign: 'middle' }}
+        title="Forfeited the rest of the session, and isn't eligible for the tournament"
+        variant="outlined"
+    />
+)
+
+const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean; forfeited: Set<number> }> = ({
+    players,
+    linked,
+    forfeited,
+}) => (
     <Stack spacing={1.5}>
         {players.map((player, index) => {
             const rank = index + 1
@@ -126,6 +150,7 @@ const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean }> 
                             <RankChip rank={rank} />
                             <Box sx={{ flex: 1, minWidth: 0 }}>
                                 <PlayerName stretch bold={rank <= 3} linked={linked} player={player} />
+                                {forfeited.has(player.player_id) && <ForfeitedChip />}
                             </Box>
                             <Typography color="secondary.main" fontWeight={600}>
                                 {player.stats.points} pts
@@ -156,12 +181,16 @@ const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean }> 
     </Stack>
 )
 
-const StandingsTable: React.FC<{ players: PlayerWithStats[]; isMobile: boolean; linked?: boolean }> = ({
-    players,
-    isMobile,
-    linked = false,
-}) => {
-    if (isMobile) {return <StandingsCards linked={linked} players={players} />}
+const StandingsTable: React.FC<{
+    players: PlayerWithStats[]
+    isMobile: boolean
+    linked?: boolean
+    sessionId: number
+}> = ({ players, isMobile, linked = false, sessionId }) => {
+    const { data: forfeits } = useSessionForfeits(sessionId)
+    const forfeited = new Set(forfeits?.map((f) => f.player_id))
+
+    if (isMobile) {return <StandingsCards forfeited={forfeited} linked={linked} players={players} />}
 
     return (
         <TableContainer component={Paper}>
@@ -192,6 +221,7 @@ const StandingsTable: React.FC<{ players: PlayerWithStats[]; isMobile: boolean; 
                                 </TableCell>
                                 <TableCell>
                                     <PlayerName bold={rank <= 3} linked={linked} player={player} />
+                                    {forfeited.has(player.player_id) && <ForfeitedChip />}
                                 </TableCell>
                                 <TableCell align="right">
                                     <Typography color="secondary.main" fontWeight={600}>
@@ -246,7 +276,7 @@ const SessionStandings: React.FC<{
                     <Typography color="text.secondary">No players in this division</Typography>
                 </Paper>
             ) : (
-                <StandingsTable linked isMobile={isMobile} players={sorted} />
+                <StandingsTable linked isMobile={isMobile} players={sorted} sessionId={sessionId} />
             )}
         </Box>
     )
@@ -375,7 +405,11 @@ export const StandingsPage: React.FC = () => {
                             {divisionMap.get(targetDivisionId) ?? ''} - {playerActiveSession.name}
                         </Typography>
                     )}
-                    <StandingsTable isMobile={isMobile} players={playerStandings} />
+                    <StandingsTable
+                        isMobile={isMobile}
+                        players={playerStandings}
+                        sessionId={playerActiveSession?.session_id ?? 0}
+                    />
                 </>
             )}
         </Box>

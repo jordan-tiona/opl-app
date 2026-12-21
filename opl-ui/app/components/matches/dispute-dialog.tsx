@@ -23,13 +23,14 @@ import {
     describeRecord,
     differingGames,
     formatMatchWeek,
+    isVoidedByRule,
     type GameInput,
     type Match,
     type MatchScoreSubmission,
     type Player,
     useSnackbar,
 } from '~/lib'
-import { usePlayerRecord, useResolveDispute } from '~/lib/react-query'
+import { usePlayerRecord, useRemoveStrike, useResolveDispute } from '~/lib/react-query'
 
 interface DisputeDialogProps {
     match: Match
@@ -60,6 +61,7 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
 }) => {
     const { showSnackbar } = useSnackbar()
     const resolve = useResolveDispute()
+    const removeStrike = useRemoveStrike()
     const { data: record1 } = usePlayerRecord(open ? player1.player_id : 0)
     const { data: record2 } = usePlayerRecord(open ? player2.player_id : 0)
     // A submission id, or VOID
@@ -87,6 +89,7 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
             games: submission ? (JSON.parse(submission.games_json) as GameInput[]) : [],
         }
     })
+    const voided = isVoidedByRule(match)
     const different =
         entries[0].submission && entries[1].submission
             ? differingGames(entries[0].games, entries[1].games)
@@ -104,6 +107,18 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
         setStrikes((prev) =>
             prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId],
         )
+
+    const handleRemoveStrike = async (strikeId: number) => {
+        try {
+            await removeStrike.mutateAsync(strikeId)
+            showSnackbar('Strike removed', 'success')
+        } catch (err) {
+            showSnackbar(
+                err instanceof Error ? err.message : 'Failed to remove the strike',
+                'error',
+            )
+        }
+    }
 
     const handleSettle = async () => {
         try {
@@ -132,6 +147,7 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
             <DialogTitle id="dispute-title">Settle the Score</DialogTitle>
             <DialogContent>
                 <Typography color="text.secondary" sx={{ mb: 2 }} variant="body2">
+                    {voided && 'Voided by the rules · '}
                     {formatMatchWeek(match.scheduled_date)} · Race to {match.race}
                     {different.length > 0 &&
                         ` · ${different.length} ${different.length === 1 ? 'game differs' : 'games differ'}`}
@@ -155,6 +171,26 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
                             ) : (
                                 <CircularProgress size={14} />
                             )}
+                            {record?.strikes
+                                .filter((s) => s.active && s.match_id === match.match_id)
+                                .map((strike) => (
+                                    <Box
+                                        key={strike.strike_id}
+                                        sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                                    >
+                                        <Typography color="error" variant="body2">
+                                            Has a strike from this match
+                                        </Typography>
+                                        <Button
+                                            color="error"
+                                            disabled={removeStrike.isPending}
+                                            size="small"
+                                            onClick={() => handleRemoveStrike(strike.strike_id)}
+                                        >
+                                            Remove
+                                        </Button>
+                                    </Box>
+                                ))}
                             <Box sx={{ mt: 1 }}>
                                 {submission ? (
                                     games.map((game, i) => (
@@ -201,7 +237,11 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
                         )}
                         <FormControlLabel
                             control={<Radio />}
-                            label="Void the match: no points or rating change for either player"
+                            label={
+                                voided
+                                    ? 'Keep it void: no points or rating change for either player'
+                                    : 'Void the match: no points or rating change for either player'
+                            }
                             value={VOID}
                         />
                     </RadioGroup>

@@ -30,3 +30,8 @@ class Match(SQLModel, table=True):
     mismatched_at: datetime | None = Field(default=None)
     # When it went to the admin, because the players didn't agree in time (UTC)
     disputed_at: datetime | None = Field(default=None)
+    # How a dispute was settled: "adjusted" (the closer score was used), "voided" (they
+    # disagreed on who won a game), or "admin"
+    dispute_outcome: str | None = Field(default=None)
+    # The player who forfeited the session, making this a bye for the other player
+    forfeited_by_player_id: int | None = Field(default=None, foreign_key="players.player_id")

@@ -26,6 +26,7 @@ import { useNavigate } from 'react-router'
 import { DRAWER_WIDTH } from '~/components/layout'
 import {
     clearScoreDraft,
+    DISPUTE_RULES,
     type GameInput,
     gameInputsToScores,
     type GameScore,
@@ -258,6 +259,16 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
 
         const status = submission?.my_submission?.status
 
+        if (match.incompleted) {
+            return (
+                <Alert icon={<WarningIcon />} severity="error">
+                    {match.dispute_outcome === 'voided'
+                        ? "This match was voided: you disagreed on who won a game, and it wasn't sorted out within 24 hours, so you each got a strike. If you think that's a mistake, message the league admin."
+                        : 'This match was marked as not played.'}
+                </Alert>
+            )
+        }
+
         // Confirmed
         if (match.score_status === 'confirmed') {
             return (
@@ -288,10 +299,22 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
             return (
                 <Box>
                     <Alert icon={<WarningIcon />} severity="warning" sx={{ mb: 2 }}>
-                        Your scores don't match {oppName}'s.
-                        {hoursLeft !== null && hoursLeft > 0
-                            ? ` Admin is notified in ${hoursLeft}h if not resolved.`
-                            : ' Admin has been notified.'}
+                        <Typography gutterBottom variant="body2">
+                            Your scores don't match {oppName}'s. Talk it over and fix yours if
+                            it's wrong.
+                        </Typography>
+                        <Typography variant="body2">
+                            {hoursLeft !== null && hoursLeft > 0
+                                ? `If it's not sorted out in ${hoursLeft}h:`
+                                : "It's being settled by the rules:"}
+                        </Typography>
+                        <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                            {DISPUTE_RULES.map((rule) => (
+                                <Typography component="li" key={rule} variant="body2">
+                                    {rule}
+                                </Typography>
+                            ))}
+                        </Box>
                     </Alert>
                     {renderComparisonTable()}
                     <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
@@ -345,6 +368,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         !isLoading &&
         match.score_status !== 'confirmed' &&
         match.score_status !== 'disputed' &&
+        !match.incompleted &&
         (submission?.my_submission?.status !== 'needs_review' || editing) &&
         (submission?.my_submission?.status !== 'pending' || editing)
 

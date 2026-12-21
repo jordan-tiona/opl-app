@@ -233,7 +233,7 @@ test.describe('admin settling a dispute', () => {
 
         const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
 
-        await expect(dialog.getByText(/1 game differs/)).toBeVisible()
+        await expect(dialog.getByText(/2 games differ/)).toBeVisible()
         await expect(dialog.getByText(/1 dispute · 0 fixed mismatches/).first()).toBeVisible()
         await dialog.getByRole('radio', { name: `Use ${p1.first_name}'s score` }).check()
         await dialog.getByRole('checkbox', { name: `Give ${p2.first_name} a strike` }).check()
@@ -251,6 +251,66 @@ test.describe('admin settling a dispute', () => {
         await record.getByRole('button', { name: 'Remove' }).click()
         await expect(record.getByText('Removed')).toBeVisible()
         await expect(record.getByText(/0 active strikes/)).toBeVisible()
+    })
+})
+
+test.describe('admin reviewing a match the rules voided', () => {
+    test.beforeEach(({ page }) => signIn(page, admin()))
+
+    test("restores one player's score and takes back the other's strike", async ({
+        page,
+        request,
+    }) => {
+        const [matches, players] = await Promise.all([
+            apiGet<Match[]>(request, admin(), '/matches/?start_date=2000-01-01&completed=false'),
+            apiGet<Player[]>(request, admin(), '/players/'),
+        ])
+        const match = matches.find((m) => m.dispute_outcome === 'voided')
+
+        if (!match) {
+            throw new Error('The seed data has no match voided by the rules')
+        }
+
+        const [p1, p2] = [match.player1_id, match.player2_id].map(
+            (id) => players.find((p) => p.player_id === id)!,
+        )
+
+        await page.goto('/dashboard')
+        await page
+            .locator('.MuiAccordion-root')
+            .filter({ hasText: `${p1.first_name} ${p1.last_name}` })
+            .filter({ hasText: 'Voided' })
+            .first()
+            .click()
+        await page.getByRole('button', { name: 'Review' }).click()
+
+        const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
+
+        await expect(dialog.getByText(/Voided by the rules/)).toBeVisible()
+        await expect(dialog.getByText('Has a strike from this match')).toHaveCount(2)
+        await dialog.getByRole('button', { name: 'Remove' }).first().click()
+        await expect(page.getByText('Strike removed')).toBeVisible()
+        await expect(dialog.getByText('Has a strike from this match')).toHaveCount(1)
+
+        await dialog.getByRole('radio', { name: `Use ${p1.first_name}'s score` }).check()
+        await dialog.getByRole('button', { name: 'Settle' }).click()
+        await expect(page.getByText('Score settled')).toBeVisible()
+
+        const settled = await apiGet<Match[]>(
+            request,
+            admin(),
+            `/matches/?match_id=${match.match_id}`,
+        )
+
+        expect(settled[0].incompleted).toBe(false)
+        expect(settled[0].score_status).toBe('confirmed')
+
+        await page.goto(`/players/${p1.player_id}`)
+        const record = page.locator('.MuiCard-root').filter({ hasText: 'Disputes and Strikes' })
+
+        await expect(record.getByText('0 active strikes', { exact: false })).toBeVisible()
+        await page.goto(`/players/${p2.player_id}`)
+        await expect(record.getByText(/1 active strike\b/)).toBeVisible()
     })
 })
 

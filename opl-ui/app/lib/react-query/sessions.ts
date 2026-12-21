@@ -6,7 +6,7 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api, type Session, type SessionInput, type SessionUpdateInput } from '~/lib'
+import { api, type Forfeit, type Session, type SessionInput, type SessionUpdateInput } from '~/lib'
 
 import { queryKeys } from './query-keys'
 
@@ -21,6 +21,15 @@ export const useSession = (id: number): UseQueryResult<Session> => {
     return useQuery({
         queryKey: queryKeys.session(id),
         queryFn: () => api.sessions.get(id),
+        enabled: !!id,
+    })
+}
+
+/** The players who have forfeited the rest of the session */
+export const useSessionForfeits = (id: number): UseQueryResult<Forfeit[]> => {
+    return useQuery({
+        queryKey: queryKeys.sessionForfeits(id),
+        queryFn: () => api.sessions.forfeits(id),
         enabled: !!id,
     })
 }
