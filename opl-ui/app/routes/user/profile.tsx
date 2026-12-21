@@ -232,7 +232,7 @@ export const ProfilePage: React.FC = () => {
                         <>
                             {profileCard}
                             <Typography sx={{ mb: 2 }} variant="h5">
-                                Up Next
+                                Upcoming
                             </Typography>
                             {upcomingList(currentMatches)}
                             {upcomingMatches.length > currentMatches.length && (
