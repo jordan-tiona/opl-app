@@ -31,10 +31,12 @@ import { useNavigate } from 'react-router'
 import { PaymentDialog } from '~/components/matches'
 import { MatchChatDialog } from '~/components/messages'
 import {
+    getMatchIcons,
     getMatchWeight,
-    isChatOpen,
-    isMatchWeek,
     type Match,
+    type MatchIcon,
+    type MatchIconColor,
+    type MatchIconName,
     type Payment,
     type Player,
     type Session,
@@ -45,7 +47,7 @@ import { lightBlue } from '~/theme'
 /** A couple of pixels bigger than MUI's small icons, so they're easier to tap. */
 const ICON_SIZE = 22
 
-const cloneIcon = (icon: ReactElement, color?: ChipColor) =>
+const cloneIcon = (icon: ReactElement, color?: MatchIconColor) =>
     cloneElement(icon as ReactElement<{ sx?: object; color?: string }>, { sx: { fontSize: ICON_SIZE }, color })
 
 /** How long a tapped status icon keeps its name showing. */
@@ -96,17 +98,16 @@ interface UpcomingMatchesProps {
     isLoading: boolean
 }
 
-type ChipColor = 'default' | 'info' | 'success' | 'warning' | 'error'
-
-/** One thing to show about a match: a status, a button, or a status you can tap. */
-interface MatchItem {
-    key: string
-    label: string
-    icon: ReactElement
-    color: ChipColor
-    onClick?: () => void
-    /** A red dot, for unread messages. */
-    dot?: boolean
+const ICONS: Record<MatchIconName, ReactElement> = {
+    chat: <ChatIcon />,
+    'score-pending': <ScheduleIcon />,
+    'scores-differ': <ErrorIcon />,
+    disputed: <ErrorIcon />,
+    'score-confirmed': <CheckCircleIcon />,
+    'enter-score': <EditIcon />,
+    'dues-paid': <PaidIcon />,
+    'payment-pending': <ScheduleIcon />,
+    'pay-dues': <PaymentsIcon />,
 }
 
 export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
@@ -138,48 +139,27 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
     const getSessionDues = (match: Match) =>
         sessions?.find((s) => s.session_id === match.session_id)?.dues ?? 10
 
-    const getItems = (match: Match): MatchItem[] => {
-        if (match.is_bye) {return []}
+    const getItems = (match: Match) =>
+        getMatchIcons(match, {
+            myPayment: getMyPayment(match.match_id),
+            dues: getSessionDues(match),
+            unread: chats?.some((c) => c.match_id === match.match_id && c.unread_count > 0),
+        })
 
-        const items: MatchItem[] = []
-        const myPayment = getMyPayment(match.match_id)
-        const status = match.score_status
-        const canScore = isMatchWeek(match.scheduled_date) && status !== 'confirmed' && status !== 'disputed'
-        const viewScore = () => navigate(`/score/${match.match_id}`)
-        const openPayment = () => setPaymentDialogMatch(match)
-
-        if (isChatOpen(match)) {
-            items.push({
-                key: 'chat',
-                label: 'Message',
-                icon: <ChatIcon />,
-                color: 'default',
-                onClick: () => setChatMatchId(match.match_id),
-                dot: chats?.some((c) => c.match_id === match.match_id && c.unread_count > 0),
-            })
+    const open = (match: Match, opens: MatchIcon['opens']) => {
+        if (opens === 'chat') {
+            return () => setChatMatchId(match.match_id)
         }
 
-        if (status === 'pending') {
-            items.push({ key: 'score', label: 'Score pending', icon: <ScheduleIcon />, color: 'info', onClick: viewScore })
-        } else if (status === 'needs_review') {
-            items.push({ key: 'score', label: "Scores don't match", icon: <ErrorIcon />, color: 'warning', onClick: viewScore })
-        } else if (status === 'disputed') {
-            items.push({ key: 'score', label: 'Disputed, admin notified', icon: <ErrorIcon />, color: 'error' })
-        } else if (status === 'confirmed') {
-            items.push({ key: 'score', label: 'Score confirmed', icon: <CheckCircleIcon />, color: 'success' })
-        } else if (canScore) {
-            items.push({ key: 'score', label: 'Enter score', icon: <EditIcon />, color: 'default', onClick: viewScore })
+        if (opens === 'score') {
+            return () => navigate(`/score/${match.match_id}`)
         }
 
-        if (myPayment?.status === 'confirmed') {
-            items.push({ key: 'pay', label: 'Dues paid', icon: <PaidIcon />, color: 'success', onClick: openPayment })
-        } else if (myPayment?.status === 'player_pending') {
-            items.push({ key: 'pay', label: 'Payment pending', icon: <ScheduleIcon />, color: 'warning', onClick: openPayment })
-        } else if (status === 'confirmed' && getSessionDues(match) > 0) {
-            items.push({ key: 'pay', label: 'Pay dues', icon: <PaymentsIcon />, color: 'success', onClick: openPayment })
+        if (opens === 'payment') {
+            return () => setPaymentDialogMatch(match)
         }
 
-        return items
+        return undefined
     }
 
     /**
@@ -190,21 +170,22 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
         <Stack alignItems="center" direction="row" gap={0.5}>
             {getItems(match).map((item) => {
                 const color = item.color === 'default' ? undefined : item.color
+                const onClick = open(match, item.opens)
                 const icon = (
                     <Badge color="error" invisible={!item.dot} variant="dot">
-                        {cloneIcon(item.icon, item.onClick ? undefined : color)}
+                        {cloneIcon(ICONS[item.name], onClick ? undefined : color)}
                     </Badge>
                 )
 
                 return (
-                    item.onClick ? (
-                        <Tooltip key={item.key} title={item.label}>
-                            <IconButton aria-label={item.label} color={color} size="small" onClick={item.onClick}>
+                    onClick ? (
+                        <Tooltip key={item.name} title={item.label}>
+                            <IconButton aria-label={item.label} color={color} size="small" onClick={onClick}>
                                 {icon}
                             </IconButton>
                         </Tooltip>
                     ) : (
-                        <StatusIcon key={item.key} label={item.label}>
+                        <StatusIcon key={item.name} label={item.label}>
                             {icon}
                         </StatusIcon>
                     )

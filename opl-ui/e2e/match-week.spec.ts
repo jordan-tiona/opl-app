@@ -1,0 +1,134 @@
+import type { Page } from '@playwright/test'
+
+import type { Match, Player } from '../app/lib'
+// Straight from the file: the ~/lib index also loads the browser-only modules
+import { formatMatchWeek, isMatchWeek } from '../app/lib/utils'
+
+import {
+    admin,
+    apiGet,
+    demoPlayer,
+    type E2EUser,
+    expect,
+    signIn,
+    test,
+    userForPlayer,
+} from './helpers'
+
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+
+// One match from start to finish: both players enter the score, both pay, and the admin
+// confirms the payments. Each step needs the one before it.
+test.describe.configure({ mode: 'serial' })
+test.use(PHONE)
+
+let match: Match
+let player: E2EUser
+let opponent: E2EUser
+let playerName: string
+let opponentName: string
+
+test.beforeAll(async ({ request }) => {
+    player = demoPlayer()
+    const matches = await apiGet<Match[]>(
+        request,
+        player,
+        `/matches/?player_id=${player.player_id}`,
+    )
+    const found = matches.find(
+        (m) => !m.is_bye && !m.completed && !m.score_status && isMatchWeek(m.scheduled_date),
+    )
+
+    if (!found) {
+        throw new Error('The seed data has no unscored match this week for the demo player')
+    }
+
+    match = found
+    const opponentId = match.player1_id === player.player_id ? match.player2_id! : match.player1_id
+    const players = await apiGet<Player[]>(request, player, '/players/')
+    const nameOf = (id: number) => {
+        const p = players.find((x) => x.player_id === id)!
+
+        return `${p.first_name} ${p.last_name}`
+    }
+
+    opponent = userForPlayer(opponentId)
+    playerName = nameOf(player.player_id!)
+    opponentName = nameOf(opponentId)
+})
+
+/** Enters a score where `winner` takes every game, then submits it. */
+const enterScore = async (page: Page, winner: string) => {
+    await page.goto(`/score/${match.match_id}`)
+    const submit = page.getByRole('button', { name: 'Submit Score' })
+
+    for (let game = 0; game < 10 && (await submit.isDisabled()); game++) {
+        await page.getByRole('button', { name: 'Add Game' }).click()
+        const more = page.getByRole('button', { name: `One ball more for ${winner}` }).nth(game)
+
+        while (await more.isEnabled()) {
+            await more.click()
+        }
+    }
+
+    await expect(submit).toBeEnabled()
+    await submit.click()
+}
+
+const payDues = async (page: Page, against: string) => {
+    await page.goto('/profile?tab=upcoming')
+    await page
+        .locator('.MuiCard-root')
+        .filter({ hasText: `vs. ${against}` })
+        .filter({ has: page.getByRole('button', { name: 'Pay dues' }) })
+        .getByRole('button', { name: 'Pay dues' })
+        .click()
+    const dialog = page.getByRole('dialog')
+
+    await expect(dialog.getByText(formatMatchWeek(match.scheduled_date))).toBeVisible()
+    await dialog.getByRole('button', { name: "I've Paid via CashApp" }).click()
+    await expect(dialog.getByText(/has been reported/)).toBeVisible()
+}
+
+test('the first player enters the score and waits', async ({ page }) => {
+    await signIn(page, player)
+    await enterScore(page, playerName)
+    await expect(page.getByText(`Score submitted — waiting for ${opponentName}`)).toBeVisible()
+})
+
+test('the opponent enters the same score, which confirms it', async ({ page }) => {
+    await signIn(page, opponent)
+    await page.goto(`/score/${match.match_id}`)
+    await expect(page.getByText(/has already submitted their score/)).toBeVisible()
+    await enterScore(page, playerName)
+    await expect(page.getByText('Score confirmed. You can now pay your dues.')).toBeVisible()
+})
+
+test('both players report their dues', async ({ page }) => {
+    await signIn(page, player)
+    await payDues(page, opponentName)
+    await signIn(page, opponent)
+    await payDues(page, playerName)
+})
+
+test('the admin confirms both payments, which completes the match', async ({ page, request }) => {
+    await signIn(page, admin())
+    await page.goto('/dashboard')
+
+    for (const [name, against] of [
+        [playerName, opponentName],
+        [opponentName, playerName],
+    ]) {
+        const row = page
+            .getByText(`${name} sent`)
+            .locator('xpath=ancestor::div[contains(@class, "MuiBox-root")][2]')
+            .filter({ hasText: `vs. ${against}` })
+
+        await row.getByRole('button', { name: 'Confirm' }).click()
+        await expect(row).toHaveCount(0)
+    }
+
+    const [done] = await apiGet<Match[]>(request, admin(), `/matches/?match_id=${match.match_id}`)
+
+    expect(done).toMatchObject({ completed: true, winner_id: player.player_id })
+})

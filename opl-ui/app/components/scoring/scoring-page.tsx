@@ -25,78 +25,28 @@ import { useNavigate } from 'react-router'
 
 import { DRAWER_WIDTH } from '~/components/layout'
 import {
+    clearScoreDraft,
     type GameInput,
+    gameInputsToScores,
+    type GameScore,
     getMatchWeight,
+    hoursUntilAdminNotified,
+    loadScoreDraft,
     type Match,
-    parseUtc,
     type Player,
+    saveScoreDraft,
+    scoresToGameInputs,
+    tallyGames,
     useSnackbar,
 } from '~/lib'
 import { useMatchScoreSubmission, useSubmitMatchScore } from '~/lib/react-query'
 
-import { GameStepper, type GameScore } from './game-stepper'
+import { GameStepper } from './game-stepper'
 
 interface ScoringPageProps {
     match: Match
     me: Player
     opponent: Player
-}
-
-function draftKey(matchId: number) {
-    return `scoring-draft-${matchId}`
-}
-
-function loadDraft(matchId: number): GameScore[] {
-    try {
-        const raw = localStorage.getItem(draftKey(matchId))
-        return raw ? JSON.parse(raw) : []
-    } catch {
-        return []
-    }
-}
-
-function saveDraft(matchId: number, games: GameScore[]) {
-    localStorage.setItem(draftKey(matchId), JSON.stringify(games))
-}
-
-function clearDraft(matchId: number) {
-    localStorage.removeItem(draftKey(matchId))
-}
-
-function gameInputsToScores(
-    games: GameInput[],
-    p1Id: number,
-    p1Weight: number,
-    p2Weight: number,
-): GameScore[] {
-    return games.map((g) => {
-        if (g.winner_id === p1Id) {
-            return { player1Score: p1Weight, player2Score: p2Weight - g.balls_remaining }
-        }
-        return { player1Score: p1Weight - g.balls_remaining, player2Score: p2Weight }
-    })
-}
-
-function scoresToGameInputs(
-    games: GameScore[],
-    p1Id: number,
-    p2Id: number,
-    p1Weight: number,
-    p2Weight: number,
-): GameInput[] {
-    return games.map((g) => {
-        if (g.player1Score === p1Weight) {
-            return { winner_id: p1Id, loser_id: p2Id, balls_remaining: p2Weight - g.player2Score }
-        }
-        return { winner_id: p2Id, loser_id: p1Id, balls_remaining: p1Weight - g.player1Score }
-    })
-}
-
-function isValidGame(g: GameScore, p1Weight: number, p2Weight: number): boolean {
-    return (
-        (g.player1Score === p1Weight && g.player2Score < p2Weight) ||
-        (g.player2Score === p2Weight && g.player1Score < p1Weight)
-    )
 }
 
 export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent }) => {
@@ -110,27 +60,24 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
     const [myP1Weight, myP2Weight] = getMatchWeight(me.rating, opponent.rating)
     const myWeight = myP1Weight
     const oppWeight = myP2Weight
-    const iAmP1 = me.player_id === match.player1_id
 
-    const [games, setGames] = useState<GameScore[]>(() => loadDraft(match.match_id))
+    const [games, setGames] = useState<GameScore[]>(() => loadScoreDraft(match.match_id))
     const [editing, setEditing] = useState(false)
 
     // Persist draft on every change
     useEffect(() => {
-        saveDraft(match.match_id, games)
+        saveScoreDraft(match.match_id, games)
     }, [games, match.match_id])
 
     const myName = `${me.first_name} ${me.last_name}`
     const oppName = `${opponent.first_name} ${opponent.last_name}`
 
     // Current tally
-    const myWins = games.filter((g) => isValidGame(g, myP1Weight, myP2Weight) && g.player1Score === myP1Weight).length
-    const oppWins = games.filter((g) => isValidGame(g, myP1Weight, myP2Weight) && g.player2Score === myP2Weight).length
-    const allValid = games.length > 0 && games.every((g) => isValidGame(g, myP1Weight, myP2Weight))
-    const matchComplete =
-        allValid &&
-        ((myWins === match.race && oppWins < match.race) ||
-            (oppWins === match.race && myWins < match.race))
+    const {
+        p1Wins: myWins,
+        p2Wins: oppWins,
+        complete: matchComplete,
+    } = tallyGames(games, myP1Weight, myP2Weight, match.race)
 
     const handleAddGame = () => {
         setGames((prev) => [...prev, { player1Score: 0, player2Score: 0 }])
@@ -154,7 +101,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         )
         try {
             await submitScore.mutateAsync({ matchId: match.match_id, games: gameInputs })
-            clearDraft(match.match_id)
+            clearScoreDraft(match.match_id)
             setEditing(false)
             showSnackbar('Score submitted', 'success')
         } catch (err) {
@@ -336,13 +283,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
 
         // Needs review — show comparison and allow resubmit
         if (status === 'needs_review' && !editing) {
-            const since = submission?.my_submission?.needs_review_since
-            const deadline = since
-                ? new Date(parseUtc(since).getTime() + 24 * 60 * 60 * 1000)
-                : null
-            const hoursLeft = deadline
-                ? Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / (60 * 60 * 1000)))
-                : null
+            const hoursLeft = hoursUntilAdminNotified(submission?.my_submission?.needs_review_since)
 
             return (
                 <Box>
