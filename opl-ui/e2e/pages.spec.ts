@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test'
+
 import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
 import { isAdminPath } from '../app/lib/access'
 import { recentMatches } from '../app/lib/division-matches'
@@ -34,11 +36,15 @@ test.describe('signed out', () => {
         })
     }
 
-    // The print page is outside the signed-in layout, so it checks for itself
+    // The print page is outside the signed-in layout, so it checks for itself. Signed-out
+    // visitors go to /login, which passes them on to the home page and its sign-in button.
     for (const path of [...signedInPaths, '/matches/print?match_id=1']) {
         test(`is sent from ${path} to sign in`, async ({ page }) => {
             await page.goto(path)
-            await expect(page).toHaveURL(/\/login$/)
+            await expect(
+                page.getByRole('heading', { name: 'Colorado Springs One Pocket League' }),
+            ).toBeVisible()
+            expect(new URL(page.url()).pathname).toBe('/')
         })
     }
 })
@@ -54,9 +60,35 @@ test.describe('player opening an admin page', () => {
     }
 })
 
+/** Whether the menu button is still at the top of the screen after scrolling to the bottom. */
+const expectBarStays = async (page: Page) => {
+    const menu = page.getByRole('button', { name: 'Open menu' })
+
+    await expect(menu).toBeInViewport()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+    await expect(menu).toBeInViewport()
+}
+
+test.describe('signed out on a phone', () => {
+    test.use(PHONE)
+
+    test('keeps the top bar on screen while scrolling', async ({ page }) => {
+        await page.goto('/about')
+        await expect(page.getByRole('heading', { name: 'About CSOPL' })).toBeVisible()
+        await expectBarStays(page)
+    })
+})
+
 test.describe('player on a phone', () => {
     test.use(PHONE)
     test.beforeEach(({ page }) => signIn(page, demoPlayer()))
+
+    test('keeps the top bar on screen while scrolling', async ({ page }) => {
+        await page.goto('/profile?tab=upcoming')
+        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
+        await expectBarStays(page)
+    })
 
     test('shows their profile in tabs', async ({ page }) => {
         await page.goto('/profile')
@@ -295,6 +327,46 @@ test.describe('admin settling a dispute', () => {
         await record.getByRole('button', { name: 'Remove' }).click()
         await expect(record.getByText('Removed')).toBeVisible()
         await expect(record.getByText(/0 active strikes/)).toBeVisible()
+    })
+})
+
+test.describe('admin on a phone', () => {
+    test.use(PHONE)
+    test.beforeEach(({ page }) => signIn(page, admin()))
+
+    test('jumps to a division in the standings without hiding it under the top bar', async ({
+        page,
+    }) => {
+        await page.goto('/standings')
+        const chips = page.locator('.MuiChip-clickable')
+
+        await expect(chips.nth(1)).toBeVisible()
+        const label = (await chips.last().textContent())!
+
+        await chips.last().click()
+
+        const heading = page.getByRole('heading', { name: label, exact: true })
+
+        await expect.poll(async () => (await heading.boundingBox())?.y ?? -1).toBeGreaterThan(0)
+        // Wait for the smooth scroll to stop
+        let last = -1
+
+        await expect
+            .poll(async () => {
+                const y = await page.evaluate(() => window.scrollY)
+                const settled = y === last
+
+                last = y
+
+                return settled
+            })
+            .toBe(true)
+        const bar = await page.getByRole('banner').boundingBox()
+        const nav = await chips.last().locator('..').boundingBox()
+        const box = await heading.boundingBox()
+
+        expect(box!.y).toBeGreaterThanOrEqual(Math.max(bar!.y + bar!.height, nav!.y + nav!.height))
+        await expect(page.getByRole('button', { name: 'Open menu' })).toBeInViewport()
     })
 })
 

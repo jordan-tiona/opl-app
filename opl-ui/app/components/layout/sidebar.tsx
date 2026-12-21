@@ -33,6 +33,8 @@ import { useAuth } from '~/lib'
 import { useMatchChats, useMessages } from '~/lib/react-query'
 
 export const DRAWER_WIDTH = 240
+/** The height of the app's top bar on phones, which stays at the top of the screen */
+export const MOBILE_BAR_HEIGHT = 48
 
 const adminNavItems = [
     { label: 'Home', path: '/', icon: <HomeIcon /> },

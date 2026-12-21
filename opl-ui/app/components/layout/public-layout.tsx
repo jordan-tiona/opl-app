@@ -291,12 +291,17 @@ export const PublicLayout: React.FC = () => {
             <AppBar
                 color="default"
                 elevation={1}
-                position="static"
+                position="sticky"
                 sx={{ bgcolor: 'primary.main' }}
             >
                 <Toolbar>
                     {isMobile && (
-                        <IconButton edge="start" sx={{ mr: 1 }} onClick={() => setMobileOpen(true)}>
+                        <IconButton
+                            aria-label="Open menu"
+                            edge="start"
+                            sx={{ mr: 1 }}
+                            onClick={() => setMobileOpen(true)}
+                        >
                             <MenuIcon />
                         </IconButton>
                     )}
