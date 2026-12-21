@@ -7,7 +7,7 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 
 ## Screenshots
 
-**Admin dashboard** — league-wide stats, session leaders, and top-rated players.
+**Admin dashboard** — league-wide stats, disputed scores, dues waiting to be confirmed, and session leaders.
 
 ![Admin dashboard](docs/screenshots/admin-dashboard.png)
 
@@ -15,11 +15,11 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 
 ![Match management](docs/screenshots/admin-matches.png)
 
-**Player profile** — rating history, record, and upcoming matches from the player's side.
+**Player profile** — the player's details, rating history, and record.
 
 ![Player profile](docs/screenshots/player-profile.png)
 
-**On a phone** — the whole app is built mobile-first, since players check their schedule and report scores at the pool hall, not at a desk. The player's match list, with game-by-game results and rating changes:
+**On a phone** — the whole app is built mobile-first, since matches are played wherever there's a nine-foot table, not at a desk. The player's completed matches, with game-by-game results, rating changes, and paid dues:
 
 <img src="docs/screenshots/player-matches-mobile.png" alt="Player match list on mobile" width="320">
 
