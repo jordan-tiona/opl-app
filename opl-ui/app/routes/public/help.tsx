@@ -250,7 +250,7 @@ export const HelpPage: React.FC = () => {
                         After you play, tap <strong>Enter score</strong> on that match. Tap{' '}
                         <strong>Add Game</strong> for each game, then use <strong>+</strong> and{' '}
                         <strong>−</strong> to set each player's ball count, which can go below zero
-                        for fouls. A game turns green when someone reaches their number. Once
+                        for fouls. A game turns green when someone reaches their weight. Once
                         someone has three games, tap <strong>Submit Score</strong>.
                     </Text>
                     <Screenshot
