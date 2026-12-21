@@ -261,3 +261,9 @@ fly secrets set --app csopl-demo-api \
 ./deploy.sh demo all
 ./seed-db.sh demo
 ```
+
+## License
+
+Copyright (c) 2026 Jordan Tiona. All rights reserved.
+
+The source is public so it can be read, but it is not open source: you may not use, copy, modify, deploy or run it without written permission. See [LICENSE](LICENSE). To ask about licensing, contact the repository owner through GitHub.
