@@ -113,7 +113,7 @@ export const LandingPage: React.FC = () => {
                     variant="body1"
                 >
                     You play one match a week, a race to three games, against someone in your
-                    division. By the end of the session, you've played everyone twice.
+                    division, all session long.
                 </Typography>
 
                 <Grid container spacing={4}>

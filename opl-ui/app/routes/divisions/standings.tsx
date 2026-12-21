@@ -48,22 +48,26 @@ const getRankColor = (rank: number) => {
 }
 
 interface PlayerWithStats extends Player {
-    stats: { wins: number; losses: number; points: number }
+    stats: { wins: number; losses: number; points: number; byes: number }
 }
+
+/** e.g. "5-3", or "5-3, 1 bye" */
+const formatRecord = ({ wins, losses, byes }: PlayerWithStats['stats']): string =>
+    `${wins}-${losses}` + (byes ? `, ${byes} ${byes === 1 ? 'bye' : 'byes'}` : '')
 
 /** Puts the division in standings order. Players who haven't played yet go last, by rating. */
 const buildSortedStandings = (players: Player[], scores: PlayerScore[]): PlayerWithStats[] => {
     const playersById = new Map(players.map((p) => [p.player_id, p]))
-    const played = scores.flatMap(({ player_id, score, wins, losses }) => {
+    const played = scores.flatMap(({ player_id, score, wins, losses, byes }) => {
         const player = playersById.get(player_id)
 
-        return player ? [{ ...player, stats: { wins, losses, points: score } }] : []
+        return player ? [{ ...player, stats: { wins, losses, points: score, byes } }] : []
     })
     const playedIds = new Set(scores.map((s) => s.player_id))
     const notPlayed = players
         .filter((p) => !playedIds.has(p.player_id))
         .sort((a, b) => b.rating - a.rating)
-        .map((p) => ({ ...p, stats: { wins: 0, losses: 0, points: 0 } }))
+        .map((p) => ({ ...p, stats: { wins: 0, losses: 0, points: 0, byes: 0 } }))
 
     return [...played, ...notPlayed]
 }
@@ -165,7 +169,7 @@ const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean; fo
                             }}
                         >
                             <Typography color="text.secondary" variant="body2">
-                                {player.stats.wins}-{player.stats.losses}
+                                {formatRecord(player.stats)}
                             </Typography>
                             <Typography color="text.secondary" variant="body2">
                                 Rating: {player.rating}
@@ -230,7 +234,7 @@ const StandingsTable: React.FC<{
                                 </TableCell>
                                 <TableCell align="right">
                                     <Typography variant="body2">
-                                        {player.stats.wins}-{player.stats.losses}
+                                        {formatRecord(player.stats)}
                                     </Typography>
                                 </TableCell>
                                 <TableCell align="right">

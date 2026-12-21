@@ -6,7 +6,7 @@ A handicapped one-pocket league in Colorado Springs. You play one weighted match
 | **Match** | Race to three, [BCA one-pocket rules](https://www.billiards.com/blogs/articles/official-bca-one-pocket-rules) |
 | **Schedule** | One match a week, any day Monday to Sunday. No league night. |
 | **Weight** | Set by the rating gap, from 8–8 to 12–4 |
-| **Session** | Everyone in your division, twice |
+| **Session** | Weekly matches against the players in your division |
 | **Dues** | $10 a match, all of it into the prize pool |
 | **Tournament** | Top four in each division, double elimination |
 
@@ -33,6 +33,8 @@ Divisions run around ten players, and an odd number means byes. A match is worth
 |3–0|3 points|0 points|
 |3–1|2 points|0 points|
 |3–2|2 points|1 point|
+
+A bye is worth your average points per match, rounded to the nearest point. It's worked out from your matches so far, so it moves with your average through the session.
 
 Ties go to the better match record, then head-to-head, then whoever got there first.
 
