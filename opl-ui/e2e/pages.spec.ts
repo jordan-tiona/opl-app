@@ -36,11 +36,15 @@ test.describe('signed out', () => {
         })
     }
 
-    // The print page is outside the signed-in layout, so it checks for itself
+    // The print page is outside the signed-in layout, so it checks for itself. Signed-out
+    // visitors go to /login, which passes them on to the home page and its sign-in button.
     for (const path of [...signedInPaths, '/matches/print?match_id=1']) {
         test(`is sent from ${path} to sign in`, async ({ page }) => {
             await page.goto(path)
-            await expect(page).toHaveURL(/\/login$/)
+            await expect(
+                page.getByRole('heading', { name: 'Colorado Springs One Pocket League' }),
+            ).toBeVisible()
+            expect(new URL(page.url()).pathname).toBe('/')
         })
     }
 })
