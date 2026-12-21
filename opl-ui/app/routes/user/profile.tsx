@@ -42,7 +42,7 @@ export const ProfilePage: React.FC = () => {
         player_id: effectivePlayerId || undefined,
     })
     const { data: games } = useGames({ player_id: effectivePlayerId || undefined })
-    const { data: payments } = usePlayerPayments(user?.player_id ?? 0)
+    const { data: payments } = usePlayerPayments(effectivePlayerId)
     const { data: sessions } = useSessions()
     // Build rating history from games
     const ratingHistory = useMemo(() => {
@@ -127,13 +127,13 @@ export const ProfilePage: React.FC = () => {
         <Box>
             {impersonateId && (
                 <Alert
-                    severity="info"
-                    sx={{ mb: 2 }}
                     action={
                         <Button color="inherit" size="small" onClick={() => navigate(`/players/${impersonateId}`)}>
                             Exit
                         </Button>
                     }
+                    severity="info"
+                    sx={{ mb: 2 }}
                 >
                     Viewing as {player.first_name} {player.last_name}
                 </Alert>
@@ -170,6 +170,7 @@ export const ProfilePage: React.FC = () => {
             <CompletedMatches
                 isLoading={matchesLoading}
                 matches={completedMatches}
+                payments={payments}
                 player={player}
                 players={players}
             />
