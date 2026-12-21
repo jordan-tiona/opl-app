@@ -6,14 +6,20 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, or_
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Field, Session, SQLModel, select
 
 from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.scoring import get_started_matches, is_match_week, match_week_bounds, refresh_upcoming_matches
 from services.conduct import give_strike
+from services.scoring import (
+    get_started_matches,
+    is_match_week,
+    match_week_bounds,
+    refresh_upcoming_matches,
+    week_has_started,
+)
 from services.standings import get_standings
 
 
@@ -29,6 +35,8 @@ class GameInput(SQLModel):
 class ScheduleInput(SQLModel):
     session_id: int
     start_date: datetime
+    # How many weeks the session lasts. Without it, double decides: two full round robins or one.
+    weeks: int | None = Field(default=None, ge=1, le=52)
     double: bool = True
     race: int = 3
 
@@ -39,6 +47,9 @@ class PlayerScore(SQLModel):
     # Matches, not games
     wins: int
     losses: int
+    # Byes so far, and the points they added to score
+    byes: int = 0
+    bye_points: int = 0
 
 
 router = APIRouter(
@@ -87,12 +98,14 @@ def get_scores(
     session: Session = Depends(get_session),
     _user: User = Depends(get_current_user),
 ):
-    """Get everyone who has played a match in the session, in standings order."""
-    query = select(Match).where(Match.session_id == session_id, Match.completed, Match.deleted == False)  # noqa: E712
+    """Get everyone who has played a match or had a bye in the session, in standings order."""
+    query = select(Match).where(Match.session_id == session_id, Match.deleted == False)  # noqa: E712
     if division_id is not None:
         query = query.where(Match.division_id == division_id)
-    matches = session.exec(query).all()
-    return get_standings(session, matches)
+    matches = session.exec(query.where(Match.completed)).all()
+    # A bye counts from the start of its week
+    byes = [m for m in session.exec(query.where(Match.is_bye)) if week_has_started(m.scheduled_date)]
+    return get_standings(session, matches, byes)
 
 
 @router.post("/schedule-round-robin/", response_model=list[Match])
@@ -160,7 +173,7 @@ def schedule_round_robin(
             # Snap to the correct day of week within the start week
             monday = body.start_date - timedelta(days=body.start_date.weekday())
             div_start_date = monday + timedelta(days=division.day_of_week)
-        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, double=body.double, is_weekly=is_weekly, race=body.race)
+        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, weeks=body.weeks, double=body.double, is_weekly=is_weekly, race=body.race)
         all_matches.extend(matches)
 
     if not all_matches:

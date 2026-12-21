@@ -27,7 +27,7 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 
 **For admins**
 - Add players and group them into divisions
-- Create sessions with an auto-generated double round-robin schedule
+- Create sessions with an auto-generated round-robin schedule, set by the number of weeks
 - Review and correct match scores, and manage league-wide messaging
 - Get new sign-ups from the public join form and feedback from the contact form
 

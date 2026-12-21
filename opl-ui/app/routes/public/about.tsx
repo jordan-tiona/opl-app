@@ -95,7 +95,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
     },
     { label: 'Schedule', value: 'One match a week, any day Monday to Sunday. No league night.' },
     { label: 'Weight', value: 'Set by the rating gap, from 8–8 to 12–4' },
-    { label: 'Session', value: 'Everyone in your division, twice' },
+    { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, all of it into the prize pool' },
     { label: 'Tournament', value: 'Top four in each division, double elimination' },
 ]
@@ -148,6 +148,11 @@ export const AboutPage: React.FC = () => {
                         worth up to three points:
                     </Text>
                     <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
+                    <Text>
+                        A bye is worth your average points per match, rounded to the nearest point.
+                        It's worked out from your matches so far, so it moves with your average
+                        through the session.
+                    </Text>
                     <Text>
                         Ties go to the better match record, then head-to-head, then whoever got there
                         first.

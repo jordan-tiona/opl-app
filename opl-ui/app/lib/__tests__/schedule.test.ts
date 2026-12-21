@@ -1,0 +1,41 @@
+import { describeSchedule, planSchedule } from '~/lib'
+
+describe('planSchedule', () => {
+    it('plays part of the field when the session is short', () => {
+        expect(planSchedule(20, 16)).toEqual({
+            cycleWeeks: 19,
+            fullCycles: 0,
+            extraWeeks: 16,
+            minMatches: 16,
+            maxMatches: 16,
+        })
+    })
+
+    it('gives some players of an odd division a bye', () => {
+        expect(planSchedule(19, 16)).toMatchObject({ minMatches: 15, maxMatches: 16 })
+    })
+
+    it('gives everyone the same byes when the cycles come out even', () => {
+        expect(planSchedule(9, 18)).toMatchObject({ fullCycles: 2, minMatches: 16, maxMatches: 16 })
+    })
+
+    it('adds rematch weeks past a full cycle', () => {
+        expect(planSchedule(10, 16)).toMatchObject({ cycleWeeks: 9, fullCycles: 1, extraWeeks: 7 })
+    })
+})
+
+describe('describeSchedule', () => {
+    it.each([
+        [20, 16, '16 matches each, no rematches (everyone once takes 19 weeks)'],
+        [19, 16, '15–16 matches each, with byes, no rematches (everyone once takes 19 weeks)'],
+        [10, 9, '9 matches each: everyone once'],
+        [10, 16, '16 matches each: everyone once, then 7 weeks of rematches'],
+        [10, 18, '18 matches each: everyone twice'],
+        [11, 23, '20–21 matches each, with byes: everyone twice, then 1 week of rematches'],
+        [4, 16, '16 matches each: everyone 5 times, then 1 week of rematches'],
+        [1, 16, 'Not enough players to schedule'],
+        [10, 0, 'No matches'],
+    ])('%i players over %i weeks', (players, weeks, text) => {
+        expect(describeSchedule(players, weeks)).toBe(text)
+    })
+})

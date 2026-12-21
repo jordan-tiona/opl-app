@@ -133,9 +133,85 @@ def test_getting_there_first_ignores_when_dues_were_confirmed(league, play):
 def test_standings_include_records_and_players_without_points(league, play):
     alice, bob = league.player('Alice'), league.player('Bob')
     play(alice, bob, 0)
-    league.match(alice, None, completed=True)  # a bye isn't a win
+    league.match(alice, None, completed=True)  # a bye isn't a win, but earns points
     url = f'/matches/scores/?session_id={league.free.session_id}'
     assert league.call('GET', url, league.admin).json() == [
-        {'player_id': alice.player_id, 'score': 3, 'wins': 1, 'losses': 0},
-        {'player_id': bob.player_id, 'score': 0, 'wins': 0, 'losses': 1},
+        {
+            'player_id': alice.player_id,
+            'score': 6,
+            'wins': 1,
+            'losses': 0,
+            'byes': 1,
+            'bye_points': 3,
+        },
+        {
+            'player_id': bob.player_id,
+            'score': 0,
+            'wins': 0,
+            'losses': 1,
+            'byes': 0,
+            'bye_points': 0,
+        },
     ]
+
+
+def standing(league, player):
+    url = f'/matches/scores/?session_id={league.free.session_id}'
+    return next(
+        s
+        for s in league.call('GET', url, league.admin).json()
+        if s['player_id'] == player.player_id
+    )
+
+
+def test_a_bye_is_worth_your_average_to_the_nearest_point(league, play):
+    alice, bob, cara = league.player('Alice'), league.player('Bob'), league.player('Cara')
+    league.match(alice, None)
+    play(alice, bob, 0)  # 3 points
+    play(bob, alice, 0)  # 0 points: 1.5 a match rounds up to 2
+    assert standing(league, alice) == {
+        'player_id': alice.player_id,
+        'score': 5,
+        'wins': 1,
+        'losses': 1,
+        'byes': 1,
+        'bye_points': 2,
+    }
+
+    play(alice, cara, 2)  # 2 points: 5 from 3 matches, 1.67, rounds to 2
+    assert standing(league, alice)['bye_points'] == 2
+    play(cara, alice, 0)  # 0 points: 5 from 4 matches, 1.25, rounds to 1
+    assert standing(league, alice)['bye_points'] == 1
+    assert standing(league, alice)['score'] == 6
+
+
+def test_each_bye_counts(league, play):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    play(alice, bob, 1)  # 2 points
+    league.match(alice, None)
+    league.match(alice, None, scheduled_date=datetime.now() - timedelta(weeks=1))
+    assert standing(league, alice) == {
+        'player_id': alice.player_id,
+        'score': 6,
+        'wins': 1,
+        'losses': 0,
+        'byes': 2,
+        'bye_points': 4,
+    }
+
+
+def test_a_bye_before_any_match_is_worth_nothing_yet(league):
+    alice = league.player('Alice')
+    league.match(alice, None)
+    assert standing(league, alice)['score'] == 0
+
+
+def test_next_weeks_bye_does_not_count_yet(league, play):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    play(alice, bob, 0)
+    league.match(alice, None, scheduled_date=datetime.now() + timedelta(weeks=1))
+    deleted = league.match(alice, None)
+    deleted.deleted = True
+    league.session.add(deleted)
+    league.session.commit()
+    assert standing(league, alice)['byes'] == 0
