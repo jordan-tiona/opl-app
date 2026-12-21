@@ -6,7 +6,14 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api, type Division, type Player, type PlayerInput } from '~/lib'
+import {
+    api,
+    type Division,
+    type Player,
+    type PlayerInput,
+    type PlayerRecord,
+    type Strike,
+} from '~/lib'
 
 import { queryKeys } from './query-keys'
 
@@ -22,6 +29,27 @@ export const usePlayer = (id: number): UseQueryResult<Player> => {
         queryKey: queryKeys.player(id),
         queryFn: () => api.players.get(id),
         enabled: !!id,
+    })
+}
+
+/** The player's score mismatches, disputes and strikes. Admins only. */
+export const usePlayerRecord = (id: number): UseQueryResult<PlayerRecord> => {
+    return useQuery({
+        queryKey: queryKeys.playerRecord(id),
+        queryFn: () => api.players.record(id),
+        enabled: !!id,
+    })
+}
+
+/** Takes a strike back. It stays on the record, marked as removed. */
+export const useRemoveStrike = (): UseMutationResult<Strike, Error, number> => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: (id: number) => api.strikes.remove(id),
+        onSuccess: (strike) => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.playerRecord(strike.player_id) })
+        },
     })
 }
 

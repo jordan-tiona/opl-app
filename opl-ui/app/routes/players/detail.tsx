@@ -25,6 +25,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { DeleteConfirmDialog } from '~/components/common'
 import { MatchAccordion, MatchCard } from '~/components/matches'
+import { PlayerRecordCard } from '~/components/players'
 import { backTo, type Player, useAuth, useBack } from '~/lib'
 import {
     useAddPlayerToDivision,
@@ -398,6 +399,8 @@ export const PlayerDetailPage: React.FC = () => {
                     </Box>
                 </CardContent>
             </Card>
+
+            {user?.is_admin && <PlayerRecordCard playerId={playerId} />}
 
             <Typography sx={{ mb: 2 }} variant="h5">
                 Matches

@@ -24,5 +24,9 @@ class Match(SQLModel, table=True):
     winner_id: int | None = Field(default=None, foreign_key="players.player_id")
     loser_id: int | None = Field(default=None, foreign_key="players.player_id")
     deleted: bool = Field(default=False)
-    # "pending" | "confirmed" | "disputed" | None
+    # "pending" | "confirmed" | "needs_review" | "disputed" | None
     score_status: str | None = Field(default=None)
+    # When the players' scores first didn't match (UTC)
+    mismatched_at: datetime | None = Field(default=None)
+    # When it went to the admin, because the players didn't agree in time (UTC)
+    disputed_at: datetime | None = Field(default=None)

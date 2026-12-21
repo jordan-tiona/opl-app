@@ -185,6 +185,7 @@ async def escalate_score_mismatches() -> None:
                 session.add(sub)
 
             db_match.score_status = "disputed"
+            db_match.disputed_at = datetime.utcnow()
             session.add(db_match)
 
             if admin_user:

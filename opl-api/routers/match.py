@@ -13,6 +13,7 @@ from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
 from services.scoring import get_started_matches, is_match_week, match_week_bounds, refresh_upcoming_matches
+from services.conduct import give_strike
 from services.standings import get_standings
 
 
@@ -470,6 +471,65 @@ def accept_score_submission(
     _admin: User = Depends(require_admin),
 ):
     """Confirm one player's scores. The match then waits for dues as usual."""
+    db_match = _lock_unsettled_match(session, match_id)
+    _accept_submission(session, db_match, submission_id)
+    session.commit()
+    session.refresh(db_match)
+    return db_match
+
+
+class DisputeResolution(SQLModel):
+    # The player's score to use, or None to void the match
+    submission_id: int | None = None
+    # Players to give a strike, if it looks like one of them cheated
+    strike_player_ids: list[int] = []
+
+
+@router.post("/{match_id}/resolve/", response_model=Match)
+def resolve_dispute(
+    match_id: int,
+    body: DisputeResolution,
+    session: Session = Depends(get_session),
+    admin: User = Depends(require_admin),
+):
+    """Settle a score the players couldn't agree on: use one player's score or void the match,
+    and give either player a strike."""
+    db_match = _lock_unsettled_match(session, match_id)
+    if not set(body.strike_player_ids) <= {db_match.player1_id, db_match.player2_id}:
+        raise HTTPException(status_code=400, detail="Only the match's players can get a strike")
+
+    if body.submission_id is not None:
+        _accept_submission(session, db_match, body.submission_id)
+    else:
+        for submission in session.exec(
+            select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
+        ):
+            submission.status = "rejected"
+            session.add(submission)
+        db_match.score_status = None
+        db_match.incompleted = True
+
+    # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet
+    if db_match.mismatched_at is not None and db_match.disputed_at is None:
+        db_match.disputed_at = datetime.utcnow()
+    session.add(db_match)
+
+    for player_id in set(body.strike_player_ids):
+        give_strike(
+            session,
+            player_id,
+            reason=f"Score dispute in match #{match_id}",
+            match_id=match_id,
+            by_user_id=admin.user_id,
+        )
+
+    session.commit()
+    session.refresh(db_match)
+    return db_match
+
+
+def _lock_unsettled_match(session: Session, match_id: int) -> Match:
+    """The match, locked for update, if it doesn't have a confirmed score yet."""
     db_match = session.exec(
         select(Match).where(Match.match_id == match_id).with_for_update()
     ).first()
@@ -477,9 +537,13 @@ def accept_score_submission(
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.completed or db_match.score_status == "confirmed":
         raise HTTPException(status_code=400, detail="This match already has a confirmed score")
+    return db_match
 
+
+def _accept_submission(session: Session, db_match: Match, submission_id: int) -> None:
+    """Confirm one player's scores and reject the other's. The match then waits for dues."""
     submissions = session.exec(
-        select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
+        select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == db_match.match_id)
     ).all()
     if submission_id not in {s.submission_id for s in submissions}:
         raise HTTPException(status_code=404, detail="Score not found. It may have been resubmitted.")
@@ -492,10 +556,6 @@ def accept_score_submission(
     db_match.incompleted = False
     session.add(db_match)
     _complete_if_dues_settled(db_match, session)
-
-    session.commit()
-    session.refresh(db_match)
-    return db_match
 
 
 def _complete_if_dues_settled(db_match: Match, session: Session) -> None:
@@ -532,6 +592,8 @@ def submit_match_score(
         raise HTTPException(status_code=403, detail="You are not a participant in this match")
     if db_match.score_status in ("confirmed", "disputed"):
         raise HTTPException(status_code=400, detail=f"Score is already {db_match.score_status}")
+    if db_match.incompleted:
+        raise HTTPException(status_code=400, detail="This match was marked as not played")
 
     # Enforce scoring window: Mon–Sun of the match week
     if not is_match_week(db_match.scheduled_date):
@@ -596,6 +658,8 @@ def submit_match_score(
         if db_match.score_status != "needs_review":
             _email_score_mismatch(db_match, session, background_tasks)
         db_match.score_status = "needs_review"
+        if db_match.mismatched_at is None:
+            db_match.mismatched_at = review_time
         session.add(opp_sub)
         session.add(db_match)
         _notify_score_mismatch(db_match, session)

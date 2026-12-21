@@ -204,6 +204,56 @@ test.describe('admin', () => {
     })
 })
 
+test.describe('admin settling a dispute', () => {
+    test.beforeEach(({ page }) => signIn(page, admin()))
+
+    test("uses one player's score and gives the other a strike", async ({ page, request }) => {
+        const [matches, players] = await Promise.all([
+            apiGet<Match[]>(request, admin(), '/matches/?start_date=2000-01-01&completed=false'),
+            apiGet<Player[]>(request, admin(), '/players/'),
+        ])
+        const match = matches.find((m) => m.score_status === 'disputed')
+
+        if (!match) {
+            throw new Error('The seed data has no disputed match')
+        }
+
+        const [p1, p2] = [match.player1_id, match.player2_id].map(
+            (id) => players.find((p) => p.player_id === id)!,
+        )
+
+        await page.goto('/dashboard')
+        await page
+            .locator('.MuiAccordion-root')
+            .filter({ hasText: `${p1.first_name} ${p1.last_name}` })
+            .filter({ hasText: `${p2.first_name} ${p2.last_name}` })
+            .first()
+            .click()
+        await page.getByRole('button', { name: 'Settle Score' }).click()
+
+        const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
+
+        await expect(dialog.getByText(/1 game differs/)).toBeVisible()
+        await expect(dialog.getByText(/1 dispute · 0 fixed mismatches/).first()).toBeVisible()
+        await dialog.getByRole('radio', { name: `Use ${p1.first_name}'s score` }).check()
+        await dialog.getByRole('checkbox', { name: `Give ${p2.first_name} a strike` }).check()
+        await dialog.getByRole('button', { name: 'Settle' }).click()
+        await expect(page.getByText('Score settled')).toBeVisible()
+        await expect(dialog).toBeHidden()
+
+        await page.goto(`/players/${p2.player_id}`)
+        const record = page.locator('.MuiCard-root').filter({ hasText: 'Disputes and Strikes' })
+
+        await expect(
+            record.getByText(/1 dispute · 0 fixed mismatches · 1 active strike/),
+        ).toBeVisible()
+        await expect(record.getByText(`Score dispute in match #${match.match_id}`)).toBeVisible()
+        await record.getByRole('button', { name: 'Remove' }).click()
+        await expect(record.getByText('Removed')).toBeVisible()
+        await expect(record.getByText(/0 active strikes/)).toBeVisible()
+    })
+})
+
 test.describe('new player on a phone', () => {
     test.use(PHONE)
 

@@ -117,6 +117,7 @@ describe('match week', () => {
         expect(label({ score_status: 'confirmed' }, 22)).toBe('Awaiting Dues')
         expect(label({ score_status: 'disputed', completed: true })).toBe('Completed')
         expect(label({ incompleted: true })).toBe('Not Played')
+        expect(label({ incompleted: true, disputed_at: '2026-12-16T12:00:00' })).toBe('Voided')
         expect(label({ is_bye: true })).toBe('Bye')
     })
 })

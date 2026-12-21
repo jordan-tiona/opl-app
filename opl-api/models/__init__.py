@@ -7,6 +7,7 @@ from models.payment import Payment
 from models.player import Player
 from models.score_submission import MatchScoreSubmission, ScoreSubmissionResponse
 from models.session import Session, SessionDivision, SessionResponse
+from models.strike import STRIKE_LIFETIME, PlayerRecord, Strike, StrikeResponse
 from models.user import User
 
 __all__ = [
@@ -24,5 +25,9 @@ __all__ = [
     "Session",
     "SessionDivision",
     "SessionResponse",
+    "STRIKE_LIFETIME",
+    "PlayerRecord",
+    "Strike",
+    "StrikeResponse",
     "User",
 ]

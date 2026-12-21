@@ -313,16 +313,19 @@ def play_session():
             report_payment(session, my_last, test_player.player_id, "cashapp")
             report_payment(session, my_last, opponent_id, "venmo", confirmed=True)
 
-        # One player remembers the first game differently
+        # One player remembers the first game differently, and after a day it went to the admin
         p1, p2 = players[disputed.player1_id], players[disputed.player2_id]
         games = play_match(disputed, p1, p2, skills)
         other_games = [{**games[0], "balls_remaining": games[0]["balls_remaining"] % 4 + 1}, *games[1:]]
+        mismatched_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=30)
         submit_scores(
             session, disputed, games, other_games,
-            status="needs_review",
-            needs_review_since=datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=30),
+            status="disputed",
+            needs_review_since=mismatched_at,
         )
-        disputed.score_status = "needs_review"
+        disputed.score_status = "disputed"
+        disputed.mismatched_at = mismatched_at
+        disputed.disputed_at = mismatched_at + timedelta(hours=24)
         add_chat(session, disputed, p1.player_id, [
             "I think you put the wrong score in for the first game",
             "Pretty sure mine is right, I wrote it down",
