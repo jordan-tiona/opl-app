@@ -25,6 +25,18 @@ def test_matches_fall_on_the_divisions_night(league):
     assert {d.weekday() for d in dates} == {1}
 
 
+def test_weeks_sets_the_session_length(league):
+    for name in ('Alice', 'Bob', 'Cara', 'Dan'):
+        league.player(name)
+    response = schedule(league, weeks=5)
+    assert response.status_code == 200
+    assert len({m['scheduled_date'] for m in response.json()}) == 5
+    assert len(response.json()) == 10
+
+    assert schedule(league, weeks=0).status_code == 422
+    assert schedule(league, weeks=53).status_code == 422
+
+
 def test_rescheduling_replaces_unplayed_matches_only(league):
     players = [league.player(name) for name in ('Alice', 'Bob', 'Cara', 'Dan')]
     schedule(league)

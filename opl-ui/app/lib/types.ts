@@ -102,6 +102,8 @@ export interface GameInput {
 export interface ScheduleInput {
     session_id: number
     start_date: string
+    /** How many weeks the session lasts */
+    weeks?: number
     double?: boolean
     race?: number
 }

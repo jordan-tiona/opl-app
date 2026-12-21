@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, or_
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Field, Session, SQLModel, select
 
 from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
@@ -28,6 +28,8 @@ class GameInput(SQLModel):
 class ScheduleInput(SQLModel):
     session_id: int
     start_date: datetime
+    # How many weeks the session lasts. Without it, double decides: two full round robins or one.
+    weeks: int | None = Field(default=None, ge=1, le=52)
     double: bool = True
     race: int = 3
 
@@ -159,7 +161,7 @@ def schedule_round_robin(
             # Snap to the correct day of week within the start week
             monday = body.start_date - timedelta(days=body.start_date.weekday())
             div_start_date = monday + timedelta(days=division.day_of_week)
-        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, double=body.double, is_weekly=is_weekly, race=body.race)
+        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, weeks=body.weeks, double=body.double, is_weekly=is_weekly, race=body.race)
         all_matches.extend(matches)
 
     if not all_matches:
