@@ -329,6 +329,12 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
 
     forfeits = league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json()
     assert [f['player_id'] for f in forfeits] == [alice.player_id]
+    # Byes from weeks that have started count in the standings; next week's doesn't yet
+    scores = league.call('GET', f'/matches/scores/?session_id={league.free.session_id}', bob).json()
+    byes = {s['player_id']: s['byes'] for s in scores}
+    assert byes.get(bob.player_id) == 1
+    assert byes.get(erin.player_id) == 1
+    assert cara.player_id not in byes
     assert 'You have forfeited the rest of No dues' in messages_to(league, alice)
     assert 'Alice Test has left No dues' in messages_to(league, cara)
     assert 'Alice Test has left No dues' in messages_to(league, erin)
