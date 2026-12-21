@@ -14,6 +14,7 @@ import {
     useTheme,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 
 import {
     type CompletionFilter,
@@ -21,7 +22,7 @@ import {
     MatchCard,
     MatchFilters,
 } from '~/components/matches'
-import { isPastDue, type Player, toLocalDateString } from '~/lib'
+import { isPastDue, type Player, readMatchFilters, toLocalDateString } from '~/lib'
 import { useMarkIncompletedMatch, useMatches, usePlayers } from '~/lib/react-query'
 
 const MatchesPage: React.FC = () => {
@@ -40,10 +41,18 @@ const MatchesPage: React.FC = () => {
 
     const endOfNextWeek = toLocalDateString(nextWeek)
 
-    const [dateRange, setDateRange] = useState({ start: startOfWeek, end: endOfNextWeek })
+    // A link from another page (a division's "All Matches") can set the starting filters
+    const [searchParams] = useSearchParams()
+    const [linked] = useState(() => readMatchFilters(searchParams))
+
+    const [dateRange, setDateRange] = useState(
+        linked
+            ? { start: linked.start, end: linked.end }
+            : { start: startOfWeek, end: endOfNextWeek },
+    )
     const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null)
-    const [sessionId, setSessionId] = useState<number | null>(null)
-    const [divisionId, setDivisionId] = useState<number | null>(null)
+    const [sessionId, setSessionId] = useState<number | null>(linked?.sessionId ?? null)
+    const [divisionId, setDivisionId] = useState<number | null>(linked?.divisionId ?? null)
     const [completionFilter, setCompletionFilter] = useState<CompletionFilter>('all')
     const [expandedMatch, setExpandedMatch] = useState<number | null>(null)
     const [hasExpandedDateRange, setHasExpandedDateRange] = useState(false)

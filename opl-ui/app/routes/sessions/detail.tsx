@@ -155,38 +155,9 @@ export const SessionDetailPage: React.FC = () => {
                 {back.label}
             </Button>
 
-            <Box
-                sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    mb: 3,
-                }}
-            >
-                <Box>
-                    <Typography variant="h3">{session.name}</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', gap: 1 }}>
-                    {user?.is_admin && (
-                        <Button
-                            color="error"
-                            startIcon={<DeleteIcon />}
-                            variant="outlined"
-                            onClick={() => setDeleteOpen(true)}
-                        >
-                            Delete
-                        </Button>
-                    )}
-                    <Button
-                        disabled={!hasChanges || updateSession.isPending || !isValidDues(formData.dues ?? 0)}
-                        startIcon={<SaveIcon />}
-                        variant="contained"
-                        onClick={handleSave}
-                    >
-                        {updateSession.isPending ? 'Saving...' : 'Save Changes'}
-                    </Button>
-                </Box>
-            </Box>
+            <Typography sx={{ mb: 3 }} variant="h3">
+                {session.name}
+            </Typography>
 
             <Card sx={{ mb: 3 }}>
                 <CardContent>
@@ -304,6 +275,31 @@ export const SessionDetailPage: React.FC = () => {
                     </Box>
                 </CardContent>
             </Card>
+
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 3 }}>
+                {user?.is_admin && (
+                    <Button
+                        color="error"
+                        startIcon={<DeleteIcon />}
+                        sx={{ flex: { xs: 1, md: 'none' } }}
+                        variant="outlined"
+                        onClick={() => setDeleteOpen(true)}
+                    >
+                        Delete
+                    </Button>
+                )}
+                <Button
+                    disabled={
+                        !hasChanges || updateSession.isPending || !isValidDues(formData.dues ?? 0)
+                    }
+                    startIcon={<SaveIcon />}
+                    sx={{ flex: { xs: 1, md: 'none' } }}
+                    variant="contained"
+                    onClick={handleSave}
+                >
+                    {updateSession.isPending ? 'Saving...' : 'Save Changes'}
+                </Button>
+            </Box>
 
             {divisions && divisions.length > 1 && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
