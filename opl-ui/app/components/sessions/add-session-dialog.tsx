@@ -11,10 +11,8 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
+import { isValidDues, type SessionInput, useSnackbar } from '~/lib'
 import { useCreateSession, useDivisions } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { SessionInput } from '~/lib/types'
-import { isValidDues } from '~/lib/utils'
 
 import { DivisionPicker } from './division-picker'
 

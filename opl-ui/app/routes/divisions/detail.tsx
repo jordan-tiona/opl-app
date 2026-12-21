@@ -40,8 +40,7 @@ import { useNavigate, useParams } from 'react-router'
 import { DeleteConfirmDialog } from '~/components/common'
 import { AddExistingPlayerDialog } from '~/components/divisions'
 import { AddPlayerDialog } from '~/components/players'
-import { useAuth } from '~/lib/auth'
-import { backTo, useBack } from '~/lib/back'
+import { backTo, type Division, useAuth, useBack, useSnackbar } from '~/lib'
 import {
     useDeleteDivision,
     useDivision,
@@ -51,8 +50,6 @@ import {
     useSessions,
     useUpdateDivision,
 } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { Division } from '~/lib/types'
 
 const DAYS_OF_WEEK = [
     { value: null, label: 'No specific day (flexible)' },

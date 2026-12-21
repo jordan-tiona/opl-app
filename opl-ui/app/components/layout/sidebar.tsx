@@ -29,7 +29,7 @@ import {
 } from '@mui/material'
 import { useLocation, useNavigate } from 'react-router'
 
-import { useAuth } from '~/lib/auth'
+import { useAuth } from '~/lib'
 import { useMatchChats, useMessages } from '~/lib/react-query'
 
 export const DRAWER_WIDTH = 240

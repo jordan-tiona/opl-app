@@ -6,8 +6,7 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api } from '../api'
-import type { GameInput, Match, ScheduleInput } from '../types'
+import { api, type GameInput, type Match, type ScheduleInput } from '~/lib'
 
 import { queryKeys } from './query-keys'
 

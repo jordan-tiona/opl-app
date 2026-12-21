@@ -6,8 +6,7 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api } from '../api'
-import type { Session, SessionInput, SessionUpdateInput } from '../types'
+import { api, type Session, type SessionInput, type SessionUpdateInput } from '~/lib'
 
 import { queryKeys } from './query-keys'
 

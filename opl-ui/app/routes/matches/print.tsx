@@ -2,7 +2,7 @@ import { Alert, Box, CircularProgress, GlobalStyles, Typography } from '@mui/mat
 import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { ScoreSheet } from '~/components/matches/score-sheet'
+import { ScoreSheet } from '~/components/matches'
 import { useMatch, useMatches , usePlayers } from '~/lib/react-query'
 
 const PrintMatchesPage: React.FC = () => {

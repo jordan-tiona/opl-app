@@ -38,8 +38,7 @@ import { useNavigate, useParams } from 'react-router'
 import { DeleteConfirmDialog } from '~/components/common'
 import { ScheduleRoundRobinDialog } from '~/components/divisions'
 import { DivisionPicker } from '~/components/sessions'
-import { useAuth } from '~/lib/auth'
-import { backTo, useBack } from '~/lib/back'
+import { backTo, isValidDues, type Session, useAuth, useBack, useSnackbar } from '~/lib'
 import {
     useDeleteSession,
     useDivisionPlayers,
@@ -48,9 +47,6 @@ import {
     useSession,
     useUpdateSession,
 } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { Session } from '~/lib/types'
-import { isValidDues } from '~/lib/utils'
 
 export const SessionDetailPage: React.FC = () => {
     const { id } = useParams()

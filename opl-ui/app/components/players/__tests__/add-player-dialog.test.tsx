@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals'
 
 import { AddPlayerDialog } from '~/components/players'
-import { renderWithProviders, screen } from '~/test/test-utils'
+import { renderWithProviders, screen } from '~/test'
 
 const mockMutateAsync = jest.fn()
 const mockAddPlayerMutateAsync = jest.fn()

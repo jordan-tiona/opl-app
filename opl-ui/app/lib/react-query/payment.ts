@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 
-import { api } from '../api'
-import type { Payment, PaymentMethods, PendingPayment } from '../types'
+import { api, type Payment, type PaymentMethods, type PendingPayment } from '~/lib'
 
 import { queryKeys } from './query-keys'
 

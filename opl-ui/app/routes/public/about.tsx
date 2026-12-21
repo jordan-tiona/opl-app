@@ -16,7 +16,7 @@ import {
 import type React from 'react'
 import { Link as RouterLink } from 'react-router'
 
-import { pageMeta } from '~/lib/meta'
+import { pageMeta } from '~/lib'
 
 import type { Route } from './+types/about'
 

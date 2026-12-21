@@ -4,9 +4,8 @@ import { useState } from 'react'
 
 import { DeleteConfirmDialog } from '~/components/common'
 import { AddSessionDialog, SessionCard } from '~/components/sessions'
-import { useAuth } from '~/lib/auth'
+import { type Session, useAuth } from '~/lib'
 import { useDeleteSession, useDivisions, useSessions } from '~/lib/react-query'
-import type { Session } from '~/lib/types'
 
 export const SessionsPage: React.FC = () => {
     const { user } = useAuth()

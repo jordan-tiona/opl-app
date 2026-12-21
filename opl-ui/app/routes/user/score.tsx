@@ -1,10 +1,9 @@
 import { Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useNavigate, useParams } from 'react-router'
 
-import { ScoringPage } from '~/components/scoring/scoring-page'
-import { useAuth } from '~/lib/auth'
+import { ScoringPage } from '~/components/scoring'
+import { getMatchWeight, useAuth } from '~/lib'
 import { useMatch, usePlayers } from '~/lib/react-query'
-import { getMatchWeight } from '~/lib/utils'
 
 export const ScoreRoute: React.FC = () => {
     const { matchId } = useParams<{ matchId: string }>()

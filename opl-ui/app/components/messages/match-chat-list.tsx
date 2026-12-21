@@ -1,7 +1,7 @@
 import { Badge, Box, Card, CardActionArea, CardContent, Typography } from '@mui/material'
 
+import { formatMatchWeek } from '~/lib'
 import { useMatchChats } from '~/lib/react-query'
-import { formatMatchWeek } from '~/lib/utils'
 
 interface MatchChatListProps {
     onOpen: (matchId: number) => void

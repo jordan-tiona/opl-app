@@ -10,9 +10,8 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 
+import { type Player, useSnackbar } from '~/lib'
 import { useAddPlayerToDivision } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { Player } from '~/lib/types'
 
 interface AddExistingPlayerDialogProps {
     open: boolean

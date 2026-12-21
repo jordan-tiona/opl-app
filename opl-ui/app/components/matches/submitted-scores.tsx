@@ -1,9 +1,7 @@
 import { Box, Button, Divider, Stack, Typography } from '@mui/material'
 
-import { useAuth } from '~/lib/auth'
+import { type GameInput, type Match, type Player, useAuth, useSnackbar } from '~/lib'
 import { useAcceptSubmission, useMatchSubmissions } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { GameInput, Match, Player } from '~/lib/types'
 
 interface SubmittedScoresProps {
     match: Match

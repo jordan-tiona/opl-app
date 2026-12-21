@@ -18,8 +18,8 @@ import {
 import { useMemo } from 'react'
 
 import { DisputedMatches, PendingPayments } from '~/components/matches'
+import type { Session } from '~/lib'
 import { useDivisionPlayers, useDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
-import type { Session } from '~/lib/types'
 
 interface SessionLeadersProps {
     session: Session

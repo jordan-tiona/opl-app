@@ -1,7 +1,6 @@
 import { Box, Typography } from '@mui/material'
 
-import type { Match, Player } from '~/lib/types'
-import { getMatchWeight } from '~/lib/utils'
+import { getMatchWeight, type Match, type Player } from '~/lib'
 
 interface ScoreSheetProps {
     match: Match

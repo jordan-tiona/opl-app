@@ -23,11 +23,16 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { DRAWER_WIDTH } from '~/components/layout/sidebar'
+import { DRAWER_WIDTH } from '~/components/layout'
+import {
+    type GameInput,
+    getMatchWeight,
+    type Match,
+    parseUtc,
+    type Player,
+    useSnackbar,
+} from '~/lib'
 import { useMatchScoreSubmission, useSubmitMatchScore } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { GameInput, Match, Player } from '~/lib/types'
-import { getMatchWeight, parseUtc } from '~/lib/utils'
 
 import { GameStepper, type GameScore } from './game-stepper'
 

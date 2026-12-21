@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
 
-import { api } from '../api'
-import type { EmailPreference } from '../types'
+import { api, type EmailPreference } from '~/lib'
 
 import { queryKeys } from './query-keys'
 

@@ -16,9 +16,8 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
+import { type Division, type Player, type User, useSnackbar } from '~/lib'
 import { useUpdatePlayer } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { Player, Division, User } from '~/lib/types'
 
 interface ProfileCardProps {
     player: Player

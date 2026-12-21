@@ -11,10 +11,7 @@ import {
 import { useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 
-import { api } from '../../lib/api'
-import { DEMO_MODE, env } from '../../lib/env'
-import { pageMeta } from '../../lib/meta'
-import { useSnackbar } from '../../lib/snackbar'
+import { api, DEMO_MODE, env, pageMeta, useSnackbar } from '~/lib'
 
 import type { Route } from './+types/join'
 

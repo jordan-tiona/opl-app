@@ -6,8 +6,7 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api } from '../api'
-import type { Message, MessageInput } from '../types'
+import { api, type Message, type MessageInput } from '~/lib'
 
 import { queryKeys } from './query-keys'
 

@@ -10,9 +10,8 @@ import {
 import { useMemo } from 'react'
 import DatePicker from 'react-datepicker'
 
+import { type Player, toLocalDateString } from '~/lib'
 import { useDivisions, useSessions } from '~/lib/react-query'
-import type { Player } from '~/lib/types'
-import { toLocalDateString } from '~/lib/utils'
 
 export type CompletionFilter = 'all' | 'completed' | 'scheduled'
 

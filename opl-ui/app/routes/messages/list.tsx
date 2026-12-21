@@ -30,7 +30,7 @@ import Markdown from 'react-markdown'
 import { useSearchParams } from 'react-router'
 
 import { MatchChatDialog, MatchChatList } from '~/components/messages'
-import { useAuth } from '~/lib/auth'
+import { type MessageInput, type Player, useAuth } from '~/lib'
 import {
     useCreateMessage,
     useDeleteMessage,
@@ -39,7 +39,6 @@ import {
     useMessages,
     usePlayers,
 } from '~/lib/react-query'
-import type { MessageInput, Player } from '~/lib/types'
 
 export const MessageCenter: React.FC = () => {
     const { data: messages, isLoading } = useMessages()

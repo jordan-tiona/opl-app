@@ -9,8 +9,8 @@ import {
     Typography,
 } from '@mui/material'
 
+import type { Match, Player } from '~/lib'
 import { useGames } from '~/lib/react-query'
-import type { Match, Player } from '~/lib/types'
 
 interface MatchGamesDetailProps {
     matchId: number

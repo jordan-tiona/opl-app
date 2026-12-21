@@ -3,8 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
 import type { ReactElement } from 'react'
 
-import { SnackbarProvider } from '~/lib/snackbar'
-import type { User } from '~/lib/types'
+import { SnackbarProvider, type User } from '~/lib'
 import { theme } from '~/theme'
 
 function createTestQueryClient() {

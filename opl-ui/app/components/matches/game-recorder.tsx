@@ -11,10 +11,8 @@ import {
 } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
+import { type GameInput, getMatchWeight, type Player, useSnackbar } from '~/lib'
 import { useCompleteMatch } from '~/lib/react-query'
-import { useSnackbar } from '~/lib/snackbar'
-import type { GameInput, Player } from '~/lib/types'
-import { getMatchWeight } from '~/lib/utils'
 
 interface GameScore {
     player1Score: number

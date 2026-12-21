@@ -20,9 +20,7 @@ import {
     StatsCards,
     UpcomingMatches,
 } from '~/components/profile'
-import { useAuth } from '~/lib/auth'
-import { useBack } from '~/lib/back'
-import { useHelpHint } from '~/lib/help-hint'
+import { getMatchWeek, isAwaitingDues, type Match, useAuth, useBack, useHelpHint } from '~/lib'
 import {
     usePlayer,
     usePlayerDivisions,
@@ -32,8 +30,6 @@ import {
     usePlayerPayments,
     useSessions,
 } from '~/lib/react-query'
-import type { Match } from '~/lib/types'
-import { getMatchWeek, isAwaitingDues } from '~/lib/utils'
 import { lightBlue } from '~/theme'
 
 const TABS = ['overview', 'upcoming', 'completed'] as const

@@ -23,10 +23,8 @@ import { amber, brown, grey } from '@mui/material/colors'
 import { useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router'
 
-import { useAuth } from '~/lib/auth'
+import { getCurrentSession, type Player, type PlayerScore, useAuth } from '~/lib'
 import { useDivisionPlayers, useDivisions, usePlayerDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
-import type { Player, PlayerScore } from '~/lib/types'
-import { getCurrentSession } from '~/lib/utils'
 
 const getRankColor = (rank: number) => {
     switch (rank) {
