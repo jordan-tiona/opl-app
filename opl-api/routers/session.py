@@ -7,7 +7,7 @@ from sqlalchemy import func
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from models import Division, Match, Session, SessionDivision, User
+from models import Division, Forfeit, Match, Session, SessionDivision, User
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
 from services.database import get_session
@@ -134,6 +134,21 @@ def get_session_by_id(session_id: int, session: DBSession = Depends(get_session)
     if not s or s.deleted:
         raise HTTPException(status_code=404, detail="Session not found")
     return _build_session_responses(session, [s])[0]
+
+
+@router.get("/{session_id}/forfeits/", response_model=list[Forfeit])
+def get_forfeits(
+    session_id: int,
+    session: DBSession = Depends(get_session),
+    _user: User = Depends(get_current_user),
+):
+    """The players who have forfeited the rest of the session."""
+    return session.exec(
+        select(Forfeit).where(
+            Forfeit.session_id == session_id,
+            Forfeit.reversed_at == None,  # noqa: E711
+        )
+    ).all()
 
 
 @router.post("/", response_model=SessionResponse)

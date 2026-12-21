@@ -1,4 +1,5 @@
 from models.division import Division, DivisionPlayer
+from models.forfeit import Forfeit
 from models.game import Game
 from models.match import Match
 from models.match_message import MatchMessage
@@ -13,6 +14,7 @@ from models.user import User
 __all__ = [
     "Division",
     "DivisionPlayer",
+    "Forfeit",
     "Game",
     "Match",
     "MatchMessage",

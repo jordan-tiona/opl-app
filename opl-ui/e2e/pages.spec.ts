@@ -1,11 +1,25 @@
 import type { Page } from '@playwright/test'
 
 import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
+import { isAdminPath } from '../app/lib/access'
 import { recentMatches } from '../app/lib/division-matches'
+import routes from '../app/routes'
 
 import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test } from './helpers'
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+
+// Every page inside the signed-in layout, with any id filled in: the layout decides before the
+// page loads anything. Read from the route config, so a new page is covered without a change here.
+const signedInLayout = routes.find((r) => r.file === 'components/layout/auth-layout.tsx')
+const signedInPaths = (signedInLayout?.children ?? []).map(
+    (r) => `/${r.path!.replace(/:\w+/g, '1')}`,
+)
+
+test('the route config has signed-in pages, and some for admins only', () => {
+    expect(signedInPaths).toContain('/profile')
+    expect(signedInPaths.filter(isAdminPath)).toContain('/players/1')
+})
 
 test.describe('signed out', () => {
     const pages = [
@@ -19,6 +33,25 @@ test.describe('signed out', () => {
         test(`shows ${path}`, async ({ page }) => {
             await page.goto(path)
             await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+        })
+    }
+
+    // The print page is outside the signed-in layout, so it checks for itself
+    for (const path of [...signedInPaths, '/matches/print?match_id=1']) {
+        test(`is sent from ${path} to sign in`, async ({ page }) => {
+            await page.goto(path)
+            await expect(page).toHaveURL(/\/login$/)
+        })
+    }
+})
+
+test.describe('player opening an admin page', () => {
+    test.beforeEach(({ page }) => signIn(page, demoPlayer()))
+
+    for (const path of signedInPaths.filter(isAdminPath)) {
+        test(`is sent from ${path} to their profile`, async ({ page }) => {
+            await page.goto(path)
+            await expect(page).toHaveURL(/\/profile$/)
         })
     }
 })
@@ -150,6 +183,17 @@ test.describe('admin', () => {
         })
     }
 
+    test("prints a match's score sheet", async ({ page, request }) => {
+        const [match] = await apiGet<Match[]>(
+            request,
+            admin(),
+            `/matches/?player_id=${demoPlayer().player_id}&completed=false`,
+        )
+
+        await page.goto(`/matches/print?match_id=${match.match_id}`)
+        await expect(page.getByText(/1 score sheet ready/)).toBeVisible()
+    })
+
     test('opens a player, a division and a session', async ({ page, request }) => {
         const [players, divisions, sessions] = await Promise.all([
             apiGet<Player[]>(request, admin(), '/players/'),
@@ -261,7 +305,7 @@ test.describe('admin settling a dispute', () => {
 
         const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
 
-        await expect(dialog.getByText(/1 game differs/)).toBeVisible()
+        await expect(dialog.getByText(/2 games differ/)).toBeVisible()
         await expect(dialog.getByText(/1 dispute · 0 fixed mismatches/).first()).toBeVisible()
         await dialog.getByRole('radio', { name: `Use ${p1.first_name}'s score` }).check()
         await dialog.getByRole('checkbox', { name: `Give ${p2.first_name} a strike` }).check()
@@ -319,6 +363,66 @@ test.describe('admin on a phone', () => {
 
         expect(box!.y).toBeGreaterThanOrEqual(Math.max(bar!.y + bar!.height, nav!.y + nav!.height))
         await expect(page.getByRole('button', { name: 'Open menu' })).toBeInViewport()
+    })
+})
+
+test.describe('admin reviewing a match the rules voided', () => {
+    test.beforeEach(({ page }) => signIn(page, admin()))
+
+    test("restores one player's score and takes back the other's strike", async ({
+        page,
+        request,
+    }) => {
+        const [matches, players] = await Promise.all([
+            apiGet<Match[]>(request, admin(), '/matches/?start_date=2000-01-01&completed=false'),
+            apiGet<Player[]>(request, admin(), '/players/'),
+        ])
+        const match = matches.find((m) => m.dispute_outcome === 'voided')
+
+        if (!match) {
+            throw new Error('The seed data has no match voided by the rules')
+        }
+
+        const [p1, p2] = [match.player1_id, match.player2_id].map(
+            (id) => players.find((p) => p.player_id === id)!,
+        )
+
+        await page.goto('/dashboard')
+        await page
+            .locator('.MuiAccordion-root')
+            .filter({ hasText: `${p1.first_name} ${p1.last_name}` })
+            .filter({ hasText: 'Voided' })
+            .first()
+            .click()
+        await page.getByRole('button', { name: 'Review' }).click()
+
+        const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
+
+        await expect(dialog.getByText(/Voided by the rules/)).toBeVisible()
+        await expect(dialog.getByText('Has a strike from this match')).toHaveCount(2)
+        await dialog.getByRole('button', { name: 'Remove' }).first().click()
+        await expect(page.getByText('Strike removed')).toBeVisible()
+        await expect(dialog.getByText('Has a strike from this match')).toHaveCount(1)
+
+        await dialog.getByRole('radio', { name: `Use ${p1.first_name}'s score` }).check()
+        await dialog.getByRole('button', { name: 'Settle' }).click()
+        await expect(page.getByText('Score settled')).toBeVisible()
+
+        const settled = await apiGet<Match[]>(
+            request,
+            admin(),
+            `/matches/?match_id=${match.match_id}`,
+        )
+
+        expect(settled[0].incompleted).toBe(false)
+        expect(settled[0].score_status).toBe('confirmed')
+
+        await page.goto(`/players/${p1.player_id}`)
+        const record = page.locator('.MuiCard-root').filter({ hasText: 'Disputes and Strikes' })
+
+        await expect(record.getByText('0 active strikes', { exact: false })).toBeVisible()
+        await page.goto(`/players/${p2.player_id}`)
+        await expect(record.getByText(/1 active strike\b/)).toBeVisible()
     })
 })
 

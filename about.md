@@ -39,9 +39,18 @@ A bye is worth your average points per match, rounded to the nearest point. It's
 Ties go to the better match record, then head-to-head, then whoever got there first.
 
 ### Scores and Dues ###
-Both players enter the score in the app, game by game, before the week is over. If they don't agree, you sort it out between you, and the admin steps in after a day. Once the score is confirmed, each player pays dues by Cash App, Venmo or Zelle. The match counts for standings and ratings once both players' dues are confirmed.
+Both players enter the score in the app, game by game, before the week is over. If they don't agree, you sort it out between you (see Score Disputes below). Once the score is confirmed, each player pays dues by Cash App, Venmo or Zelle. The match counts for standings and ratings once both players' dues are confirmed.
 
 You set up each match with your opponent in the app. The [Help page](https://www.csopl.com/help) shows how it all works.
+
+### Score Disputes ###
+If your scores don't match, talk it over with your opponent and fix whichever is wrong. If they still don't match after 24 hours:
+
+- If you only disagree on how many balls were left in one game, the closer score is used.
+- If you disagree on who won one game, the match is voided and you both get a strike.
+- Anything else goes to the league admin.
+
+Strikes last six months. A second strike brings a written warning. A third forfeits the rest of the session: your remaining matches become byes for your opponents, and so do any matches voided in disputes with you, and you can't play in the end of session tournament. The admin can overturn any of this, and can give a strike for a dispute that looks like cheating.
 
 ### End of Session Tournament ###
 The top four in each division, depending on turnout, play a double-elimination tournament when the session ends. All league dues go into the prize pool, which adds up to thousands of dollars.

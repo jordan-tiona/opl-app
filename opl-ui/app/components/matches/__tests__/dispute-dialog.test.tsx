@@ -3,6 +3,18 @@ import { jest } from '@jest/globals'
 import type { DisputeResolution, PlayerRecord } from '~/lib'
 
 const resolve = jest.fn(async (_id: number, _r: DisputeResolution) => ({}))
+const remove = jest.fn(async (id: number) => ({ strike_id: id, player_id: 1 }))
+const strike = {
+    strike_id: 31,
+    player_id: 1,
+    match_id: 7,
+    reason: 'Disagreed on who won a game in match #7',
+    given_at: '2026-12-20T12:00:00',
+    given_by_user_id: null,
+    removed_at: null,
+    expires_at: '2027-06-21T12:00:00',
+    active: true,
+}
 const record = (player_id: number, fields: Partial<PlayerRecord> = {}): PlayerRecord => ({
     player_id,
     mismatches: 0,
@@ -17,9 +29,11 @@ jest.unstable_mockModule('react-datepicker', () => ({ default: () => null }))
 jest.unstable_mockModule('~/lib/api', () => ({
     api: {
         players: {
-            record: async (id: number) => (id === 1 ? record(1, { disputes: 2 }) : record(2)),
+            record: async (id: number) =>
+                id === 1 ? record(1, { disputes: 2, strikes: [strike] }) : record(2),
         },
         scoreSubmissions: { resolve },
+        strikes: { remove },
     },
 }))
 
@@ -45,11 +59,11 @@ const submission = (id: number, by: number, games: [number, number][]) => ({
     status: 'disputed' as const,
 })
 
-const renderDialog = () =>
+const renderDialog = (match = createMatch({ match_id: 7, score_status: 'disputed' })) =>
     renderWithProviders(
         <DisputeDialog
             open
-            match={createMatch({ match_id: 7, score_status: 'disputed' })}
+            match={match}
             player1={alice}
             player2={bob}
             submissions={[
@@ -107,5 +121,24 @@ describe('DisputeDialog', () => {
         await waitFor(() =>
             expect(resolve).toHaveBeenCalledWith(7, { submission_id: null, strike_player_ids: [] }),
         )
+    })
+
+    it('lets the admin take back a strike from a match the rules voided', async () => {
+        const user = userEvent.setup()
+
+        renderDialog(
+            createMatch({
+                match_id: 7,
+                incompleted: true,
+                dispute_outcome: 'voided',
+                disputed_at: '2026-12-20T12:00:00',
+            }),
+        )
+        expect(await screen.findByText(/Voided by the rules/)).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: /Keep it void/ })).toBeInTheDocument()
+        expect(await screen.findAllByText('Has a strike from this match')).toHaveLength(1)
+
+        await user.click(screen.getByRole('button', { name: 'Remove' }))
+        await waitFor(() => expect(remove).toHaveBeenCalledWith(31))
     })
 })
