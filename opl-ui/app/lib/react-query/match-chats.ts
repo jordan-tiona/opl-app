@@ -6,7 +6,7 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api, type MatchChat, type MatchChatSummary, type MatchMessage } from '~/lib'
+import { api, DEMO_MODE, type MatchChat, type MatchChatSummary, type MatchMessage } from '~/lib'
 
 import { queryKeys } from './query-keys'
 
@@ -15,7 +15,9 @@ export const useMatchChats = (): UseQueryResult<MatchChatSummary[]> => {
     return useQuery({
         queryKey: queryKeys.matchChats,
         queryFn: api.matchChats.list,
-        refetchInterval: 60_000,
+        // Nothing changes in the demo, and refetching would undo chats marked read on this visit
+        refetchInterval: DEMO_MODE ? false : 60_000,
+        staleTime: DEMO_MODE ? Infinity : 0,
     })
 }
 
@@ -30,7 +32,9 @@ export const useMatchChat = (matchId: number): UseQueryResult<MatchChat> => {
     })
 }
 
-export const useSendMatchMessage = (matchId: number): UseMutationResult<MatchMessage, Error, string> => {
+export const useSendMatchMessage = (
+    matchId: number,
+): UseMutationResult<MatchMessage, Error, string> => {
     const queryClient = useQueryClient()
 
     return useMutation({
@@ -42,9 +46,21 @@ export const useSendMatchMessage = (matchId: number): UseMutationResult<MatchMes
 export const useMarkMatchChatRead = (matchId: number): UseMutationResult<void, Error, number> => {
     const queryClient = useQueryClient()
 
+    // The demo can't save anything, so it clears the unread dot for this visit only
+    const clearUnread = async (): Promise<void> => {
+        queryClient.setQueryData<MatchChatSummary[]>(queryKeys.matchChats, (chats) =>
+            chats?.map((c) => (c.match_id === matchId ? { ...c, unread_count: 0 } : c)),
+        )
+    }
+
     return useMutation({
-        mutationFn: (upTo: number) => api.matchChats.markRead(matchId, upTo),
-        onSuccess: () =>
-            queryClient.invalidateQueries({ queryKey: queryKeys.matchChats, exact: true }),
+        mutationFn: DEMO_MODE
+            ? clearUnread
+            : (upTo: number) => api.matchChats.markRead(matchId, upTo),
+        onSuccess: () => {
+            if (!DEMO_MODE) {
+                queryClient.invalidateQueries({ queryKey: queryKeys.matchChats, exact: true })
+            }
+        },
     })
 }

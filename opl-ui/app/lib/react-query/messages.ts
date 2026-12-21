@@ -6,7 +6,7 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api, type Message, type MessageInput } from '~/lib'
+import { api, DEMO_MODE, type Message, type MessageInput } from '~/lib'
 
 import { queryKeys } from './query-keys'
 
@@ -14,6 +14,8 @@ export const useMessages = (): UseQueryResult<Message[]> => {
     return useQuery({
         queryKey: queryKeys.messages,
         queryFn: api.messages.list,
+        // Refetching in the demo would undo messages marked read on this visit
+        staleTime: DEMO_MODE ? Infinity : 0,
     })
 }
 
@@ -25,11 +27,7 @@ export const useMessage = (id: number): UseQueryResult<Message> => {
     })
 }
 
-export const useCreateMessage = (): UseMutationResult<
-    Message,
-    Error,
-    MessageInput
-> => {
+export const useCreateMessage = (): UseMutationResult<Message, Error, MessageInput> => {
     const queryClient = useQueryClient()
 
     return useMutation({
@@ -43,10 +41,19 @@ export const useCreateMessage = (): UseMutationResult<
 export const useMarkMessageRead = (): UseMutationResult<void, Error, number> => {
     const queryClient = useQueryClient()
 
+    // The demo can't save anything, so it marks the message read for this visit only
+    const markReadHere = async (id: number): Promise<void> => {
+        queryClient.setQueryData<Message[]>(queryKeys.messages, (messages) =>
+            messages?.map((m) => (m.message_id === id ? { ...m, is_read: true } : m)),
+        )
+    }
+
     return useMutation({
-        mutationFn: (id: number) => api.messages.markRead(id),
+        mutationFn: DEMO_MODE ? markReadHere : (id: number) => api.messages.markRead(id),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.messages })
+            if (!DEMO_MODE) {
+                queryClient.invalidateQueries({ queryKey: queryKeys.messages })
+            }
         },
     })
 }
