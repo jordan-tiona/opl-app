@@ -208,4 +208,6 @@ export interface User {
     picture: string | null
     is_admin: boolean
     player_id: number | null
+    /** When they last agreed to the league rules */
+    rules_accepted_at: string | null
 }

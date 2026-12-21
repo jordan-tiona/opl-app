@@ -15,6 +15,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { DEMO_MODE, saveReturnPath, useAuth } from '~/lib'
 
+import { RulesDialog } from './rules-dialog'
 import { Sidebar } from './sidebar'
 
 
@@ -116,6 +117,7 @@ export const AuthLayout: React.FC = () => {
                 >
                     <Outlet />
                 </Box>
+                <RulesDialog />
             </Box>
         </Box>
     )

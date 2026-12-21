@@ -16,6 +16,7 @@ import {
 import type React from 'react'
 import { Link as RouterLink } from 'react-router'
 
+import { LeagueRules } from '~/components/common'
 import { pageMeta } from '~/lib'
 
 import type { Route } from './+types/about'
@@ -181,6 +182,11 @@ export const AboutPage: React.FC = () => {
                         tournament when the session ends. All league dues go into the prize pool, which
                         adds up to thousands of dollars.
                     </Text>
+                </Section>
+
+                <Section title="League Rules">
+                    <Text>By joining CSOPL, you agree to these rules.</Text>
+                    <LeagueRules />
                 </Section>
             </Box>
         </Container>

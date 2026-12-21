@@ -1,7 +1,7 @@
 import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
 import { recentMatches } from '../app/lib/division-matches'
 
-import { admin, apiGet, demoPlayer, expect, signIn, test } from './helpers'
+import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test } from './helpers'
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 
@@ -201,5 +201,28 @@ test.describe('admin', () => {
             'href',
             new RegExp(`session_id=${session.session_id}&division_id=${division.division_id}`),
         )
+    })
+})
+
+test.describe('new player on a phone', () => {
+    test.use(PHONE)
+
+    test('agrees to the league rules before using the app', async ({ page }) => {
+        await signIn(page, newPlayer())
+        await page.goto('/profile')
+
+        const rules = page.getByRole('dialog', { name: 'League Rules' })
+        const agree = rules.getByRole('button', { name: 'Continue' })
+
+        await expect(rules).toBeVisible()
+        await expect(rules.getByText('The league operator has the final say.')).toBeVisible()
+        await expect(agree).toBeDisabled()
+        await rules.getByLabel("I've read and agree to the league rules").check()
+        await agree.click()
+        await expect(rules).toBeHidden()
+
+        await page.reload()
+        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
+        await expect(rules).toBeHidden()
     })
 })

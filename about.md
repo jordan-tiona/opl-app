@@ -46,5 +46,13 @@ You set up each match with your opponent in the app. The [Help page](https://www
 ### End of Session Tournament ###
 The top four in each division, depending on turnout, play a double-elimination tournament when the session ends. All league dues go into the prize pool, which adds up to thousands of dollars.
 
+### League Rules ###
+By joining CSOPL, you agree to these rules.
+
+- **The league operator has the final say.** That covers disputed scores, ratings and weights, scheduling, standings, the tournament, and anything these rules don't cover.
+- **Play it straight.** Cheating, entering false scores, or abusing the app or other players can get you removed from the league.
+- **Dues aren't refunded.** Every dollar goes into the prize pool. If you leave or are removed, the dues you've paid stay in the pool. A player removed from the league gives up any share of it.
+- **The rules can change.** Changes are announced in the app before they take effect.
+
 ### How to Join ###
 Sign up at [csopl.com/join](https://www.csopl.com/join).

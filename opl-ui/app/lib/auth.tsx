@@ -14,6 +14,8 @@ interface AuthContextType {
         response: CredentialResponse,
     ) => Promise<{ success: boolean; user?: User; error?: string }>
     demoLogin: (role: 'admin' | 'player') => Promise<{ success: boolean; user?: User; error?: string }>
+    /** Records that the user agreed to the league rules */
+    acceptRules: () => Promise<void>
     logout: () => void
 }
 
@@ -86,13 +88,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     }, [])
 
+    const acceptRules = useCallback(async () => {
+        setUser(await api.auth.acceptRules())
+    }, [])
+
     const logout = () => {
         localStorage.removeItem(STORAGE_KEY)
         setUser(null)
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, demoLogin, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, demoLogin, acceptRules, logout }}>
             {children}
         </AuthContext.Provider>
     )

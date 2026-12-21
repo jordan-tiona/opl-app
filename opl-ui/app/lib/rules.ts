@@ -1,0 +1,32 @@
+import type { User } from './types'
+
+/** When the league rules last changed. Players who agreed before then are asked again. */
+export const RULES_UPDATED = '2026-12-21'
+
+/** The league rules, shown on the About page and agreed to the first time a player opens the app. */
+export const LEAGUE_RULES: { title: string; text: string }[] = [
+    {
+        title: 'The league operator has the final say.',
+        text: "That covers disputed scores, ratings and weights, scheduling, standings, the tournament, and anything these rules don't cover.",
+    },
+    {
+        title: 'Play it straight.',
+        text: 'Cheating, entering false scores, or abusing the app or other players can get you removed from the league.',
+    },
+    {
+        title: "Dues aren't refunded.",
+        text: "Every dollar goes into the prize pool. If you leave or are removed, the dues you've paid stay in the pool. A player removed from the league gives up any share of it.",
+    },
+    {
+        title: 'The rules can change.',
+        text: 'Changes are announced in the app before they take effect.',
+    },
+]
+
+/** Whether a signed-in player still has to agree to the current rules. Admins never do. */
+export const needsRulesAgreement = (user: User | null): boolean =>
+    !!user &&
+    !user.is_admin &&
+    user.player_id !== null &&
+    // An ISO timestamp sorts after the date it falls on
+    (!user.rules_accepted_at || user.rules_accepted_at < RULES_UPDATED)
