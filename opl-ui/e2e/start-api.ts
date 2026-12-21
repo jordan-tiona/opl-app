@@ -1,0 +1,91 @@
+// Starts a throwaway API for the browser tests: a freshly seeded SQLite database, then the
+// server. Run by playwright.config.ts, which passes the settings below.
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+const { E2E_API_PORT, E2E_DB_PATH, E2E_JWT_SECRET, E2E_PLAYER_EMAIL, E2E_UI_URL, E2E_USERS_FILE } =
+    process.env
+
+if (
+    !E2E_API_PORT ||
+    !E2E_DB_PATH ||
+    !E2E_JWT_SECRET ||
+    !E2E_PLAYER_EMAIL ||
+    !E2E_UI_URL ||
+    !E2E_USERS_FILE
+) {
+    console.error('Run this through Playwright: yarn e2e')
+    process.exit(1)
+}
+
+const apiDir = resolve(import.meta.dirname, '../../opl-api')
+const python = [join(apiDir, '.venv/Scripts/python.exe'), join(apiDir, '.venv/bin/python')].find(
+    existsSync,
+)
+
+if (!python) {
+    console.error('No opl-api/.venv. Run "uv sync" in opl-api first.')
+    process.exit(1)
+}
+
+const env = {
+    ...process.env,
+    // Every setting the API would otherwise take from opl-api/.env, which can point at a
+    // deployed database and real accounts. Variables set here, even empty, always win.
+    DATABASE_URL: `sqlite:///${E2E_DB_PATH.replaceAll('\\', '/')}`,
+    JWT_SECRET: E2E_JWT_SECRET,
+    DEMO_MODE: '',
+    AUTO_CONFIRM_SCORES: '',
+    DEMO_PLAYER_EMAIL: E2E_PLAYER_EMAIL,
+    CORS_ORIGINS: E2E_UI_URL,
+    UI_URL: E2E_UI_URL,
+    CSOPL_SMTP_PASSWORD: '',
+    OPL_GOOGLE_CLIENT_ID: '',
+    RECAPTCHA_SECRET_KEY: '',
+    CASHAPP_HANDLE: 'E2ECash',
+    VENMO_HANDLE: 'E2E-Venmo',
+    ZELLE_INFO: 'e2e@example.com',
+    PYTHONUTF8: '1',
+}
+
+// Windows Python can't read a zone name like America/Denver from TZ, so it keeps the system's
+if (process.platform === 'win32') {
+    delete env.TZ
+}
+
+const run = (args: string[]): void => {
+    const result = spawnSync(python, args, { cwd: apiDir, env, stdio: 'inherit' })
+
+    if (result.status !== 0) {
+        process.exit(result.status ?? 1)
+    }
+}
+
+rmSync(E2E_DB_PATH, { force: true })
+run(['scripts/init_test_db.py', '--player-email', E2E_PLAYER_EMAIL])
+
+// The tests sign in by making their own tokens, so they need each user's id
+run([
+    '-c',
+    `import json, sqlite3, sys
+rows = sqlite3.connect(sys.argv[1]).execute(
+    "select u.user_id, u.email, u.is_admin, u.player_id, p.first_name || ' ' || p.last_name"
+    " from users u left join players p on p.player_id = u.player_id").fetchall()
+keys = ('user_id', 'email', 'is_admin', 'player_id', 'name')
+json.dump([dict(zip(keys, r)) for r in rows], open(sys.argv[2], 'w'))`,
+    E2E_DB_PATH,
+    E2E_USERS_FILE,
+])
+
+const server = spawn(python, ['-m', 'uvicorn', 'main:app', '--port', E2E_API_PORT], {
+    cwd: apiDir,
+    env,
+    stdio: 'inherit',
+})
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(signal, () => server.kill(signal))
+}
+
+server.on('exit', (code) => process.exit(code ?? 0))
