@@ -36,11 +36,18 @@ import {
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
-
-import { DeleteConfirmDialog } from '~/components/common'
-import { AddExistingPlayerDialog } from '~/components/divisions'
+import { DeleteConfirmDialog, PageTabs } from '~/components/common'
+import { AddExistingPlayerDialog, DivisionMatches } from '~/components/divisions'
 import { AddPlayerDialog } from '~/components/players'
-import { backTo, type Division, useAuth, useBack, useSnackbar } from '~/lib'
+import {
+    backTo,
+    type Division,
+    divisionSession,
+    useAuth,
+    useBack,
+    useSnackbar,
+    useUrlTab,
+} from '~/lib'
 import {
     useDeleteDivision,
     useDivision,
@@ -61,6 +68,8 @@ const DAYS_OF_WEEK = [
     { value: 5, label: 'Saturday' },
     { value: 6, label: 'Sunday' },
 ]
+
+const TABS = ['details', 'matches'] as const
 
 export const DivisionDetailPage: React.FC = () => {
     const { id } = useParams()
@@ -92,6 +101,7 @@ export const DivisionDetailPage: React.FC = () => {
     } | null>(null)
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+    const [tab, setTab] = useUrlTab(TABS)
 
     useEffect(() => {
         if (division) {
@@ -174,275 +184,371 @@ export const DivisionDetailPage: React.FC = () => {
 
     const activeSessions = sessions?.filter((s) => s.active) ?? []
     const inactiveSessions = sessions?.filter((s) => !s.active) ?? []
+    const matchSession = divisionSession(sessions ?? [])
 
     return (
         <Box>
-            <Button
-                startIcon={<ArrowBackIcon />}
-                sx={{ mb: 2 }}
-                onClick={back.go}
-            >
+            <Button startIcon={<ArrowBackIcon />} sx={{ mb: 2 }} onClick={back.go}>
                 {back.label}
             </Button>
 
-            <Box
-                sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    mb: 3,
-                }}
-            >
-                <Typography variant="h3">{division.name}</Typography>
-                <Box sx={{ display: 'flex', gap: 1 }}>
-                    {user?.is_admin && (
-                        <Button
-                            color="error"
-                            startIcon={<DeleteIcon />}
-                            variant="outlined"
-                            onClick={() => setDeleteOpen(true)}
-                        >
-                            Delete
-                        </Button>
-                    )}
-                    <Button
-                        disabled={!hasChanges || updateDivision.isPending}
-                        startIcon={<SaveIcon />}
-                        variant="contained"
-                        onClick={handleSave}
-                    >
-                        {updateDivision.isPending ? 'Saving...' : 'Save Changes'}
-                    </Button>
-                </Box>
-            </Box>
+            <Typography sx={{ mb: 2 }} variant="h3">
+                {division.name}
+            </Typography>
 
-            <Card sx={{ mb: 3 }}>
-                <CardContent>
-                    <Typography gutterBottom variant="h6">
-                        Division Details
-                    </Typography>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
-                        <TextField
-                            fullWidth
-                            label="Name"
-                            name="name"
-                            value={formData.name ?? ''}
-                            onChange={(e) => {
-                                setFormData((prev) => ({ ...prev, name: e.target.value }))
-                                setHasChanges(true)
-                            }}
-                        />
-                        <FormControl fullWidth>
-                            <InputLabel>Day of Week</InputLabel>
-                            <Select
-                                label="Day of Week"
-                                value={formData.day_of_week ?? 'none'}
-                                onChange={(e) => {
-                                    const newVal = e.target.value === 'none' ? null : e.target.value as number
+            <PageTabs
+                tabs={[
+                    { value: 'details', label: 'Details' },
+                    { value: 'matches', label: 'Matches' },
+                ]}
+                value={tab}
+                onChange={setTab}
+            />
 
-                                    setFormData((prev) => ({ ...prev, day_of_week: newVal }))
-                                    setHasChanges(true)
-                                    setDayOfWeekChanged(newVal !== division?.day_of_week)
-
-
-                                    if (newVal === division?.day_of_week) {
-                                        setUpdateExistingMatches(false)
-                                    }
+            {tab === 'matches' ? (
+                <DivisionMatches
+                    divisionId={divisionId}
+                    session={matchSession}
+                    subtitle={matchSession?.name}
+                />
+            ) : (
+                <>
+                    <Card sx={{ mb: 3 }}>
+                        <CardContent>
+                            <Box
+                                sx={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
                                 }}
                             >
-                                {DAYS_OF_WEEK.map((d) => (
-                                    <MenuItem key={d.value ?? 'none'} value={d.value ?? 'none'}>
-                                        {d.label}
-                                    </MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                        {dayOfWeekChanged && (
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={updateExistingMatches}
-                                        onChange={(e) => setUpdateExistingMatches(e.target.checked)}
-                                    />
-                                }
-                                label="Update scheduled (uncompleted) matches to reflect new scheduling format"
-                            />
-                        )}
-                    </Box>
-                </CardContent>
-            </Card>
-
-            <Card sx={{ mb: 3 }}>
-                <CardContent>
-                    <Typography gutterBottom variant="h6">
-                        Sessions
-                    </Typography>
-                    {activeSessions.length > 0 && (
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1 }}>
-                            {activeSessions.map((s) => (
-                                <Chip
-                                    clickable
-                                    color="primary"
-                                    key={s.session_id}
-                                    label={`${s.name} (${s.start_date} - ${s.end_date})`}
-                                    variant="filled"
-                                    onClick={() => navigate(`/sessions/${s.session_id}`, backTo(division?.name ?? 'Division'))}
-                                />
-                            ))}
-                        </Box>
-                    )}
-                    {inactiveSessions.length > 0 && (
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                            {inactiveSessions.map((s) => (
-                                <Chip
-                                    clickable
-                                    key={s.session_id}
-                                    label={`${s.name} (${s.start_date} - ${s.end_date})`}
-                                    variant="outlined"
-                                    onClick={() => navigate(`/sessions/${s.session_id}`, backTo(division?.name ?? 'Division'))}
-                                />
-                            ))}
-                        </Box>
-                    )}
-                    {(sessions?.length ?? 0) === 0 && (
-                        <Typography color="text.secondary" variant="body2">
-                            No sessions yet.
-                        </Typography>
-                    )}
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardContent>
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            mb: 2,
-                        }}
-                    >
-                        <Typography variant="h6">Players ({divisionPlayers.length})</Typography>
-                        <Button
-                            color="primary"
-                            startIcon={<PersonAddIcon />}
-                            variant="contained"
-                            onClick={() => setAddPlayerOpen(true)}
-                        >
-                            Add Player
-                        </Button>
-                    </Box>
-
-                    {divisionPlayers.length > 0 ? (
-                        isMobile ? (
-                            <Stack spacing={1.5}>
-                                {divisionPlayers.map((player) => (
-                                    <Card key={player.player_id} variant="outlined">
-                                        <CardContent
-                                            sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}
-                                        >
-                                            <Box
-                                                sx={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: 1.5,
-                                                }}
+                                <Typography variant="h6">Division Details</Typography>
+                                {isMobile && (
+                                    <Box sx={{ display: 'flex', gap: 0.5 }}>
+                                        {user?.is_admin && (
+                                            <IconButton
+                                                aria-label="Delete division"
+                                                color="error"
+                                                onClick={() => setDeleteOpen(true)}
                                             >
-                                                <Box
-                                                    sx={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
-                                                    onClick={() =>
-                                                        navigate(`/players/${player.player_id}`, backTo(division?.name ?? 'Division'))
-                                                    }
-                                                >
-                                                    <Typography noWrap fontWeight={500}>
-                                                        {player.first_name} {player.last_name}
-                                                    </Typography>
-                                                </Box>
-                                                <Typography color="secondary.main" fontWeight={600}>
-                                                    {player.rating}
-                                                </Typography>
-                                                {user?.is_admin && (
-                                                    <IconButton
-                                                        color="error"
-                                                        size="small"
-                                                        onClick={() =>
-                                                            setRemovePlayerTarget({
-                                                                id: player.player_id,
-                                                                name: `${player.first_name} ${player.last_name}`,
-                                                            })
-                                                        }
-                                                    >
-                                                        <DeleteIcon />
-                                                    </IconButton>
-                                                )}
-                                            </Box>
-                                            <Box sx={{ display: 'flex', gap: 2, mt: 0.5 }}>
-                                                <Typography color="text.secondary" variant="body2">
-                                                    Games: {player.games_played}
-                                                </Typography>
-                                            </Box>
-                                        </CardContent>
-                                    </Card>
-                                ))}
-                            </Stack>
-                        ) : (
-                            <TableContainer component={Paper} variant="outlined">
-                                <Table>
-                                    <TableHead>
-                                        <TableRow>
-                                            <TableCell>Name</TableCell>
-                                            <TableCell align="right">Rating</TableCell>
-                                            <TableCell align="right">Games Played</TableCell>
-                                            <TableCell align="right">Actions</TableCell>
-                                        </TableRow>
-                                    </TableHead>
-                                    <TableBody>
+                                                <DeleteIcon />
+                                            </IconButton>
+                                        )}
+                                        <IconButton
+                                            aria-label="Save changes"
+                                            color="primary"
+                                            disabled={!hasChanges || updateDivision.isPending}
+                                            onClick={handleSave}
+                                        >
+                                            {updateDivision.isPending ? (
+                                                <CircularProgress size={24} />
+                                            ) : (
+                                                <SaveIcon />
+                                            )}
+                                        </IconButton>
+                                    </Box>
+                                )}
+                            </Box>
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
+                                <TextField
+                                    fullWidth
+                                    label="Name"
+                                    name="name"
+                                    value={formData.name ?? ''}
+                                    onChange={(e) => {
+                                        setFormData((prev) => ({ ...prev, name: e.target.value }))
+                                        setHasChanges(true)
+                                    }}
+                                />
+                                <FormControl fullWidth>
+                                    <InputLabel>Day of Week</InputLabel>
+                                    <Select
+                                        label="Day of Week"
+                                        value={formData.day_of_week ?? 'none'}
+                                        onChange={(e) => {
+                                            const newVal =
+                                                e.target.value === 'none'
+                                                    ? null
+                                                    : (e.target.value as number)
+
+                                            setFormData((prev) => ({
+                                                ...prev,
+                                                day_of_week: newVal,
+                                            }))
+                                            setHasChanges(true)
+                                            setDayOfWeekChanged(newVal !== division?.day_of_week)
+
+                                            if (newVal === division?.day_of_week) {
+                                                setUpdateExistingMatches(false)
+                                            }
+                                        }}
+                                    >
+                                        {DAYS_OF_WEEK.map((d) => (
+                                            <MenuItem
+                                                key={d.value ?? 'none'}
+                                                value={d.value ?? 'none'}
+                                            >
+                                                {d.label}
+                                            </MenuItem>
+                                        ))}
+                                    </Select>
+                                </FormControl>
+                                {dayOfWeekChanged && (
+                                    <FormControlLabel
+                                        control={
+                                            <Checkbox
+                                                checked={updateExistingMatches}
+                                                onChange={(e) =>
+                                                    setUpdateExistingMatches(e.target.checked)
+                                                }
+                                            />
+                                        }
+                                        label="Update scheduled (uncompleted) matches to reflect new scheduling format"
+                                    />
+                                )}
+                            </Box>
+                        </CardContent>
+                    </Card>
+
+                    {!isMobile && (
+                        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 3 }}>
+                            {user?.is_admin && (
+                                <Button
+                                    color="error"
+                                    startIcon={<DeleteIcon />}
+                                    variant="outlined"
+                                    onClick={() => setDeleteOpen(true)}
+                                >
+                                    Delete
+                                </Button>
+                            )}
+                            <Button
+                                disabled={!hasChanges || updateDivision.isPending}
+                                startIcon={<SaveIcon />}
+                                variant="contained"
+                                onClick={handleSave}
+                            >
+                                {updateDivision.isPending ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </Box>
+                    )}
+
+                    <Card sx={{ mb: 3 }}>
+                        <CardContent>
+                            <Typography gutterBottom variant="h6">
+                                Sessions
+                            </Typography>
+                            {activeSessions.length > 0 && (
+                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+                                    {activeSessions.map((s) => (
+                                        <Chip
+                                            clickable
+                                            color="primary"
+                                            key={s.session_id}
+                                            label={`${s.name} (${s.start_date} - ${s.end_date})`}
+                                            variant="filled"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/sessions/${s.session_id}`,
+                                                    backTo(division?.name ?? 'Division'),
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </Box>
+                            )}
+                            {inactiveSessions.length > 0 && (
+                                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                    {inactiveSessions.map((s) => (
+                                        <Chip
+                                            clickable
+                                            key={s.session_id}
+                                            label={`${s.name} (${s.start_date} - ${s.end_date})`}
+                                            variant="outlined"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/sessions/${s.session_id}`,
+                                                    backTo(division?.name ?? 'Division'),
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </Box>
+                            )}
+                            {(sessions?.length ?? 0) === 0 && (
+                                <Typography color="text.secondary" variant="body2">
+                                    No sessions yet.
+                                </Typography>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardContent>
+                            <Box
+                                sx={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    mb: 2,
+                                }}
+                            >
+                                <Typography variant="h6">
+                                    Players ({divisionPlayers.length})
+                                </Typography>
+                                <Button
+                                    color="primary"
+                                    startIcon={<PersonAddIcon />}
+                                    variant="contained"
+                                    onClick={() => setAddPlayerOpen(true)}
+                                >
+                                    Add Player
+                                </Button>
+                            </Box>
+
+                            {divisionPlayers.length > 0 ? (
+                                isMobile ? (
+                                    <Stack spacing={1.5}>
                                         {divisionPlayers.map((player) => (
-                                            <TableRow hover key={player.player_id}>
-                                                <TableCell>
-                                                    {player.first_name} {player.last_name}
-                                                </TableCell>
-                                                <TableCell align="right">{player.rating}</TableCell>
-                                                <TableCell align="right">
-                                                    {player.games_played}
-                                                </TableCell>
-                                                <TableCell align="right">
-                                                    <IconButton
-                                                        size="small"
-                                                        onClick={() =>
-                                                            navigate(`/players/${player.player_id}`, backTo(division?.name ?? 'Division'))
-                                                        }
+                                            <Card key={player.player_id} variant="outlined">
+                                                <CardContent
+                                                    sx={{
+                                                        py: 1.5,
+                                                        px: 2,
+                                                        '&:last-child': { pb: 1.5 },
+                                                    }}
+                                                >
+                                                    <Box
+                                                        sx={{
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            gap: 1.5,
+                                                        }}
                                                     >
-                                                        <EditIcon />
-                                                    </IconButton>
-                                                    {user?.is_admin && (
-                                                        <IconButton
-                                                            color="error"
-                                                            size="small"
+                                                        <Box
+                                                            sx={{
+                                                                flex: 1,
+                                                                minWidth: 0,
+                                                                cursor: 'pointer',
+                                                            }}
                                                             onClick={() =>
-                                                                setRemovePlayerTarget({
-                                                                    id: player.player_id,
-                                                                    name: `${player.first_name} ${player.last_name}`,
-                                                                })
+                                                                navigate(
+                                                                    `/players/${player.player_id}`,
+                                                                    backTo(
+                                                                        division?.name ??
+                                                                            'Division',
+                                                                    ),
+                                                                )
                                                             }
                                                         >
-                                                            <DeleteIcon />
-                                                        </IconButton>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
+                                                            <Typography noWrap fontWeight={500}>
+                                                                {player.first_name}{' '}
+                                                                {player.last_name}
+                                                            </Typography>
+                                                        </Box>
+                                                        <Typography
+                                                            color="secondary.main"
+                                                            fontWeight={600}
+                                                        >
+                                                            {player.rating}
+                                                        </Typography>
+                                                        {user?.is_admin && (
+                                                            <IconButton
+                                                                color="error"
+                                                                size="small"
+                                                                onClick={() =>
+                                                                    setRemovePlayerTarget({
+                                                                        id: player.player_id,
+                                                                        name: `${player.first_name} ${player.last_name}`,
+                                                                    })
+                                                                }
+                                                            >
+                                                                <DeleteIcon />
+                                                            </IconButton>
+                                                        )}
+                                                    </Box>
+                                                    <Box sx={{ display: 'flex', gap: 2, mt: 0.5 }}>
+                                                        <Typography
+                                                            color="text.secondary"
+                                                            variant="body2"
+                                                        >
+                                                            Games: {player.games_played}
+                                                        </Typography>
+                                                    </Box>
+                                                </CardContent>
+                                            </Card>
                                         ))}
-                                    </TableBody>
-                                </Table>
-                            </TableContainer>
-                        )
-                    ) : (
-                        <Typography align="center" color="text.secondary" sx={{ py: 3 }}>
-                            No players in this division yet.
-                        </Typography>
-                    )}
-                </CardContent>
-            </Card>
+                                    </Stack>
+                                ) : (
+                                    <TableContainer component={Paper} variant="outlined">
+                                        <Table>
+                                            <TableHead>
+                                                <TableRow>
+                                                    <TableCell>Name</TableCell>
+                                                    <TableCell align="right">Rating</TableCell>
+                                                    <TableCell align="right">
+                                                        Games Played
+                                                    </TableCell>
+                                                    <TableCell align="right">Actions</TableCell>
+                                                </TableRow>
+                                            </TableHead>
+                                            <TableBody>
+                                                {divisionPlayers.map((player) => (
+                                                    <TableRow hover key={player.player_id}>
+                                                        <TableCell>
+                                                            {player.first_name} {player.last_name}
+                                                        </TableCell>
+                                                        <TableCell align="right">
+                                                            {player.rating}
+                                                        </TableCell>
+                                                        <TableCell align="right">
+                                                            {player.games_played}
+                                                        </TableCell>
+                                                        <TableCell align="right">
+                                                            <IconButton
+                                                                size="small"
+                                                                onClick={() =>
+                                                                    navigate(
+                                                                        `/players/${player.player_id}`,
+                                                                        backTo(
+                                                                            division?.name ??
+                                                                                'Division',
+                                                                        ),
+                                                                    )
+                                                                }
+                                                            >
+                                                                <EditIcon />
+                                                            </IconButton>
+                                                            {user?.is_admin && (
+                                                                <IconButton
+                                                                    color="error"
+                                                                    size="small"
+                                                                    onClick={() =>
+                                                                        setRemovePlayerTarget({
+                                                                            id: player.player_id,
+                                                                            name: `${player.first_name} ${player.last_name}`,
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    <DeleteIcon />
+                                                                </IconButton>
+                                                            )}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </TableContainer>
+                                )
+                            ) : (
+                                <Typography align="center" color="text.secondary" sx={{ py: 3 }}>
+                                    No players in this division yet.
+                                </Typography>
+                            )}
+                        </CardContent>
+                    </Card>
+                </>
+            )}
 
             <AddExistingPlayerDialog
                 availablePlayers={availablePlayers}

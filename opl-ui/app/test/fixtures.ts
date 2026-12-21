@@ -1,4 +1,4 @@
-import type { Match, Payment, Player } from '~/lib'
+import type { Match, Payment, Player, Session } from '~/lib'
 
 export function createMatch(overrides: Partial<Match> = {}): Match {
     return {
@@ -51,6 +51,21 @@ export function createPayment(overrides: Partial<Payment> = {}): Payment {
         player_confirmed_at: null,
         admin_confirmed_at: null,
         status: 'unpaid',
+        ...overrides,
+    }
+}
+
+export function createSession(overrides: Partial<Session> = {}): Session {
+    return {
+        session_id: 1,
+        name: 'Winter 2027',
+        start_date: '2027-02-01',
+        end_date: '2027-04-25',
+        match_time: null,
+        dues: 10,
+        active: true,
+        deleted: false,
+        division_ids: [1],
         ...overrides,
     }
 }

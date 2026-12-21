@@ -4,8 +4,6 @@ import {
     Button,
     CircularProgress,
     Link,
-    Tab,
-    Tabs,
     Typography,
     useMediaQuery,
     useTheme,
@@ -13,6 +11,7 @@ import {
 import { useMemo } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router'
 
+import { PageTabs } from '~/components/common'
 import {
     CompletedMatches,
     ProfileCard,
@@ -20,7 +19,7 @@ import {
     StatsCards,
     UpcomingMatches,
 } from '~/components/profile'
-import { groupPlayerMatches, type Match, useAuth, useBack, useHelpHint } from '~/lib'
+import { groupPlayerMatches, type Match, useAuth, useBack, useHelpHint, useUrlTab } from '~/lib'
 import {
     usePlayer,
     usePlayerDivisions,
@@ -30,34 +29,16 @@ import {
     usePlayerPayments,
     useSessions,
 } from '~/lib/react-query'
-import { lightBlue } from '~/theme'
 
 const TABS = ['overview', 'upcoming', 'completed'] as const
 
-type ProfileTab = (typeof TABS)[number]
-
 export const ProfilePage: React.FC = () => {
     const { user } = useAuth()
-    const [searchParams, setSearchParams] = useSearchParams()
+    const [searchParams] = useSearchParams()
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     // On a phone the page is split into tabs, kept in the URL so coming back keeps your place
-    const tab = TABS.find((t) => t === searchParams.get('tab')) ?? 'overview'
-    const setTab = (next: ProfileTab) =>
-        setSearchParams(
-            (prev) => {
-                const params = new URLSearchParams(prev)
-
-                if (next === 'overview') {
-                    params.delete('tab')
-                } else {
-                    params.set('tab', next)
-                }
-
-                return params
-            },
-            { replace: true },
-        )
+    const [tab, setTab] = useUrlTab(TABS)
     // Viewing as a player is opened from their page, so Exit goes back to it
     const exitViewAs = useBack(`/players/${Number(searchParams.get('player_id')) || ''}`)
     const impersonateId = user?.is_admin ? Number(searchParams.get('player_id')) || null : null
@@ -196,22 +177,15 @@ export const ProfilePage: React.FC = () => {
 
             {isMobile ? (
                 <>
-                    <Tabs
-                        sx={{
-                            mb: 3,
-                            borderBottom: 1,
-                            borderColor: 'divider',
-                            '& .Mui-selected': { color: `${lightBlue} !important` },
-                            '& .MuiTabs-indicator': { backgroundColor: lightBlue },
-                        }}
+                    <PageTabs
+                        tabs={[
+                            { value: 'overview', label: 'Overview' },
+                            { value: 'upcoming', label: 'Upcoming' },
+                            { value: 'completed', label: 'Completed' },
+                        ]}
                         value={tab}
-                        variant="fullWidth"
-                        onChange={(_, next: ProfileTab) => setTab(next)}
-                    >
-                        <Tab label="Overview" value="overview" />
-                        <Tab label="Upcoming" value="upcoming" />
-                        <Tab label="Completed" value="completed" />
-                    </Tabs>
+                        onChange={setTab}
+                    />
 
                     {tab === 'overview' && (
                         <>
