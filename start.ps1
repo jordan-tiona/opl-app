@@ -20,6 +20,7 @@ $ErrorActionPreference = 'Stop'
 $ApiPort = 8000
 $UiPort = 5173   # must be an origin the API allows (CORS_ORIGINS in main.py)
 $ProxyPort = 5433
+$ProdDbCluster = 'z23750v3jder96d1'   # csopl-db-sjc, from 'fly mpg list'
 $ApiDir = Join-Path $PSScriptRoot 'opl-api'
 $UiDir = Join-Path $PSScriptRoot 'opl-ui'
 $ProdApiUrl = 'https://csopl-api.fly.dev'
@@ -77,7 +78,7 @@ try {
         # Let opl-api/.env supply DATABASE_URL.
         $env:DATABASE_URL = $null
         Write-Host 'Starting fly proxy to prod DB...'
-        $processes['fly proxy'] = Start-Process $fly.Source -ArgumentList "proxy $($ProxyPort):5432 -a csopl-db" -NoNewWindow -PassThru
+        $processes['fly proxy'] = Start-Process $fly.Source -ArgumentList "mpg proxy $ProdDbCluster --local-port $ProxyPort" -NoNewWindow -PassThru
         $deadline = (Get-Date).AddSeconds(20)
         while (-not (Get-PortOwner $ProxyPort)) {
             if ($processes['fly proxy'].HasExited -or (Get-Date) -gt $deadline) { throw 'fly proxy did not start.' }
