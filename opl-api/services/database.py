@@ -11,11 +11,18 @@ if DATABASE_URL.startswith("postgres://"):
 elif DATABASE_URL.startswith("postgresql://"):
     DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 
-connect_args = {}
 if DATABASE_URL.startswith("sqlite"):
-    connect_args["check_same_thread"] = False
+    engine_args = {"connect_args": {"check_same_thread": False}}
+else:
+    # Fly closes long-lived connections when it restarts its proxy, and a paused database
+    # takes up to 25 seconds to wake
+    engine_args = {
+        "pool_pre_ping": True,
+        "pool_recycle": 600,
+        "connect_args": {"connect_timeout": 30},
+    }
 
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+engine = create_engine(DATABASE_URL, **engine_args)
 
 
 def get_session():

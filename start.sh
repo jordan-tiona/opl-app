@@ -14,7 +14,7 @@ trap 'kill $(jobs -p) 2>/dev/null' EXIT
 
 if [[ "$1" == "--prod" ]]; then
     echo "Starting fly proxy to prod DB..."
-    fly proxy 5433:5432 -a csopl-db &
+    fly mpg proxy z23750v3jder96d1 --local-port 5433 & # csopl-db-sjc
     sleep 2
 
     echo "Starting OPL API server (prod DB)..."

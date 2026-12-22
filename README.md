@@ -249,8 +249,8 @@ fly apps create csopl-demo-api
 fly apps create csopl-demo-ui
 
 # Create and attach a demo database
-fly postgres create --name csopl-demo-db --region dfw --vm-size shared-cpu-1x --initial-cluster-size 1 --volume-size 1
-fly postgres attach csopl-demo-db --app csopl-demo-api
+fly postgres create --name csopl-demo-db-sjc --region sjc --vm-size shared-cpu-1x --initial-cluster-size 1 --volume-size 1
+fly postgres attach csopl-demo-db-sjc --app csopl-demo-api
 
 # Set secrets
 fly secrets set --app csopl-demo-api \

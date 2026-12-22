@@ -4,7 +4,7 @@
 #
 
 app = 'csopl-ui'
-primary_region = 'dfw'
+primary_region = 'sjc'
 
 [build]
   dockerfile = 'opl-ui/Dockerfile'

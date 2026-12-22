@@ -4,7 +4,7 @@
 #
 
 app = 'csopl-api'
-primary_region = 'dfw'
+primary_region = 'sjc'
 
 [build]
   dockerfile = 'opl-api/Dockerfile'
