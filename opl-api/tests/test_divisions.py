@@ -1,3 +1,6 @@
+from tests.conftest import games
+
+
 def test_get_divisions_empty(client):
     response = client.get('/divisions/')
     assert response.status_code == 200
@@ -109,3 +112,25 @@ def test_remove_player_from_division(client, sample_division, sample_players):
 
     players_resp = client.get(f'/divisions/{sample_division.division_id}/players/')
     assert len(players_resp.json()) == 3
+
+
+def test_deleting_a_division_keeps_its_played_matches(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    result = games(*[(alice, bob, 1)] * 3)
+    played, scored, unplayed = (league.match(alice, bob) for _ in range(3))
+    league.admin_score(played, result)
+    league.submit(scored, alice, result)
+
+    url = f'/divisions/{league.division.division_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+
+    history = league.call('GET', f'/matches/?player_id={alice.player_id}', alice).json()
+    assert {m['match_id'] for m in history} == {played.match_id, scored.match_id}
+    assert unplayed.match_id not in {m['match_id'] for m in history}
+
+    # The session can still be changed, such as to end it, and the history stays
+    body = {'name': 'No dues', 'match_time': None, 'active': False, 'dues': 0, 'division_ids': []}
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('PUT', url, league.admin, body).status_code == 200
+    history = league.call('GET', f'/matches/?player_id={alice.player_id}', alice).json()
+    assert len(history) == 2

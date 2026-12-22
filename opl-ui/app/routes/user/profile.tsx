@@ -143,6 +143,7 @@ export const ProfilePage: React.FC = () => {
             payments={payments}
             player={player}
             players={players}
+            sessions={sessions}
         />
     )
 

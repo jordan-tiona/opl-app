@@ -12,7 +12,7 @@ import {
 } from '@mui/material'
 import { memo, useCallback, useState } from 'react'
 
-
+import { SessionChip } from '~/components/common'
 import {
     type Game,
     type GameInput,
@@ -59,13 +59,24 @@ interface MatchAccordionProps {
     players: Player[]
     expanded: boolean
     focusPlayerId?: number
+    /** Shown on a chip, where the list mixes matches from different sessions */
+    sessionName?: string
     onToggle: (matchId: number) => void
     onDelete?: (matchId: number) => void
     onMarkIncompleted?: (matchId: number) => void
 }
 
 export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
-    ({ match, players, expanded, focusPlayerId, onToggle, onDelete, onMarkIncompleted }: MatchAccordionProps) => {
+    ({
+        match,
+        players,
+        expanded,
+        focusPlayerId,
+        sessionName,
+        onToggle,
+        onDelete,
+        onMarkIncompleted,
+    }: MatchAccordionProps) => {
         const player1 = players.find((p) => p.player_id === match.player1_id)
         const player2 = players.find((p) => p.player_id === match.player2_id)
         const [isEditing, setIsEditing] = useState(false)
@@ -140,6 +151,7 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                                 </>
                             )}
                         </Typography>
+                        <SessionChip name={sessionName} />
                         {!match.is_bye && (
                             <Typography
                                 color="text.secondary"

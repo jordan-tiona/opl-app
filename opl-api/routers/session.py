@@ -86,14 +86,18 @@ def _set_divisions(session: DBSession, session_id: int, division_ids: list[int])
         )
     }
     added = set(division_ids) - links.keys()
-    removed = links.keys() - set(division_ids)
+    # A deleted division isn't listed, so leaving it out isn't a request to remove it
+    removed = {
+        division_id
+        for division_id in links.keys() - set(division_ids)
+        if not session.get(Division, division_id).deleted
+    }
 
     for division_id in added:
         division = session.get(Division, division_id)
         if not division or division.deleted:
             raise HTTPException(status_code=404, detail="Division not found")
 
-    # A deleted division has no matches left, so it can always go
     matches = session.exec(
         select(Match).where(
             Match.session_id == session_id,

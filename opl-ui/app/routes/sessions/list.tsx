@@ -99,7 +99,7 @@ export const SessionsPage: React.FC = () => {
             <AddSessionDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
 
             <DeleteConfirmDialog
-                description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? All matches in this session will also be deleted.` : ''}
+                description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? All its matches will be deleted too, and played ones disappear from players' history. To end a session and keep them, turn off Active instead.` : ''}
                 isPending={deleteSession.isPending}
                 open={deleteTargetId !== null}
                 title="Delete Session"

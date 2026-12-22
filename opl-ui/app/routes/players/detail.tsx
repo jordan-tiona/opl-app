@@ -38,6 +38,7 @@ import {
     usePlayerDivisions,
     usePlayers,
     useRemovePlayerFromDivision,
+    useSessions,
     useUpdatePlayer,
 } from '~/lib/react-query'
 
@@ -58,6 +59,9 @@ export const PlayerDetailPage: React.FC = () => {
     const addPlayerToDivision = useAddPlayerToDivision()
     const removePlayerFromDivision = useRemovePlayerFromDivision()
     const { data: matches } = useMatches({ player_id: playerId })
+    const { data: sessions } = useSessions()
+    const getSessionName = (sessionId: number | null) =>
+        sessions?.find((s) => s.session_id === sessionId)?.name
     const { data: allPlayers } = usePlayers()
 
     const deleteMatch = useDeleteMatch()
@@ -418,6 +422,7 @@ export const PlayerDetailPage: React.FC = () => {
                                     key={match.match_id}
                                     match={match}
                                     players={allPlayers}
+                                    sessionName={getSessionName(match.session_id)}
                                     onDelete={user?.is_admin ? setDeleteMatchId : undefined}
                                     onMarkIncompleted={user?.is_admin ? (id) => markIncompletedMatch.mutate(id) : undefined}
                                     onToggle={handleToggleMatch}
@@ -429,6 +434,7 @@ export const PlayerDetailPage: React.FC = () => {
                                     key={match.match_id}
                                     match={match}
                                     players={allPlayers}
+                                    sessionName={getSessionName(match.session_id)}
                                     onDelete={user?.is_admin ? setDeleteMatchId : undefined}
                                     onMarkIncompleted={user?.is_admin ? (id) => markIncompletedMatch.mutate(id) : undefined}
                                     onToggle={handleToggleMatch}
