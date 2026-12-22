@@ -100,6 +100,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
             myP1Weight,
             myP2Weight,
         )
+
         try {
             await submitScore.mutateAsync({ matchId: match.match_id, games: gameInputs })
             clearScoreDraft(match.match_id)
@@ -119,8 +120,10 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                 myP1Weight,
                 myP2Weight,
             )
+
             setGames(asScores)
         }
+
         setEditing(true)
     }
 
@@ -140,7 +143,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                     const oppScore = iWon ? myP2Weight - g.balls_remaining : myP2Weight
 
                     return (
-                        <Typography key={i} variant="body2" sx={{ mb: 0.5 }}>
+                        <Typography key={i} sx={{ mb: 0.5 }} variant="body2">
                             Game {i + 1}: {myName} {iWon ? 'wins' : 'loses'}{' '}
                             <Box
                                 component="strong"
@@ -156,7 +159,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
     }
 
     const renderComparisonTable = () => {
-        if (!submission?.my_submission || !submission.opponent_submission) return null
+        if (!submission?.my_submission || !submission.opponent_submission) {return null}
 
         const mine: GameInput[] = JSON.parse(submission.my_submission.games_json)
         const theirs: GameInput[] = JSON.parse(submission.opponent_submission.games_json)
@@ -182,12 +185,14 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                             m.balls_remaining !== t.balls_remaining
 
                         const fmt = (g: GameInput | undefined) => {
-                            if (!g) return '—'
+                            if (!g) {return '—'}
+
                             const winnerName = g.winner_id === me.player_id ? myName : oppName
                             const loserName = g.winner_id === me.player_id ? oppName : myName
                             const loserWeight = g.winner_id === me.player_id ? oppWeight : myWeight
                             const loserScore = loserWeight - g.balls_remaining
                             const winnerWeight = g.winner_id === me.player_id ? myWeight : oppWeight
+
                             return `${winnerName} ${winnerWeight} – ${loserName} ${loserScore}`
                         }
 
@@ -218,9 +223,9 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
             <Stack spacing={2}>
                 {games.map((game, index) => (
                     <GameStepper
-                        key={index}
                         game={game}
                         index={index}
+                        key={index}
                         p1Weight={myP1Weight}
                         p2Weight={myP2Weight}
                         player1Name={myName}

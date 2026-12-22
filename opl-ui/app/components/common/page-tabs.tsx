@@ -9,7 +9,11 @@ interface PageTabsProps<T extends string> {
 }
 
 /** The tabs under a page's title. They fill the width on a phone. */
-export const PageTabs = <T extends string>({ value, tabs, onChange }: PageTabsProps<T>) => {
+export const PageTabs = <T extends string>({
+    value,
+    tabs,
+    onChange,
+}: PageTabsProps<T>): React.ReactElement => {
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 
