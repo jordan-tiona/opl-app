@@ -7,11 +7,12 @@ from sqlalchemy import func
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from models import Division, Forfeit, Match, Session, SessionDivision, User
+from models import Division, Forfeit, Match, Player, Session, SessionDivision, User
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
 from services.database import get_session
-from services.scoring import get_started_matches
+from services.scoring import get_started_matches, week_has_started
+from services.standings import get_standings
 
 
 class SessionCreate(BaseModel):
@@ -30,6 +31,26 @@ class SessionUpdate(BaseModel):
     # None leaves them as they are
     division_ids: list[int] | None = None
     update_existing_matches: bool = False
+
+
+class SessionStanding(BaseModel):
+    player_id: int
+    first_name: str
+    last_name: str
+    score: int
+    # Matches, not games
+    wins: int
+    losses: int
+    byes: int
+    bye_points: int
+
+
+class DivisionStandings(BaseModel):
+    division_id: int
+    division_name: str
+    # Best first
+    standings: list[SessionStanding]
+
 
 router = APIRouter(
     prefix="/sessions"
@@ -138,6 +159,65 @@ def get_session_by_id(session_id: int, session: DBSession = Depends(get_session)
     if not s or s.deleted:
         raise HTTPException(status_code=404, detail="Session not found")
     return _build_session_responses(session, [s])[0]
+
+
+@router.get("/{session_id}/standings/", response_model=list[DivisionStandings])
+def get_session_standings(
+    session_id: int,
+    session: DBSession = Depends(get_session),
+    _user: User = Depends(get_current_user),
+):
+    """Everyone who played in the session, division by division, as it stood at the end.
+
+    Goes by the matches, so it includes divisions and players that were deleted since.
+    """
+    league_session = session.get(Session, session_id)
+    if not league_session or league_session.deleted:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    matches = session.exec(
+        select(Match).where(Match.session_id == session_id, Match.deleted == False)  # noqa: E712
+    ).all()
+    result = []
+    for division in session.exec(
+        select(Division)
+        .where(Division.division_id.in_({m.division_id for m in matches}))
+        .order_by(Division.name, Division.division_id)
+    ):
+        theirs = [m for m in matches if m.division_id == division.division_id]
+        standings = get_standings(
+            session,
+            [m for m in theirs if m.completed],
+            [m for m in theirs if m.is_bye and week_has_started(m.scheduled_date)],
+        )
+        if not standings:
+            continue
+        players = {
+            p.player_id: p
+            for p in session.exec(
+                select(Player).where(Player.player_id.in_([s.player_id for s in standings]))
+            )
+        }
+        result.append(
+            DivisionStandings(
+                division_id=division.division_id,
+                division_name=division.name,
+                standings=[
+                    SessionStanding(
+                        player_id=s.player_id,
+                        first_name=players[s.player_id].first_name,
+                        last_name=players[s.player_id].last_name,
+                        score=s.score,
+                        wins=s.wins,
+                        losses=s.losses,
+                        byes=s.byes,
+                        bye_points=s.bye_points,
+                    )
+                    for s in standings
+                ],
+            )
+        )
+    return result
 
 
 @router.get("/{session_id}/forfeits/", response_model=list[Forfeit])

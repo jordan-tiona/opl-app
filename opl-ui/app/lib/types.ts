@@ -157,6 +157,14 @@ export interface PlayerScore {
     bye_points: number
 }
 
+/** One division's final standings in a session, best first. Names are included, because the
+ * division and its players may have been deleted since. */
+export interface DivisionStandings {
+    division_id: number
+    division_name: string
+    standings: (PlayerScore & { first_name: string; last_name: string })[]
+}
+
 export interface Message {
     message_id: number
     subject: string

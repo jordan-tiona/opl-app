@@ -136,6 +136,15 @@ export const getCurrentSession = (sessions: Session[], now = new Date()): Sessio
     return byStart.filter((s) => s.start_date && s.start_date <= today).at(-1) ?? byStart[0] ?? null
 }
 
+/** Sessions that have ended, the latest first. */
+export const getPastSessions = (sessions: Session[], now = new Date()): Session[] => {
+    const today = toLocalDateString(now)
+
+    return sessions
+        .filter((s) => !s.active && s.start_date && s.start_date <= today)
+        .sort((a, b) => b.start_date!.localeCompare(a.start_date!))
+}
+
 /** Dues are whole dollars. */
 export const isValidDues = (dues: unknown): boolean =>
     dues !== '' && Number.isInteger(Number(dues)) && Number(dues) >= 0

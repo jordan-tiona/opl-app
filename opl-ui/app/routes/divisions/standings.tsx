@@ -7,6 +7,7 @@ import {
     Chip,
     CircularProgress,
     Link,
+    MenuItem,
     Paper,
     Stack,
     Table,
@@ -15,16 +16,24 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    TextField,
     Typography,
     useMediaQuery,
     useTheme,
 } from '@mui/material'
 import { amber, brown, grey } from '@mui/material/colors'
 import { useMemo, useRef } from 'react'
-import { Link as RouterLink } from 'react-router'
+import { Link as RouterLink, useSearchParams } from 'react-router'
 
 import { MOBILE_BAR_HEIGHT } from '~/components/layout'
-import { getCurrentSession, type Player, type PlayerScore, useAuth } from '~/lib'
+import {
+    getCurrentSession,
+    getPastSessions,
+    type Player,
+    type PlayerScore,
+    type Session,
+    useAuth,
+} from '~/lib'
 import {
     useDivisionPlayers,
     useDivisions,
@@ -33,6 +42,7 @@ import {
     useScores,
     useSessionForfeits,
     useSessions,
+    useSessionStandings,
 } from '~/lib/react-query'
 
 const getRankColor = (rank: number) => {
@@ -48,16 +58,22 @@ const getRankColor = (rank: number) => {
     }
 }
 
-interface PlayerWithStats extends Player {
+interface StandingsRow {
+    player_id: number
+    first_name: string
+    last_name: string
+    /** Left out of past sessions, where today's rating would be misleading */
+    rating?: number
+    games_played?: number
     stats: { wins: number; losses: number; points: number; byes: number }
 }
 
 /** e.g. "5-3", or "5-3, 1 bye" */
-const formatRecord = ({ wins, losses, byes }: PlayerWithStats['stats']): string =>
+const formatRecord = ({ wins, losses, byes }: StandingsRow['stats']): string =>
     `${wins}-${losses}` + (byes ? `, ${byes} ${byes === 1 ? 'bye' : 'byes'}` : '')
 
 /** Puts the division in standings order. Players who haven't played yet go last, by rating. */
-const buildSortedStandings = (players: Player[], scores: PlayerScore[]): PlayerWithStats[] => {
+const buildSortedStandings = (players: Player[], scores: PlayerScore[]): StandingsRow[] => {
     const playersById = new Map(players.map((p) => [p.player_id, p]))
     const played = scores.flatMap(({ player_id, score, wins, losses, byes }) => {
         const player = playersById.get(player_id)
@@ -91,7 +107,7 @@ const RankChip: React.FC<{ rank: number }> = ({ rank }) => {
 }
 
 /** Admins can open a player's page from their name. On a phone, the whole card is the link. */
-const PlayerName: React.FC<{ player: Player; linked: boolean; bold: boolean; stretch?: boolean }> = ({
+const PlayerName: React.FC<{ player: StandingsRow; linked: boolean; bold: boolean; stretch?: boolean }> = ({
     player,
     linked,
     bold,
@@ -135,7 +151,7 @@ const ForfeitedChip: React.FC = () => (
     />
 )
 
-const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean; forfeited: Set<number> }> = ({
+const StandingsCards: React.FC<{ players: StandingsRow[]; linked: boolean; forfeited: Set<number> }> = ({
     players,
     linked,
     forfeited,
@@ -172,12 +188,16 @@ const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean; fo
                             <Typography color="text.secondary" variant="body2">
                                 {formatRecord(player.stats)}
                             </Typography>
-                            <Typography color="text.secondary" variant="body2">
-                                Rating: {player.rating}
-                            </Typography>
-                            <Typography color="text.secondary" variant="body2">
-                                Games: {player.games_played}
-                            </Typography>
+                            {player.rating !== undefined && (
+                                <>
+                                    <Typography color="text.secondary" variant="body2">
+                                        Rating: {player.rating}
+                                    </Typography>
+                                    <Typography color="text.secondary" variant="body2">
+                                        Games: {player.games_played}
+                                    </Typography>
+                                </>
+                            )}
                         </Box>
                     </CardContent>
                 </Card>
@@ -187,13 +207,14 @@ const StandingsCards: React.FC<{ players: PlayerWithStats[]; linked: boolean; fo
 )
 
 const StandingsTable: React.FC<{
-    players: PlayerWithStats[]
+    players: StandingsRow[]
     isMobile: boolean
     linked?: boolean
     sessionId: number
 }> = ({ players, isMobile, linked = false, sessionId }) => {
     const { data: forfeits } = useSessionForfeits(sessionId)
     const forfeited = new Set(forfeits?.map((f) => f.player_id))
+    const showRating = players.some((p) => p.rating !== undefined)
 
     if (isMobile) {return <StandingsCards forfeited={forfeited} linked={linked} players={players} />}
 
@@ -208,8 +229,12 @@ const StandingsTable: React.FC<{
                         <TableCell>Player</TableCell>
                         <TableCell align="right">Points</TableCell>
                         <TableCell align="right">Record</TableCell>
-                        <TableCell align="right">Rating</TableCell>
-                        <TableCell align="right">Games</TableCell>
+                        {showRating && (
+                            <>
+                                <TableCell align="right">Rating</TableCell>
+                                <TableCell align="right">Games</TableCell>
+                            </>
+                        )}
                     </TableRow>
                 </TableHead>
                 <TableBody>
@@ -238,10 +263,14 @@ const StandingsTable: React.FC<{
                                         {formatRecord(player.stats)}
                                     </Typography>
                                 </TableCell>
-                                <TableCell align="right">
-                                    <Typography fontWeight={600}>{player.rating}</Typography>
-                                </TableCell>
-                                <TableCell align="right">{player.games_played}</TableCell>
+                                {showRating && (
+                                    <>
+                                        <TableCell align="right">
+                                            <Typography fontWeight={600}>{player.rating}</Typography>
+                                        </TableCell>
+                                        <TableCell align="right">{player.games_played}</TableCell>
+                                    </>
+                                )}
                             </TableRow>
                         )
                     })}
@@ -287,7 +316,105 @@ const SessionStandings: React.FC<{
     )
 }
 
+/** The final standings of a session that has ended */
+const PastStandings: React.FC<{ session: Session; isMobile: boolean }> = ({ session, isMobile }) => {
+    const { data: divisions, isLoading, error } = useSessionStandings(session.session_id)
+
+    if (error) {
+        return <Alert severity="error">Failed to load standings: {error.message}</Alert>
+    }
+
+    if (isLoading) {
+        return (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                <CircularProgress />
+            </Box>
+        )
+    }
+
+    if (!divisions?.length) {
+        return (
+            <Paper sx={{ p: 4, textAlign: 'center' }}>
+                <Typography color="text.secondary">No matches were played in this session</Typography>
+            </Paper>
+        )
+    }
+
+    return divisions.map((division) => (
+        <Box key={division.division_id} sx={{ mb: 4 }}>
+            <Typography gutterBottom variant="h5">
+                {division.division_name}
+            </Typography>
+            <StandingsTable
+                isMobile={isMobile}
+                players={division.standings.map(({ score, wins, losses, byes, ...player }) => ({
+                    player_id: player.player_id,
+                    first_name: player.first_name,
+                    last_name: player.last_name,
+                    stats: { wins, losses, points: score, byes },
+                }))}
+                sessionId={session.session_id}
+            />
+        </Box>
+    ))
+}
+
 export const StandingsPage: React.FC = () => {
+    const theme = useTheme()
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+    const [searchParams, setSearchParams] = useSearchParams()
+    const { data: sessions, isLoading } = useSessions()
+    const pastSessions = useMemo(() => getPastSessions(sessions ?? []), [sessions])
+    const hasCurrent = !!sessions?.some((s) => s.active)
+    // In the URL, so reloading keeps it and a past session can be linked to. Between sessions,
+    // the page opens on the last one.
+    const past =
+        pastSessions.find((s) => s.session_id === Number(searchParams.get('session'))) ??
+        (hasCurrent ? undefined : pastSessions[0])
+
+    return (
+        <Box>
+            <Typography gutterBottom variant="h3">
+                Standings
+            </Typography>
+
+            {pastSessions.length > 0 && (
+                <TextField
+                    select
+                    label="Session"
+                    size="small"
+                    sx={{ mt: 1, mb: 3, width: { xs: '100%', sm: 280 } }}
+                    value={past?.session_id ?? 'current'}
+                    onChange={(e) =>
+                        setSearchParams(
+                            e.target.value === 'current' ? {} : { session: e.target.value },
+                            { replace: true },
+                        )
+                    }
+                >
+                    {hasCurrent && <MenuItem value="current">Current</MenuItem>}
+                    {pastSessions.map((s) => (
+                        <MenuItem key={s.session_id} value={s.session_id}>
+                            {s.name}
+                        </MenuItem>
+                    ))}
+                </TextField>
+            )}
+
+            {isLoading ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+                    <CircularProgress />
+                </Box>
+            ) : past ? (
+                <PastStandings isMobile={isMobile} session={past} />
+            ) : (
+                <CurrentStandings />
+            )}
+        </Box>
+    )
+}
+
+const CurrentStandings: React.FC = () => {
     const { user } = useAuth()
     const theme = useTheme()
     const isMobile = useMediaQuery(theme.breakpoints.down('md'))
@@ -353,11 +480,7 @@ export const StandingsPage: React.FC = () => {
     }
 
     return (
-        <Box>
-            <Typography gutterBottom variant="h3">
-                Standings
-            </Typography>
-
+        <>
             {showSessionNav && (
                 <Box
                     ref={navRef}
@@ -390,6 +513,12 @@ export const StandingsPage: React.FC = () => {
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                     <CircularProgress />
                 </Box>
+            ) : user?.is_admin && adminCombos.length === 0 ? (
+                <Paper sx={{ p: 4, textAlign: 'center' }}>
+                    <Typography color="text.secondary">
+                        No session is being played right now
+                    </Typography>
+                </Paper>
             ) : user?.is_admin && divisions && players ? (
                 adminCombos.map(({ session, division, key }) => (
                     <SessionStandings
@@ -428,7 +557,7 @@ export const StandingsPage: React.FC = () => {
                     />
                 </>
             )}
-        </Box>
+        </>
     )
 }
 
