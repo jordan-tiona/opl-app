@@ -29,7 +29,7 @@ const PlayerStepper: React.FC<PlayerStepperProps> = ({ label, value, min, max, o
             disabled={value <= min}
             size="large"
             sx={{ p: 1.5 }}
-            onClick={() => { if (value > min) onChange(value - 1) }}
+            onClick={() => { if (value > min) {onChange(value - 1)} }}
         >
             <RemoveIcon />
         </IconButton>
@@ -49,7 +49,7 @@ const PlayerStepper: React.FC<PlayerStepperProps> = ({ label, value, min, max, o
             disabled={value >= max}
             size="large"
             sx={{ p: 1.5 }}
-            onClick={() => { if (value < max) onChange(value + 1) }}
+            onClick={() => { if (value < max) {onChange(value + 1)} }}
         >
             <AddIcon />
         </IconButton>
@@ -98,7 +98,6 @@ export const GameStepper: React.FC<GameStepperProps> = ({
                 </Typography>
                 <Typography
                     component="button"
-                    onClick={onDelete}
                     sx={{
                         background: 'none',
                         border: 'none',
@@ -108,6 +107,7 @@ export const GameStepper: React.FC<GameStepperProps> = ({
                         p: 0,
                         '&:hover': { textDecoration: 'underline' },
                     }}
+                    onClick={onDelete}
                 >
                     Remove
                 </Typography>

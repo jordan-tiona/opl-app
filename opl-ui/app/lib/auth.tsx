@@ -38,6 +38,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     if (err?.status === 401) {
                         localStorage.removeItem(STORAGE_KEY)
                     }
+
                     setUser(null)
                 })
                 .finally(() => setLoading(false))

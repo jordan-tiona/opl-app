@@ -33,6 +33,7 @@ export const ScoreRoute: React.FC = () => {
     }
 
     const currentPlayerId = user?.player_id ?? 0
+
     if (currentPlayerId !== match.player1_id && currentPlayerId !== match.player2_id) {
         return (
             <Typography color="text.secondary" sx={{ textAlign: 'center', py: 8 }}>

@@ -91,8 +91,8 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                         fullWidth
                         required
                         label="Race to"
-                        type="number"
                         slotProps={{ htmlInput: { min: 1 } }}
+                        type="number"
                         value={race}
                         onChange={(e) => setRace(Math.max(1, parseInt(e.target.value) || 1))}
                     />
