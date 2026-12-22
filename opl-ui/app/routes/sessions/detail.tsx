@@ -37,6 +37,7 @@ import { useNavigate, useParams } from 'react-router'
 import { DeleteConfirmDialog, PageTabs } from '~/components/common'
 import { DivisionMatches, ScheduleRoundRobinDialog } from '~/components/divisions'
 import { DivisionPicker } from '~/components/sessions'
+import { PastStandings } from '~/components/standings'
 import { backTo, isValidDues, type Session, useAuth, useBack, useSnackbar, useUrlTab } from '~/lib'
 import {
     useDeleteSession,
@@ -44,6 +45,7 @@ import {
     useDivisions,
     useScores,
     useSession,
+    useSessionStandings,
     useUpdateSession,
 } from '~/lib/react-query'
 
@@ -62,11 +64,18 @@ export const SessionDetailPage: React.FC = () => {
     const [selectedDivisionId, setSelectedDivisionId] = useState<number>(0)
 
     const divisions = allDivisions?.filter((d) => session?.division_ids.includes(d.division_id))
-    const activeDivisionId =
-        (divisions?.find((d) => d.division_id === selectedDivisionId) ?? divisions?.[0])
-            ?.division_id ?? 0
-    const { data: divisionPlayersList } = useDivisionPlayers(activeDivisionId)
-    const { data: scores } = useScores(sessionId, activeDivisionId)
+    // Once a session has ended, show who played in it, even in divisions deleted since
+    const { data: finalStandings } = useSessionStandings(session?.active === false ? sessionId : 0)
+    const hasEnded = session?.active === false && !!finalStandings?.length
+    const shownDivisions = hasEnded
+        ? finalStandings.map((d) => ({ division_id: d.division_id, name: d.division_name }))
+        : divisions
+    const activeDivision =
+        shownDivisions?.find((d) => d.division_id === selectedDivisionId) ?? shownDivisions?.[0]
+    const activeDivisionId = activeDivision?.division_id ?? 0
+    // The final standings bring their own players, and their divisions may be gone
+    const { data: divisionPlayersList } = useDivisionPlayers(hasEnded ? 0 : activeDivisionId)
+    const { data: scores } = useScores(hasEnded ? 0 : sessionId, activeDivisionId)
     const updateSession = useUpdateSession()
     const deleteSession = useDeleteSession()
     const { showSnackbar } = useSnackbar()
@@ -149,9 +158,9 @@ export const SessionDetailPage: React.FC = () => {
         return <Alert severity="warning">Session not found</Alert>
     }
 
-    const divisionChips = divisions && divisions.length > 1 && (
+    const divisionChips = shownDivisions && shownDivisions.length > 1 && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
-            {divisions.map((d) => (
+            {shownDivisions.map((d) => (
                 <Chip
                     clickable
                     color={d.division_id === activeDivisionId ? 'primary' : 'default'}
@@ -163,7 +172,6 @@ export const SessionDetailPage: React.FC = () => {
             ))}
         </Box>
     )
-    const activeDivision = divisions?.find((d) => d.division_id === activeDivisionId)
 
     return (
         <Box>
@@ -371,7 +379,7 @@ export const SessionDetailPage: React.FC = () => {
                                     />
                                     <FormHelperText sx={{ mt: 0 }}>
                                         Turn this off when the session is over. It moves to Past
-                                        Sessions and no longer shows in standings.
+                                        Sessions, and its final standings are kept.
                                     </FormHelperText>
                                 </Box>
                             </Box>
@@ -405,178 +413,211 @@ export const SessionDetailPage: React.FC = () => {
                         </Box>
                     )}
 
-                    {divisionChips}
+                    {hasEnded ? (
+                        <>
+                            <Typography sx={{ mb: 2 }} variant="h5">
+                                Final Standings
+                            </Typography>
+                            <PastStandings isMobile={isMobile} session={session} />
+                        </>
+                    ) : (
+                        <>
+                            {divisionChips}
 
-                    <Card>
-                        <CardContent>
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    mb: 2,
-                                }}
-                            >
-                                <Typography variant="h6">
-                                    Standings ({divisionPlayers.length} players)
-                                </Typography>
-                                <Button
-                                    disabled={divisionPlayers.length === 0 || hasChanges}
-                                    startIcon={<ScheduleIcon />}
-                                    variant="outlined"
-                                    onClick={() => setScheduleOpen(true)}
-                                >
-                                    Schedule Round Robin
-                                </Button>
-                            </Box>
+                            <Card>
+                                <CardContent>
+                                    <Box
+                                        sx={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            mb: 2,
+                                        }}
+                                    >
+                                        <Typography variant="h6">
+                                            Standings ({divisionPlayers.length} players)
+                                        </Typography>
+                                        <Button
+                                            disabled={divisionPlayers.length === 0 || hasChanges}
+                                            startIcon={<ScheduleIcon />}
+                                            variant="outlined"
+                                            onClick={() => setScheduleOpen(true)}
+                                        >
+                                            Schedule Round Robin
+                                        </Button>
+                                    </Box>
 
-                            {divisionPlayers.length > 0 ? (
-                                isMobile ? (
-                                    <Stack spacing={1.5}>
-                                        {divisionPlayers.map((player, index) => {
-                                            const rank = index + 1
+                                    {divisionPlayers.length > 0 ? (
+                                        isMobile ? (
+                                            <Stack spacing={1.5}>
+                                                {divisionPlayers.map((player, index) => {
+                                                    const rank = index + 1
 
-                                            return (
-                                                <Card
-                                                    key={player.player_id}
-                                                    sx={{
-                                                        bgcolor:
-                                                            rank <= 3 ? 'action.hover' : 'inherit',
-                                                        cursor: 'pointer',
-                                                    }}
-                                                    variant="outlined"
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/players/${player.player_id}`,
-                                                            backTo(session?.name ?? 'Session'),
-                                                        )
-                                                    }
-                                                >
-                                                    <CardContent
-                                                        sx={{
-                                                            py: 1.5,
-                                                            px: 2,
-                                                            '&:last-child': { pb: 1.5 },
-                                                        }}
-                                                    >
-                                                        <Box
+                                                    return (
+                                                        <Card
+                                                            key={player.player_id}
                                                             sx={{
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: 1.5,
+                                                                bgcolor:
+                                                                    rank <= 3
+                                                                        ? 'action.hover'
+                                                                        : 'inherit',
+                                                                cursor: 'pointer',
                                                             }}
+                                                            variant="outlined"
+                                                            onClick={() =>
+                                                                navigate(
+                                                                    `/players/${player.player_id}`,
+                                                                    backTo(
+                                                                        session?.name ?? 'Session',
+                                                                    ),
+                                                                )
+                                                            }
                                                         >
-                                                            <Typography color="text.secondary">
-                                                                #{rank}
-                                                            </Typography>
-                                                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                                                                <Typography
-                                                                    noWrap
-                                                                    fontWeight={
-                                                                        rank <= 3 ? 600 : 400
-                                                                    }
+                                                            <CardContent
+                                                                sx={{
+                                                                    py: 1.5,
+                                                                    px: 2,
+                                                                    '&:last-child': { pb: 1.5 },
+                                                                }}
+                                                            >
+                                                                <Box
+                                                                    sx={{
+                                                                        display: 'flex',
+                                                                        alignItems: 'center',
+                                                                        gap: 1.5,
+                                                                    }}
                                                                 >
+                                                                    <Typography color="text.secondary">
+                                                                        #{rank}
+                                                                    </Typography>
+                                                                    <Box
+                                                                        sx={{
+                                                                            flex: 1,
+                                                                            minWidth: 0,
+                                                                        }}
+                                                                    >
+                                                                        <Typography
+                                                                            noWrap
+                                                                            fontWeight={
+                                                                                rank <= 3
+                                                                                    ? 600
+                                                                                    : 400
+                                                                            }
+                                                                        >
+                                                                            {player.first_name}{' '}
+                                                                            {player.last_name}
+                                                                        </Typography>
+                                                                    </Box>
+                                                                    <Typography
+                                                                        color="secondary.main"
+                                                                        fontWeight={600}
+                                                                    >
+                                                                        {player.score} pts
+                                                                    </Typography>
+                                                                </Box>
+                                                                <Box
+                                                                    sx={{
+                                                                        display: 'flex',
+                                                                        gap: 2,
+                                                                        mt: 0.5,
+                                                                        ml: 4,
+                                                                    }}
+                                                                >
+                                                                    <Typography
+                                                                        color="text.secondary"
+                                                                        variant="body2"
+                                                                    >
+                                                                        Rating: {player.rating}
+                                                                    </Typography>
+                                                                    <Typography
+                                                                        color="text.secondary"
+                                                                        variant="body2"
+                                                                    >
+                                                                        Games: {player.games_played}
+                                                                    </Typography>
+                                                                </Box>
+                                                            </CardContent>
+                                                        </Card>
+                                                    )
+                                                })}
+                                            </Stack>
+                                        ) : (
+                                            <TableContainer component={Paper} variant="outlined">
+                                                <Table>
+                                                    <TableHead>
+                                                        <TableRow>
+                                                            <TableCell align="center">#</TableCell>
+                                                            <TableCell>Name</TableCell>
+                                                            <TableCell align="right">
+                                                                Score
+                                                            </TableCell>
+                                                            <TableCell align="right">
+                                                                Rating
+                                                            </TableCell>
+                                                            <TableCell align="right">
+                                                                Games Played
+                                                            </TableCell>
+                                                            <TableCell align="right">
+                                                                Actions
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    </TableHead>
+                                                    <TableBody>
+                                                        {divisionPlayers.map((player, index) => (
+                                                            <TableRow hover key={player.player_id}>
+                                                                <TableCell align="center">
+                                                                    {index + 1}
+                                                                </TableCell>
+                                                                <TableCell>
                                                                     {player.first_name}{' '}
                                                                     {player.last_name}
-                                                                </Typography>
-                                                            </Box>
-                                                            <Typography
-                                                                color="secondary.main"
-                                                                fontWeight={600}
-                                                            >
-                                                                {player.score} pts
-                                                            </Typography>
-                                                        </Box>
-                                                        <Box
-                                                            sx={{
-                                                                display: 'flex',
-                                                                gap: 2,
-                                                                mt: 0.5,
-                                                                ml: 4,
-                                                            }}
-                                                        >
-                                                            <Typography
-                                                                color="text.secondary"
-                                                                variant="body2"
-                                                            >
-                                                                Rating: {player.rating}
-                                                            </Typography>
-                                                            <Typography
-                                                                color="text.secondary"
-                                                                variant="body2"
-                                                            >
-                                                                Games: {player.games_played}
-                                                            </Typography>
-                                                        </Box>
-                                                    </CardContent>
-                                                </Card>
-                                            )
-                                        })}
-                                    </Stack>
-                                ) : (
-                                    <TableContainer component={Paper} variant="outlined">
-                                        <Table>
-                                            <TableHead>
-                                                <TableRow>
-                                                    <TableCell align="center">#</TableCell>
-                                                    <TableCell>Name</TableCell>
-                                                    <TableCell align="right">Score</TableCell>
-                                                    <TableCell align="right">Rating</TableCell>
-                                                    <TableCell align="right">
-                                                        Games Played
-                                                    </TableCell>
-                                                    <TableCell align="right">Actions</TableCell>
-                                                </TableRow>
-                                            </TableHead>
-                                            <TableBody>
-                                                {divisionPlayers.map((player, index) => (
-                                                    <TableRow hover key={player.player_id}>
-                                                        <TableCell align="center">
-                                                            {index + 1}
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            {player.first_name} {player.last_name}
-                                                        </TableCell>
-                                                        <TableCell align="right">
-                                                            {player.score}
-                                                        </TableCell>
-                                                        <TableCell align="right">
-                                                            {player.rating}
-                                                        </TableCell>
-                                                        <TableCell align="right">
-                                                            {player.games_played}
-                                                        </TableCell>
-                                                        <TableCell align="right">
-                                                            <IconButton
-                                                                size="small"
-                                                                onClick={() =>
-                                                                    navigate(
-                                                                        `/players/${player.player_id}`,
-                                                                        backTo(
-                                                                            session?.name ??
-                                                                                'Session',
-                                                                        ),
-                                                                    )
-                                                                }
-                                                            >
-                                                                <EditIcon />
-                                                            </IconButton>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </TableContainer>
-                                )
-                            ) : (
-                                <Typography align="center" color="text.secondary" sx={{ py: 3 }}>
-                                    {activeDivisionId
-                                        ? 'No players in this division yet.'
-                                        : 'Choose the divisions for this session above, then save.'}
-                                </Typography>
-                            )}
-                        </CardContent>
-                    </Card>
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    {player.score}
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    {player.rating}
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    {player.games_played}
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    <IconButton
+                                                                        size="small"
+                                                                        onClick={() =>
+                                                                            navigate(
+                                                                                `/players/${player.player_id}`,
+                                                                                backTo(
+                                                                                    session?.name ??
+                                                                                        'Session',
+                                                                                ),
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <EditIcon />
+                                                                    </IconButton>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </TableContainer>
+                                        )
+                                    ) : (
+                                        <Typography
+                                            align="center"
+                                            color="text.secondary"
+                                            sx={{ py: 3 }}
+                                        >
+                                            {activeDivisionId
+                                                ? 'No players in this division yet.'
+                                                : 'Choose the divisions for this session above, then save.'}
+                                        </Typography>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </>
+                    )}
                 </>
             )}
 
