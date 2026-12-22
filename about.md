@@ -7,7 +7,7 @@ A handicapped one-pocket league in Colorado Springs. You play one weighted match
 | **Schedule** | One match a week, any day Monday to Sunday. No league night. |
 | **Weight** | Set by the rating gap, from 8–8 to 12–4 |
 | **Session** | Weekly matches against the players in your division |
-| **Dues** | $10 a match, all of it into the prize pool |
+| **Dues** | $10 a match, nearly all of it into the prize pool |
 | **Tournament** | Top four in each division, double elimination |
 
 ### Ratings and Weights ###
@@ -53,14 +53,14 @@ If your scores don't match, talk it over with your opponent and fix whichever is
 Strikes last six months. A second strike brings a written warning. A third forfeits the rest of the session: your remaining matches become byes for your opponents, and so do any matches voided in disputes with you, and you can't play in the end of session tournament. The admin can overturn any of this, and can give a strike for a dispute that looks like cheating.
 
 ### End of Session Tournament ###
-The top four in each division, depending on turnout, play a double-elimination tournament when the session ends. All league dues go into the prize pool, which adds up to thousands of dollars.
+The top four in each division, depending on turnout, play a double-elimination tournament when the session ends. League dues go into the prize pool, which adds up to thousands of dollars. A small part, about $50 a session, pays for hosting this app.
 
 ### League Rules ###
 By joining CSOPL, you agree to these rules.
 
 - **The league operator has the final say.** That covers disputed scores, ratings and weights, scheduling, standings, the tournament, and anything these rules don't cover.
 - **Play it straight.** Cheating, entering false scores, or abusing the app or other players can get you removed from the league.
-- **Dues aren't refunded.** Every dollar goes into the prize pool. If you leave or are removed, the dues you've paid stay in the pool. A player removed from the league gives up any share of it.
+- **Dues aren't refunded.** They go into the prize pool, apart from about $50 a session that pays for hosting this app. If you leave or are removed, the dues you've paid stay with the league. A player removed from the league gives up any share of it.
 - **The rules can change.** Changes are announced in the app before they take effect.
 
 ### How to Join ###

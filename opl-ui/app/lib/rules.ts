@@ -1,7 +1,7 @@
 import type { User } from './types'
 
 /** When the league rules last changed. Players who agreed before then are asked again. */
-export const RULES_UPDATED = '2026-12-21'
+export const RULES_UPDATED = '2026-12-22'
 
 /** The league rules, shown on the About page and agreed to the first time a player opens the app. */
 export const LEAGUE_RULES: { title: string; text: string }[] = [
@@ -15,7 +15,7 @@ export const LEAGUE_RULES: { title: string; text: string }[] = [
     },
     {
         title: "Dues aren't refunded.",
-        text: "Every dollar goes into the prize pool. If you leave or are removed, the dues you've paid stay in the pool. A player removed from the league gives up any share of it.",
+        text: "They go into the prize pool, apart from about $50 a session that pays for hosting this app. If you leave or are removed, the dues you've paid stay with the league. A player removed from the league gives up any share of it.",
     },
     {
         title: 'The rules can change.',
