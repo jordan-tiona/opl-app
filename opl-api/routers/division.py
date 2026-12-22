@@ -9,6 +9,7 @@ from models import Division, DivisionPlayer, Match, Player, User
 from routers.player import hide_contact_info
 from services.auth import get_current_user, require_admin
 from services.database import get_session
+from services.scoring import get_started_matches
 
 
 class DivisionUpdate(BaseModel):
@@ -144,12 +145,19 @@ def delete_division(division_id: int, session: Session = Depends(get_session), _
         raise HTTPException(status_code=404, detail="Division not found")
     db_division.deleted = True
     session.add(db_division)
-    # Cascade: soft-delete all matches for this division
+    # Cascade: soft-delete the matches nobody played. Played ones stay in the players' history,
+    # and so do ones with a score or a payment.
     matches = session.exec(
-        select(Match).where(Match.division_id == division_id, Match.deleted == False)  # noqa: E712
+        select(Match).where(
+            Match.division_id == division_id,
+            Match.completed == False,  # noqa: E712
+            Match.deleted == False,  # noqa: E712
+        )
     ).all()
+    started = get_started_matches(session, matches)
     for m in matches:
-        m.deleted = True
-        session.add(m)
+        if m.match_id not in started:
+            m.deleted = True
+            session.add(m)
     session.commit()
     return {"ok": True}

@@ -20,6 +20,7 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 
+import { SessionChip } from '~/components/common'
 import { PaymentDialog } from '~/components/matches'
 import {
     formatMatchWeek,
@@ -28,6 +29,7 @@ import {
     type Match,
     type Payment,
     type Player,
+    type Session,
 } from '~/lib'
 import { useGames } from '~/lib/react-query'
 import { lightBlue } from '~/theme'
@@ -39,6 +41,8 @@ interface CompletedMatchesProps {
     player: Player
     players?: Player[]
     payments?: Payment[]
+    /** Every session, ended ones too, to name the one each match is from */
+    sessions?: Session[]
     isLoading: boolean
 }
 
@@ -47,6 +51,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
     player,
     players,
     payments,
+    sessions,
     isLoading,
 }) => {
     const theme = useTheme()
@@ -89,6 +94,9 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
 
         return { wins, losses, totalRatingChange, games: matchGames }
     }
+
+    const getSessionName = (match: Match) =>
+        sessions?.find((s) => s.session_id === match.session_id)?.name
 
     const getPlayerName = (id: number) => {
         const p = players?.find((pl) => pl.player_id === id)
@@ -201,9 +209,21 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                                         </>
                                     )}
                                 </Box>
-                                <Typography gutterBottom color="text.secondary" variant="body2">
-                                    {formattedDate}
-                                </Typography>
+                                <Box
+                                    sx={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        columnGap: 1,
+                                        rowGap: 0.5,
+                                        mb: 1,
+                                    }}
+                                >
+                                    <Typography color="text.secondary" variant="body2">
+                                        {formattedDate}
+                                    </Typography>
+                                    <SessionChip name={getSessionName(match)} />
+                                </Box>
                                 {match.is_bye ? (
                                     <Typography color="text.secondary" variant="body1">
                                         Bye week
@@ -267,6 +287,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                         <TableCell>Score</TableCell>
                         <TableCell>Rating</TableCell>
                         <TableCell>Date</TableCell>
+                        <TableCell>Session</TableCell>
                         <TableCell>Opponent</TableCell>
                         <TableCell>Weight</TableCell>
                     </TableRow>
@@ -358,6 +379,9 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                                     </TableCell>
                                     <TableCell>{formattedDate}</TableCell>
                                     <TableCell>
+                                        <SessionChip name={getSessionName(match)} />
+                                    </TableCell>
+                                    <TableCell>
                                         {match.is_bye
                                             ? 'Bye week'
                                             : `vs. ${getPlayerName(opponentId!)} (${oppRating})`}
@@ -366,7 +390,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                                 </TableRow>
                                 <TableRow key={`${match.match_id}-detail`}>
                                     <TableCell
-                                        colSpan={6}
+                                        colSpan={7}
                                         sx={{ py: 0, borderBottom: isExpanded ? undefined : 0 }}
                                     >
                                         <Collapse unmountOnExit in={isExpanded} timeout="auto">

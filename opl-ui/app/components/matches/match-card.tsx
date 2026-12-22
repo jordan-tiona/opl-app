@@ -12,6 +12,7 @@ import {
 } from '@mui/material'
 import { memo, useCallback } from 'react'
 
+import { SessionChip } from '~/components/common'
 import { getMatchStatus, getMatchWeight, isPastDue, type Match, type Player } from '~/lib'
 import { useGames } from '~/lib/react-query'
 
@@ -51,13 +52,24 @@ interface MatchCardProps {
     players: Player[]
     expanded: boolean
     focusPlayerId?: number
+    /** Shown on a chip, where the list mixes matches from different sessions */
+    sessionName?: string
     onToggle: (matchId: number) => void
     onDelete?: (matchId: number) => void
     onMarkIncompleted?: (matchId: number) => void
 }
 
 export const MatchCard: React.FC<MatchCardProps> = memo(
-    ({ match, players, expanded, focusPlayerId, onToggle, onDelete, onMarkIncompleted }: MatchCardProps) => {
+    ({
+        match,
+        players,
+        expanded,
+        focusPlayerId,
+        sessionName,
+        onToggle,
+        onDelete,
+        onMarkIncompleted,
+    }: MatchCardProps) => {
         const player1 = players.find((p) => p.player_id === match.player1_id)
         const player2 = players.find((p) => p.player_id === match.player2_id)
 
@@ -157,9 +169,21 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                             <ExpandMoreIcon />
                         </IconButton>
                     </Box>
-                    <Typography gutterBottom color="text.secondary" variant="body2">
-                        {formatDate(match.scheduled_date, match.is_weekly)}
-                    </Typography>
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            columnGap: 1,
+                            rowGap: 0.5,
+                            mb: 1,
+                        }}
+                    >
+                        <Typography color="text.secondary" variant="body2">
+                            {formatDate(match.scheduled_date, match.is_weekly)}
+                        </Typography>
+                        <SessionChip name={sessionName} />
+                    </Box>
                     <Typography sx={{ mb: 0.5 }} variant="h6">
                         {player1 ? `${player1.first_name} ${player1.last_name}` : 'Unknown'} (
                         {p1Rating})

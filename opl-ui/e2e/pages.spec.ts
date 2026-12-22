@@ -119,6 +119,13 @@ test.describe('player on a phone', () => {
         })
     }
 
+    test('says which session each completed match is from', async ({ page, request }) => {
+        const [session] = await apiGet<Session[]>(request, demoPlayer(), '/sessions/')
+
+        await page.goto('/profile?tab=completed')
+        await expect(page.getByText(session.name, { exact: true }).first()).toBeVisible()
+    })
+
     test('sends a message in a match chat', async ({ page, request }) => {
         const player = demoPlayer()
         const chats = await apiGet<MatchChatSummary[]>(request, player, '/match-messages/')

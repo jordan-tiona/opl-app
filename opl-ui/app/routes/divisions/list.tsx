@@ -68,7 +68,7 @@ export const DivisionsPage: React.FC = () => {
             <AddDivisionDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
 
             <DeleteConfirmDialog
-                description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? All matches in this division will also be deleted.` : ''}
+                description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? Its unplayed matches will be deleted too. Played matches stay in players' history.` : ''}
                 isPending={deleteDivision.isPending}
                 open={deleteTargetId !== null}
                 title="Delete Division"
