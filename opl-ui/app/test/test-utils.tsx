@@ -40,7 +40,8 @@ export function createMockUser(overrides: Partial<User> = {}): User {
         picture: null,
         is_admin: false,
         player_id: 1,
-        rules_accepted_at: '2026-12-21T12:00:00',
+        // Later than any change to the rules
+        rules_accepted_at: '2099-01-01T00:00:00',
         ...overrides,
     }
 }
