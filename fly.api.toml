@@ -22,4 +22,6 @@ primary_region = 'dfw'
 
 [[vm]]
   size = 'shared-cpu-1x'
-  memory = '256mb'
+  # Every deploy sets the machine to this size, so change it here, not with `fly scale`.
+  # 256mb ran the API, but anything else running beside it used up the memory.
+  memory = '512mb'
