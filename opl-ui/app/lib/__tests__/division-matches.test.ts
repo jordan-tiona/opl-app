@@ -71,6 +71,14 @@ describe('matches page links', () => {
         })
     })
 
+    it("links to a session's matches when its division has been deleted", () => {
+        const url = matchesPageUrl(null, createSession({ session_id: 2 }))
+        const filters = readMatchFilters(new URL(url, 'http://x').searchParams)
+
+        expect(filters?.sessionId).toBe(2)
+        expect(filters?.divisionId).toBeNull()
+    })
+
     it('ignores a URL without filters, and bad values', () => {
         expect(readMatchFilters(new URLSearchParams())).toBeNull()
         expect(readMatchFilters(new URLSearchParams('start=2027-02-01'))).toBeNull()

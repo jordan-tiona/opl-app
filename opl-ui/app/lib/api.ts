@@ -26,6 +26,7 @@ import type {
     MatchMessage,
     EmailPreference,
     DisputeResolution,
+    DivisionStandings,
     Forfeit,
     PlayerRecord,
     Strike,
@@ -421,6 +422,10 @@ export const api = {
         },
 
         get: (id: number): Promise<Session> => fetchJson(`${API_BASE}/sessions/${id}/`),
+
+        /** Everyone who played in the session, by division, even ones deleted since */
+        standings: (id: number): Promise<DivisionStandings[]> =>
+            fetchJson(`${API_BASE}/sessions/${id}/standings/`),
 
         /** The players who have forfeited the rest of the session */
         forfeits: (id: number): Promise<Forfeit[]> => fetchJson(`${API_BASE}/sessions/${id}/forfeits/`),

@@ -26,15 +26,19 @@ export interface MatchFiltersFromUrl {
     end: string
 }
 
-/** A link to the matches page showing one division's matches, for a whole session when given. */
-export const matchesPageUrl = (divisionId: number, session: Session | null): string => {
+/** A link to the matches page showing one division's matches, for a whole session when given.
+ * Without a division, it shows the session's matches in all of them. */
+export const matchesPageUrl = (divisionId: number | null, session: Session | null): string => {
     const params = new URLSearchParams()
 
     if (session) {
         params.set('session_id', String(session.session_id))
     }
 
-    params.set('division_id', String(divisionId))
+    if (divisionId !== null) {
+        params.set('division_id', String(divisionId))
+    }
+
     params.set('start', session?.start_date ?? '')
     params.set('end', session?.end_date ?? '')
 

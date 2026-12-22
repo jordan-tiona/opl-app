@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from models import Game, MatchScoreSubmission
+from services.scoring import LEAGUE_TZ
 from tests.conftest import games
 
 
@@ -215,3 +216,35 @@ def test_next_weeks_bye_does_not_count_yet(league, play):
     league.session.add(deleted)
     league.session.commit()
     assert standing(league, alice)['byes'] == 0
+
+
+def session_standings(league, who=None):
+    url = f'/sessions/{league.free.session_id}/standings/'
+    return league.call('GET', url, who or league.admin)
+
+
+def test_an_ended_sessions_standings_outlive_its_division_and_players(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None)
+    league.admin_score(league.match(alice, bob), games(*[(alice, bob, 1)] * 3))
+    league.match(alice, None)
+    league.match(bob, None, scheduled_date=now + timedelta(weeks=2))
+    before = session_standings(league, bob).json()
+    assert [(d['division_name'], len(d['standings'])) for d in before] == [('Tuesday', 2)]
+    first, second = before[0]['standings']
+    assert (first['first_name'], first['score'], first['wins'], first['byes']) == ('Alice', 6, 1, 1)
+    assert (second['first_name'], second['score'], second['losses'], second['byes']) == ('Bob', 0, 1, 0)
+
+    body = {'name': 'No dues', 'match_time': None, 'active': False, 'dues': 0}
+    assert league.call('PUT', f'/sessions/{league.free.session_id}/', league.admin, body).status_code == 200
+    league.call('DELETE', f'/divisions/{league.division.division_id}/', league.admin)
+    league.call('DELETE', f'/players/{bob.player_id}/', league.admin)
+    assert session_standings(league).json() == before
+
+
+def test_session_standings_need_a_session_and_leave_out_unplayed_divisions(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    league.match(alice, bob)
+    assert session_standings(league).json() == []
+    assert league.call('GET', '/sessions/999/standings/', alice).status_code == 404
+    assert league.call('GET', f'/sessions/{league.free.session_id}/standings/', None).status_code == 401

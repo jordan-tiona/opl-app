@@ -6,7 +6,14 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api, type Forfeit, type Session, type SessionInput, type SessionUpdateInput } from '~/lib'
+import {
+    api,
+    type DivisionStandings,
+    type Forfeit,
+    type Session,
+    type SessionInput,
+    type SessionUpdateInput,
+} from '~/lib'
 
 import { queryKeys } from './query-keys'
 
@@ -21,6 +28,15 @@ export const useSession = (id: number): UseQueryResult<Session> => {
     return useQuery({
         queryKey: queryKeys.session(id),
         queryFn: () => api.sessions.get(id),
+        enabled: !!id,
+    })
+}
+
+/** A session's standings by division, including divisions and players deleted since */
+export const useSessionStandings = (id: number): UseQueryResult<DivisionStandings[]> => {
+    return useQuery({
+        queryKey: queryKeys.sessionStandings(id),
+        queryFn: () => api.sessions.standings(id),
         enabled: !!id,
     })
 }
