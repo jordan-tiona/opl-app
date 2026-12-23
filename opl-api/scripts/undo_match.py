@@ -83,6 +83,7 @@ def undo_match(match_id: int) -> None:
         match.loser_id = None
         match.score_status = None
         match.mismatched_at = None
+        match.mismatch_emailed_at = None
         match.disputed_at = None
         match.dispute_outcome = None
         session.add(match)

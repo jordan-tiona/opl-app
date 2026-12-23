@@ -13,7 +13,7 @@ import {
 import { memo, useCallback } from 'react'
 
 import { SessionChip } from '~/components/common'
-import { getMatchStatus, isAwaitingDues, isPastDue, type Match, type Player } from '~/lib'
+import { getMatchStatus, isPastDue, type Match, type Player } from '~/lib'
 import { useGames } from '~/lib/react-query'
 
 import { GameRecorder } from './game-recorder'
@@ -129,7 +129,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                 </IconButton>
                             </Tooltip>
                         )}
-                        {onMarkIncompleted && !match.completed && !match.incompleted && !match.is_bye && !pastDue && !isAwaitingDues(match) && (
+                        {onMarkIncompleted && !match.completed && !match.incompleted && !match.is_bye && !pastDue && !match.score_status && (
                             <Tooltip title="Mark as not played">
                                 <IconButton
                                     color="warning"

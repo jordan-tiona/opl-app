@@ -130,28 +130,31 @@ async def send_score_mismatch(
 ) -> None:
     """Ask a player to check their score, because their opponent's is different.
 
-    With hours_left, the opponent has changed theirs since the first email.
+    With hours_left, the opponent has changed theirs since the first email, and the match would now
+    be voided.
     """
     if hours_left is None:
         news = f"""The score you submitted for your match against {plain(opponent_name)} doesn't \
-match theirs."""
-        deadline = "If they still don't match after 24 hours:"
+match theirs.
+
+Please check the two scores and resubmit if yours needs fixing. If they still don't match after
+24 hours:
+
+- If you only disagree on how many balls were left in one game, the closer score is used.
+- If you disagree on who won one game, the match is voided and you both get a strike.
+- Anything else goes to the league admin."""
     else:
         time = 'less than an hour' if hours_left < 1 else f'about {hours_left} hour'
         time += 's' if hours_left > 1 else ''
-        news = f"""{plain(opponent_name)} changed who won a game in the score for your match, and \
-it still doesn't match yours."""
-        deadline = f"You have {time} left to sort it out. If they still don't match after that:"
+        news = f"""{plain(opponent_name)} changed their score for your match. The only difference \
+now is who won one game.
+
+Please check the two scores and resubmit if yours needs fixing. You have {time} left. After that, \
+the match is voided and you both get a strike."""
 
     body = f"""Hi {plain(player_name)},
 
 {news}
-
-Please check the two scores and resubmit if yours needs fixing. {deadline}
-
-- If you only disagree on how many balls were left in one game, the closer score is used.
-- If you disagree on who won one game, the match is voided and you both get a strike.
-- Anything else goes to the league admin.
 
 [Check the scores]({UI_URL}/score/{match_id})
 

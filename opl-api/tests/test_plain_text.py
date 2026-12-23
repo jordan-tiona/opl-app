@@ -114,9 +114,11 @@ def test_names_already_saved_never_become_links(league, monkeypatch):
     league.match(alice, bob)
     asyncio.run(scheduler.send_match_reminders())
     match = league.match(alice, bob)
-    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
-    league.submit(match, bob, games(*[(alice, bob, 1)] * 2, (bob, alice, 1), (alice, bob, 1)))
-    league.submit(match, bob, games((bob, alice, 1), *[(alice, bob, 1)] * 3))
+    start = [(alice, bob, 1), (bob, alice, 1), (alice, bob, 1), (bob, alice, 1)]
+    league.submit(match, alice, games(*start, (alice, bob, 1)))
+    league.submit(match, bob, games((alice, bob, 2), *start[1:], (bob, alice, 1)))
+    # Now they only disagree on who won, which sends the email about the change
+    league.submit(match, bob, games(*start, (bob, alice, 1)))
     outbox = Outbox()
     for _ in range(3):
         give_strike(league.session, alice.player_id, 'x', outbox, match_id=match.match_id)

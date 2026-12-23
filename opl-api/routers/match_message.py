@@ -63,8 +63,11 @@ def _is_playing(match: Match, user: User) -> bool:
 
 
 def _is_open(match: Match) -> bool:
-    """Chats open a week early, so a match on a Monday can still be arranged."""
-    return is_match_week(match.scheduled_date, weeks_early=1)
+    """Chats open a week early, so a match on a Monday can still be arranged. They stay open while
+    the scores don't match, so the players can sort it out."""
+    return match.score_status == 'needs_review' or is_match_week(
+        match.scheduled_date, weeks_early=1
+    )
 
 
 def _name(session: Session, player_id: int) -> str:

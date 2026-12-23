@@ -70,12 +70,16 @@ def get_current_user(
             credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM]
         )
         user_id = payload.get("user_id")
+        email = payload.get("email") or ""
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired token") from None
 
     user = session.get(User, user_id)
     if not user or is_removed(session, user):
         raise HTTPException(status_code=401, detail="User not found")
+    # Giving a player another email keeps their login, but whoever has the old one loses it
+    if email.lower() != user.email.lower():
+        raise HTTPException(status_code=401, detail="Your email changed, so sign in again")
     return user
 
 

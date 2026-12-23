@@ -92,6 +92,19 @@ def test_byes_and_deleted_matches_have_no_chat(league):
     assert send(league, deleted, alice).status_code == 404
 
 
+def test_a_chat_stays_open_while_the_scores_do_not_match(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    last_week = datetime.now(LEAGUE_TZ).replace(tzinfo=None) - timedelta(weeks=1)
+    match = league.match(alice, bob, scheduled_date=last_week, score_status='needs_review')
+    assert read(league, match, alice).json()['is_open'] is True
+    assert send(league, match, alice, 'Was game 3 mine?').status_code == 200
+
+    match.score_status = 'confirmed'
+    league.session.add(match)
+    league.session.commit()
+    assert send(league, match, alice).status_code == 400
+
+
 def test_unread_counts(league, game):
     match, alice, bob = game
     first = send(league, match, alice).json()['message_id']

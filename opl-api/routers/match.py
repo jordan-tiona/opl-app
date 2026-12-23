@@ -14,7 +14,7 @@ from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
 from services.conduct import Outbox, bye_if_forfeited, give_strike
-from services.disputes import accept_submission, void_match
+from services.disputes import accept_submission, void_match, would_be_voided
 from services.plain_text import plain
 from services.scoring import (
     get_started_matches,
@@ -32,6 +32,10 @@ logger = logging.getLogger(__name__)
 
 # Fouls can take a player below zero. The score pages in the UI stop here too.
 LOWEST_SCORE = -3
+
+
+# The least time between emails to a player that a change to the other's score could mean strikes
+MISMATCH_EMAIL_INTERVAL = timedelta(hours=4)
 
 
 class GameInput(SQLModel):
@@ -168,7 +172,8 @@ def schedule_round_robin(
         raise HTTPException(
             status_code=409,
             detail=f"{len(in_progress)} unfinished match(es) already have scores or payments. "
-                   "Complete them, or mark them as not played, before rescheduling.",
+                   "Complete or void the ones with scores, and mark the others as not played, "
+                   "before rescheduling.",
         )
 
     # Soft-delete, because chat messages still point at these matches
@@ -436,13 +441,14 @@ def mark_incompleted(match_id: int, session: Session = Depends(get_session), _ad
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.completed:
         raise HTTPException(status_code=400, detail="Cannot mark a completed match as incompleted")
-    if db_match.score_status == "confirmed":
+    # It would throw the scores away. Voiding a match when settling it keeps them instead.
+    if db_match.score_status is not None:
         raise HTTPException(
             status_code=400,
-            detail="Both players agreed on a score for this match, so it was played",
+            detail="A score has been entered for this match. Settle the score or void it instead.",
         )
-    # Any other scores no longer count, so they can't be settled into strikes later
-    void_match(session, db_match)
+    db_match.incompleted = True
+    session.add(db_match)
     session.commit()
     session.refresh(db_match)
     return db_match
@@ -678,9 +684,9 @@ def submit_match_score(
         .where(MatchScoreSubmission.match_id == match_id)
         .where(MatchScoreSubmission.submitted_by_player_id == user.player_id)
     ).first()
-    previous_winners = None
+    previous = []
     if existing_mine:
-        previous_winners = [g["winner_id"] for g in json.loads(existing_mine.games_json)]
+        previous = json.loads(existing_mine.games_json)
         session.delete(existing_mine)
         session.flush()
 
@@ -724,11 +730,14 @@ def submit_match_score(
         new_sub.needs_review_since = review_time
         opp_sub.status = "needs_review"
         opp_sub.needs_review_since = review_time
-        # After the first time, only when it changes who won a game. That can turn a difference
-        # that settles itself into strikes, and the deadline stays the same.
+        # After the first time, only when a change means the match would now be voided, with
+        # strikes. The deadline stays the same, so the opponent may not have long.
+        theirs = json.loads(opp_sub.games_json)
         if db_match.score_status != "needs_review":
             _email_score_mismatch(db_match, session, background_tasks)
-        elif previous_winners != [g.winner_id for g in games]:
+        elif would_be_voided([g.model_dump() for g in games], theirs) and not would_be_voided(
+            previous, theirs
+        ):
             _email_score_mismatch(db_match, session, background_tasks, changed_by=user.player_id)
         db_match.score_status = "needs_review"
         session.add(opp_sub)
@@ -771,14 +780,20 @@ def _email_score_mismatch(
 ) -> None:
     """Email both players, unless they turned emails off, that their scores don't match.
 
-    With changed_by, that player changed their score since, so only their opponent is told.
+    With changed_by, that player changed their score since, so only their opponent is told, and
+    not again for a while, so that changing it back and forth can't send a pile of emails.
     """
     if not player_emails_enabled():
         return
 
     hours_left = None
     if changed_by is not None:
-        waited = datetime.utcnow() - db_match.mismatched_at
+        now = datetime.utcnow()
+        last = db_match.mismatch_emailed_at
+        if last is not None and now - last < MISMATCH_EMAIL_INTERVAL:
+            return
+        db_match.mismatch_emailed_at = now
+        waited = now - db_match.mismatched_at
         hours_left = max(0, 24 - math.ceil(waited / timedelta(hours=1)))
 
     player1 = session.get(Player, db_match.player1_id)
