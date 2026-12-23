@@ -1,4 +1,4 @@
-import { describeSchedule, getSuggestedStartDate, planSchedule } from '~/lib'
+import { describeSchedule, getSuggestedStartDate, getSuggestedWeeks, planSchedule } from '~/lib'
 
 describe('planSchedule', () => {
     it('plays part of the field when the session is short', () => {
@@ -42,6 +42,24 @@ describe('getSuggestedStartDate', () => {
 
     it('is empty without a schedule', () => {
         expect(getSuggestedStartDate(null)).toBe('')
+    })
+})
+
+describe('getSuggestedWeeks', () => {
+    // 16 weeks, from Tuesday, February 16 to Tuesday, June 1. The clocks change in March.
+    const suggest = (month: number, day: number) =>
+        getSuggestedWeeks('2027-02-16', '2027-06-01', new Date(2027, month - 1, day, 12))
+
+    it('is a whole session until it starts', () => {
+        expect(suggest(1, 5)).toBe(16)
+        expect(getSuggestedWeeks(null, null)).toBe(16)
+    })
+
+    it('is the rest of the session from then on', () => {
+        expect(suggest(2, 17)).toBe(15)
+        expect(suggest(3, 24)).toBe(10)
+        expect(suggest(5, 26)).toBe(1)
+        expect(suggest(6, 20)).toBe(1)
     })
 })
 

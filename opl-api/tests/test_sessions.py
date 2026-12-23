@@ -131,7 +131,8 @@ def test_deleting_a_session_or_division_keeps_its_record(league, what):
     waiting = league.match(alice, bob, league.paid)  # for dues
     for player in (alice, bob):
         league.submit(waiting, player, result)
-        league.pay(waiting, player)
+    for player in (alice, bob):
+        assert league.pay(waiting, player).status_code == 200
     kept = {m.match_id for m in (played, not_played, past_bye, waiting)}
     league.match(alice, bob, league.paid)
     league.match(alice, None, league.paid, scheduled_date=now + week)

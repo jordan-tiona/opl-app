@@ -117,6 +117,11 @@ def report_payment(
     if user.player_id not in (db_match.player1_id, db_match.player2_id):
         raise HTTPException(status_code=403, detail="You are not a participant in this match")
 
+    if db_match.score_status != "confirmed":
+        raise HTTPException(
+            status_code=400, detail="Dues can be paid once both players agree on the score"
+        )
+
     dues = opl_session.dues if opl_session else 10
 
     existing = session.exec(

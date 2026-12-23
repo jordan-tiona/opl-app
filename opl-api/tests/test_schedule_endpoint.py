@@ -68,6 +68,8 @@ def test_rescheduling_keeps_byes_from_before_the_new_schedule(league):
     now = league_now()
     week = timedelta(weeks=1)
     earned = league.match(alice, None, scheduled_date=now - week)
+    played = league.match(alice, bob, scheduled_date=now - week)
+    league.admin_score(played, games(*[(alice, bob, 1)] * 3))
     # From a match whose scores were voided, which doesn't stop the rescheduling either
     voided = league.match(alice, bob, scheduled_date=now - 2 * week)
     league.submit(voided, alice, games(*[(alice, bob, 1)] * 3))
@@ -126,15 +128,15 @@ def test_rescheduling_works_when_players_have_chatted(league):
     assert old.deleted is True
 
 
-@pytest.mark.parametrize('started_by', ['score', 'payment'])
-def test_rescheduling_refuses_to_drop_scores_or_payments(league, started_by):
+@pytest.mark.parametrize('waiting_for', ['score', 'dues'])
+def test_rescheduling_refuses_to_drop_scores_or_payments(league, waiting_for):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob, league.paid)
-    if started_by == 'score':
-        response = league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
-    else:
-        response = league.pay(match, alice)
-    assert response.status_code == 200
+    result = games(*[(alice, bob, 1)] * 3)
+    assert league.submit(match, alice, result).status_code == 200
+    if waiting_for == 'dues':
+        league.submit(match, bob, result)
+        assert league.pay(match, alice).status_code == 200
 
     response = schedule(league, session_id=league.paid.session_id)
     assert response.status_code == 409
@@ -150,7 +152,6 @@ def test_rescheduling_keeps_settled_matches_without_a_result(league, how):
     if how == 'voided':
         league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
         league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
-        league.pay(match, alice)
         assert league.call('POST', f'{url}/resolve/', league.admin, {}).status_code == 200
     else:
         assert league.call('PATCH', f'{url}/incompleted/', league.admin).status_code == 200
@@ -160,7 +161,27 @@ def test_rescheduling_keeps_settled_matches_without_a_result(league, how):
     assert (match.deleted, match.incompleted) == (False, True)
 
 
-def test_a_bye_from_a_voided_match_can_be_replaced(league):
+@pytest.mark.parametrize('underway', [True, False])
+def test_rescheduling_from_next_week_keeps_this_weeks_matches(league, underway):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    now, week = league_now(), timedelta(weeks=1)
+    last_week, this_week, next_week = (
+        league.match(alice, bob, scheduled_date=now + n * week) for n in (-1, 0, 1)
+    )
+    # Scored already, which doesn't get in the way either
+    result = games(*[(alice, bob, 1)] * 3)
+    league.submit(this_week, alice, result)
+    if underway:
+        league.admin_score(league.match(alice, bob, scheduled_date=now - week), result)
+
+    assert schedule(league, start_date=(now + week).isoformat()).status_code == 200
+    league.session.expire_all()
+    # If nobody has played, last week's are from a schedule with the wrong dates
+    deleted = [m.deleted for m in (last_week, this_week, next_week)]
+    assert deleted == [not underway, False, True]
+
+
+def test_a_bye_from_a_voided_match_stays_so_the_dispute_does_too(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     league.player('Cara')
     match = league.match(alice, bob)
@@ -173,7 +194,8 @@ def test_a_bye_from_a_voided_match_can_be_replaced(league):
     assert match.is_bye is True
 
     assert schedule(league, start_date=league_now().isoformat()).status_code == 200
-    assert current_byes(league, alice) == []
+    assert match.match_id in current_byes(league, alice)
+    assert match.forfeited_by_player_id == bob.player_id
 
 
 def test_skips_deleted_players_and_inactive_divisions(league):

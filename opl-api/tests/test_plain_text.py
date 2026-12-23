@@ -125,11 +125,18 @@ def test_names_already_saved_never_become_links(league, monkeypatch):
     league.match(alice, bob, league.paid)
     leave_league(league.session, alice)
     league.session.commit()
+    league.free.active = False
+    league.session.add(league.free)
+    for _ in range(3):  # after the session ended, which only the admin hears about
+        give_strike(league.session, bob.player_id, 'x', outbox, match_id=match.match_id)
+    league.session.commit()
     asyncio.run(outbox.send())
 
     messages = league.session.exec(select(Message.body)).all()
-    assert len(sent) == 8  # 2 reminders, 3 mismatches, a warning, a forfeit, and the admin's
-    assert len(messages) == 6  # 2 mismatches, a warning, both sides of the forfeit, then leaving
+    # 2 reminders, 3 mismatches, 2 warnings, a forfeit, and 2 to the admin
+    assert len(sent) == 10
+    # 2 mismatches, 2 warnings, both sides of the forfeit, then leaving
+    assert len(messages) == 7
     for html in sent + [markdown.markdown(body) for body in messages]:
         assert 'href="https://evil' not in html
         assert '<img' not in html
