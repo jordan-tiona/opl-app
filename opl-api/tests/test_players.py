@@ -183,6 +183,20 @@ def test_clearing_an_email_cuts_off_the_login_but_keeps_the_matches(league, monk
     assert league.client.get('/payments/methods/', headers=headers).status_code == 200
 
 
+def test_a_new_email_cuts_off_whoever_used_the_old_one(league, monkeypatch):
+    alice = league.player('Alice')
+    url = f'/players/{alice.player_id}/'
+    headers = league.headers(alice)
+    league.call('PUT', url, league.admin, {'email': 'Alice@Example.com'})  # the same one
+    assert league.client.get('/players/', headers=headers).status_code == 200
+
+    league.call('PUT', url, league.admin, {'email': 'new@example.com'})
+    assert league.client.get('/players/', headers=headers).status_code == 401
+    assert google_login(league, monkeypatch, 'alice@example.com').status_code == 403
+    signed_in = google_login(league, monkeypatch, 'new@example.com').json()
+    assert signed_in['user']['player_id'] == alice.player_id
+
+
 def test_moving_a_player_to_another_login_cuts_off_the_old_one(league, monkeypatch):
     alice, old = league.player('Alice'), league.player('Old')
     league.call('DELETE', f'/players/{old.player_id}/', league.admin)
