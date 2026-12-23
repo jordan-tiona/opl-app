@@ -37,7 +37,7 @@ export interface Match {
     disputed_at: string | null
     /** How a dispute was settled: by the rules ("adjusted" or "voided"), or by the admin */
     dispute_outcome: 'adjusted' | 'voided' | 'admin' | null
-    /** The player who forfeited the session, making this a bye for the other player */
+    /** The player who forfeited the session or left the league, making this a bye for the other player */
     forfeited_by_player_id: number | null
 }
 

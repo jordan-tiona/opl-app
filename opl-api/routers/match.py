@@ -758,7 +758,7 @@ def _email_score_mismatch(
     player1 = session.get(Player, db_match.player1_id)
     player2 = session.get(Player, db_match.player2_id)
     for player, opponent in ((player1, player2), (player2, player1)):
-        if player.email_notifications and player.email:
+        if player.email_notifications and player.email and not player.deleted:
             background_tasks.add_task(
                 _try_send_score_mismatch,
                 player.email,

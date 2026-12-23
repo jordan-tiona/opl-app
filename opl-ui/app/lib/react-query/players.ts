@@ -107,6 +107,9 @@ export const useDeletePlayer = (): UseMutationResult<void, Error, number> => {
         onSuccess: (_, id) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: queryKeys.player(id) })
+            // Their remaining matches become byes for their opponents
+            queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: ['scores'] })
         },
     })
 }

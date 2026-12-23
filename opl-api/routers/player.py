@@ -4,7 +4,7 @@ from sqlmodel import Session, func, select
 
 from models import Player, PlayerRecord, User
 from services.auth import get_current_user, require_admin
-from services.conduct import player_record
+from services.conduct import leave_league, player_record
 from services.database import get_session
 from services.scoring import refresh_upcoming_matches
 
@@ -152,5 +152,6 @@ def delete_player(player_id: int, session: Session = Depends(get_session), _admi
         raise HTTPException(status_code=404, detail="Player not found")
     player.deleted = True
     session.add(player)
+    leave_league(session, player)
     session.commit()
     return {"ok": True}

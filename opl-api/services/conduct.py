@@ -26,7 +26,13 @@ from models import (
 )
 from models import Session as LeagueSession
 from services.email_service import UI_URL, player_emails_enabled, send_email
-from services.scoring import LEAGUE_TZ, match_week_bounds, set_match_weights
+from services.scoring import (
+    LEAGUE_TZ,
+    league_now,
+    match_week_bounds,
+    set_match_weights,
+    week_has_started,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +49,10 @@ class Outbox:
     def email(self, address: str | None, subject: str, body: str) -> None:
         if address:
             self.emails.append((address, subject, body))
+
+    def email_player(self, player: Player, subject: str, body: str) -> None:
+        if not player.deleted:
+            self.email(player.email, subject, body)
 
     def email_admins(self, session: Session, subject: str, body: str) -> None:
         for admin in session.exec(select(User).where(User.is_admin == True)):  # noqa: E712
@@ -121,8 +131,8 @@ def _warn(session: Session, player: Player, strike: Strike, outbox: Outbox) -> N
         'If you think a strike is a mistake, message the league admin.'
     )
     post_message(session, subject, body, [player.player_id])
-    outbox.email(
-        player.email, f'{subject} - CSOPL', body + f'\n\n[Open the app]({UI_URL})\n\n— CSOPL'
+    outbox.email_player(
+        player, f'{subject} - CSOPL', body + f'\n\n[Open the app]({UI_URL})\n\n— CSOPL'
     )
 
 
@@ -172,8 +182,7 @@ def forfeit_session(
                 session.add(match)
             continue
         voided = match.incompleted and match.disputed_at is not None
-        unplayed = not match.incompleted and match.score_status is None
-        if voided or (unplayed and remaining_week(match, now)):
+        if voided or (_is_unplayed(match) and remaining_week(match, now)):
             opponents.append(_make_bye(match, player.player_id))
             session.add(match)
 
@@ -188,7 +197,7 @@ def forfeit_session(
         'If you think this is a mistake, message the league admin.'
     )
     post_message(session, subject, body, [player.player_id])
-    outbox.email(player.email, f'{subject} - CSOPL', body + '\n\n— CSOPL')
+    outbox.email_player(player, f'{subject} - CSOPL', body + '\n\n— CSOPL')
 
     if opponents:
         post_message(
@@ -206,6 +215,50 @@ def forfeit_session(
         f'for their opponents.\n\nRemoving one of their strikes puts them back in the session.',
     )
     return forfeit
+
+
+def leave_league(session: Session, player: Player) -> None:
+    """Turn a removed player's remaining matches into byes for their opponents, for good.
+
+    Matches with a score stay, so they can still be settled, and so do ended sessions.
+    """
+    matches = session.exec(
+        select(Match)
+        .where(
+            Match.completed == False,  # noqa: E712
+            Match.deleted == False,  # noqa: E712
+            or_(Match.player1_id == player.player_id, Match.player2_id == player.player_id),
+            or_(
+                Match.session_id.is_(None),
+                Match.session_id.in_(select(LeagueSession.session_id).where(LeagueSession.active)),
+            ),
+        )
+        .with_for_update()
+    ).all()
+    now = league_now()
+    opponents: list[int] = []
+    for match in matches:
+        if match.is_bye:
+            # The ones so far count in the standings
+            if not week_has_started(match.scheduled_date):
+                match.deleted = True
+                session.add(match)
+        elif _is_unplayed(match) and remaining_week(match, now):
+            opponents.append(_make_bye(match, player.player_id))
+            session.add(match)
+
+    if opponents:
+        post_message(
+            session,
+            f'{full_name(player)} has left the league',
+            f'{full_name(player)} has left the league. Your remaining matches against them are '
+            'now byes, which count for your average points per match.',
+            opponents,
+        )
+
+
+def _is_unplayed(match: Match) -> bool:
+    return not match.incompleted and match.score_status is None
 
 
 def _session_matches(session: Session, player_id: int, session_id: int) -> list[Match]:
@@ -295,6 +348,8 @@ def remove_strike(session: Session, strike: Strike) -> None:
     session.flush()
     if len(active_strikes(session, strike.player_id)) >= FORFEIT_STRIKES:
         return
+    if session.get(Player, strike.player_id).deleted:
+        return  # they've left, so their opponents keep the byes
     forfeits = session.exec(
         select(Forfeit)
         .join(LeagueSession, LeagueSession.session_id == Forfeit.session_id)

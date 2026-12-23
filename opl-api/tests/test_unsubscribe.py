@@ -108,6 +108,17 @@ def test_an_email_link_cannot_be_used_to_sign_in_or_the_other_way_round(league, 
     assert league.call('POST', '/unsubscribe/', None, {'token': 'nonsense'}).status_code == 400
 
 
+def test_no_reminders_for_a_match_with_a_removed_player(league, outbox):
+    alice, bob, cara = (league.player(name) for name in ('Alice', 'Bob', 'Cara'))
+    league.match(alice, bob)
+    league.match(bob, cara)
+    alice.deleted = True
+    league.session.add(alice)
+    league.session.commit()
+    asyncio.run(scheduler.send_match_reminders())
+    assert sorted(address for address, _ in outbox) == ['bob@example.com', 'cara@example.com']
+
+
 def test_removed_players_are_not_emailed(league, outbox):
     alice, bob = league.player('Alice'), league.player('Bob')
     alice.deleted = True
