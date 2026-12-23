@@ -51,10 +51,13 @@ def create_jwt(user: User) -> str:
 
 
 def is_removed(session: Session, user: User) -> bool:
-    """Removing a player keeps their login for match history, but it can't be used."""
-    if user.is_admin or not user.player_id:
+    """Whether the login can no longer be used: only admins and active players can sign in.
+
+    Removing a player, or clearing their email, keeps the login but cuts it off.
+    """
+    if user.is_admin:
         return False
-    player = session.get(Player, user.player_id)
+    player = session.get(Player, user.player_id) if user.player_id else None
     return player is None or player.deleted
 
 
