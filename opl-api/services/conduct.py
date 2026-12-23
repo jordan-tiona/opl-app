@@ -13,6 +13,7 @@ from sqlmodel import Session, func, select
 
 from models import (
     STRIKE_LIFETIME,
+    Division,
     Forfeit,
     Match,
     Message,
@@ -252,10 +253,13 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
     player_id = forfeit.player_id
     forfeit.reversed_at = datetime.utcnow()
     session.add(forfeit)
+    # Nothing comes back in a deleted division, where opponents keep the byes they've had
+    deleted_divisions = select(Division.division_id).where(Division.deleted)
     matches = session.exec(
         select(Match).where(
             Match.session_id == forfeit.session_id,
             Match.forfeited_by_player_id == player_id,
+            or_(Match.division_id.is_(None), Match.division_id.not_in(deleted_divisions)),
         )
     ).all()
     for match in matches:
@@ -298,6 +302,7 @@ def remove_strike(session: Session, strike: Strike) -> None:
             Forfeit.player_id == strike.player_id,
             Forfeit.reversed_at == None,  # noqa: E711
             LeagueSession.active == True,  # noqa: E712
+            LeagueSession.deleted == False,  # noqa: E712
         )
     ).all()
     for forfeit in forfeits:

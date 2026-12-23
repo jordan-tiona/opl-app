@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 import services.scheduler
 from models import Forfeit, Match, MatchScoreSubmission, Message, MessageRecipient, Strike
 from services.conduct import Outbox, give_strike
-from services.scoring import LEAGUE_TZ
+from services.scoring import LEAGUE_TZ, league_now
 from tests.conftest import games
 
 
@@ -542,6 +542,46 @@ def test_a_voided_match_between_two_players_who_forfeited_is_nobodys_bye(setup):
         third_strike(league, match, player, 60, 30)
     response = resolve(league, match).json()
     assert (response['is_bye'], response['incompleted']) == (False, True)
+
+
+def test_undoing_a_forfeit_does_not_bring_back_a_replaced_schedule(setup):
+    league, alice, _, match = setup
+    next_week = league_now() + timedelta(weeks=1)
+    own_bye = league.match(alice, None, scheduled_date=next_week)
+    third_strike(league, match, alice, 60, 30)
+    body = {'session_id': league.free.session_id, 'start_date': next_week.isoformat()}
+    scheduled = league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    assert scheduled.status_code == 200
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+    current = league.session.exec(select(Match.match_id).where(Match.deleted == False))  # noqa: E712
+    assert set(current) == {m['match_id'] for m in scheduled.json()}
+    assert own_bye.deleted is True
+
+
+def test_undoing_a_forfeit_leaves_deleted_divisions_alone(setup):
+    league, alice, bob, match = setup
+    own_bye = league.match(alice, None, scheduled_date=league_now() + timedelta(weeks=1))
+    third_strike(league, match, alice, 60, 30)
+    url = f'/divisions/{league.division.division_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+    assert (match.is_bye, match.deleted, match.player1_id) == (True, False, bob.player_id)
+    assert own_bye.deleted is True
+
+
+def test_undoing_a_forfeit_leaves_deleted_sessions_alone(setup):
+    league, alice, _, match = setup
+    own_bye = league.match(alice, None, scheduled_date=league_now() + timedelta(weeks=1))
+    third_strike(league, match, alice, 60, 30)
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert (match.is_bye, match.deleted, own_bye.deleted) == (True, True, True)
 
 
 def test_an_admins_third_strike_forfeits_too(setup):

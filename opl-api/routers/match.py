@@ -160,6 +160,18 @@ def schedule_round_robin(
         m.deleted = True
         session.add(m)
 
+    # Byes removed when their player forfeited are replaced too, so undoing the forfeit must not
+    # bring them back
+    for m in session.exec(
+        select(Match).where(
+            Match.session_id == body.session_id,
+            Match.deleted == True,  # noqa: E712
+            Match.forfeited_by_player_id.is_not(None),
+        )
+    ).all():
+        m.forfeited_by_player_id = None
+        session.add(m)
+
     all_matches = []
     for division in divisions:
         players = session.exec(
