@@ -340,6 +340,7 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
     assert 'Alice Test has left No dues' in messages_to(league, erin)
 
     # Taking a strike back puts her back in the session
+    league.call('PUT', f'/players/{alice.player_id}/', league.admin, {'rating': 800})
     strike = league.session.exec(select(Strike).where(Strike.player_id == alice.player_id)).first()
     assert league.call('DELETE', f'/strikes/{strike.strike_id}/', league.admin).status_code == 200
     league.session.expire_all()
@@ -351,6 +352,9 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
     assert get(this_week).incompleted is True  # still voided
     assert get(voided_before).incompleted is True
     assert get(next_week).incompleted is False
+    assert (get(next_week).player1_weight, get(next_week).player2_weight) == (6, 9)
+    # This week's keeps the weights its scores were entered with, though now it's Bob's first
+    assert (get(this_week).player1_weight, get(this_week).player2_weight) == (8, 8)
     assert get(own_bye).deleted is False
     assert league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json() == []
     assert league.session.exec(select(Forfeit)).one().reversed_at is not None

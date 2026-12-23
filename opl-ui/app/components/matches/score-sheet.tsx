@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material'
 
-import { getMatchWeight, type Match, type Player } from '~/lib'
+import type { Match, Player } from '~/lib'
 
 interface ScoreSheetProps {
     match: Match
@@ -43,7 +43,6 @@ export const ScoreSheet: React.FC<ScoreSheetProps> = ({ match, players }) => {
     const p2Name = player2 ? `${player2.first_name} ${player2.last_name}` : 'Unknown'
     const p1Rating = player1?.rating ?? match.player1_rating
     const p2Rating = player2?.rating ?? match.player2_rating
-    const [p1Weight, p2Weight] = getMatchWeight(p1Rating, p2Rating ?? 0)
 
     return (
         <Box
@@ -104,12 +103,12 @@ export const ScoreSheet: React.FC<ScoreSheetProps> = ({ match, players }) => {
                     <tr>
                         <td style={cellStyle}>{p1Name}</td>
                         <td style={cellStyle}>{p1Rating}</td>
-                        <td style={cellStyle}>{p1Weight}</td>
+                        <td style={cellStyle}>{match.player1_weight}</td>
                     </tr>
                     <tr>
                         <td style={cellStyle}>{p2Name}</td>
                         <td style={cellStyle}>{p2Rating}</td>
-                        <td style={cellStyle}>{p2Weight}</td>
+                        <td style={cellStyle}>{match.player2_weight}</td>
                     </tr>
                 </tbody>
             </table>

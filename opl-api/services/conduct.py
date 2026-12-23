@@ -25,7 +25,7 @@ from models import (
 )
 from models import Session as LeagueSession
 from services.email_service import UI_URL, player_emails_enabled, send_email
-from services.scoring import LEAGUE_TZ, match_week_bounds
+from services.scoring import LEAGUE_TZ, match_week_bounds, set_match_weights
 
 logger = logging.getLogger(__name__)
 
@@ -246,8 +246,11 @@ def reverse_forfeits(session: Session, player_id: int) -> None:
             else:
                 match.player2_id = player_id
                 match.is_bye = False
-                # A match voided in a dispute goes back to being void
+                # A match voided in a dispute goes back to being void, with the weights its
+                # scores were entered with. The others missed any rating changes since.
                 match.incompleted = match.disputed_at is not None
+                if not match.incompleted:
+                    set_match_weights(session, match)
             match.forfeited_by_player_id = None
             session.add(match)
 

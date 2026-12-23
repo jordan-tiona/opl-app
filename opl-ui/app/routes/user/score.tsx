@@ -2,7 +2,7 @@ import { Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useNavigate, useParams } from 'react-router'
 
 import { ScoringPage } from '~/components/scoring'
-import { getMatchWeight, useAuth } from '~/lib'
+import { getWeights, useAuth } from '~/lib'
 import { useMatch, usePlayers } from '~/lib/react-query'
 
 export const ScoreRoute: React.FC = () => {
@@ -54,7 +54,7 @@ export const ScoreRoute: React.FC = () => {
         )
     }
 
-    const [myWeight, oppWeight] = getMatchWeight(me.rating, opponent.rating)
+    const [myWeight, oppWeight] = getWeights(match, me.player_id)
 
     return (
         <Box>

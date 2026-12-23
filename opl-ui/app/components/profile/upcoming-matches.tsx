@@ -32,7 +32,7 @@ import { PaymentDialog } from '~/components/matches'
 import { MatchChatDialog } from '~/components/messages'
 import {
     getMatchIcons,
-    getMatchWeight,
+    getWeights,
     type Match,
     type MatchIcon,
     type MatchIconColor,
@@ -235,16 +235,14 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
                 {matches.map((match) => {
                     const isPlayer1 = match.player1_id === player.player_id
                     const opponentId = isPlayer1 ? match.player2_id : match.player1_id
-                    const myRating = isPlayer1 ? match.player1_rating : match.player2_rating
                     const oppRating = isPlayer1 ? match.player2_rating : match.player1_rating
                     const date = new Date(match.scheduled_date)
                     const formattedDate = match.is_weekly
                         ? `Week of ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
                         : `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
                     const opponentName = getPlayerName(opponentId)
-                    const currentMyRating = players?.find((p) => p.player_id === player.player_id)?.rating ?? myRating ?? 0
                     const currentOppRating = players?.find((p) => p.player_id === opponentId)?.rating ?? oppRating ?? 0
-                    const [myWeight, oppWeight] = getMatchWeight(currentMyRating, currentOppRating)
+                    const [myWeight, oppWeight] = getWeights(match, player.player_id)
                     const weight = `${myWeight}:${oppWeight}`
 
                     return (
@@ -295,16 +293,14 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
                         {matches.map((match) => {
                             const isPlayer1 = match.player1_id === player.player_id
                             const opponentId = isPlayer1 ? match.player2_id : match.player1_id
-                            const myRating = isPlayer1 ? match.player1_rating : match.player2_rating
                             const oppRating = isPlayer1 ? match.player2_rating : match.player1_rating
                             const date = new Date(match.scheduled_date)
                             const formattedDate = match.is_weekly
                                 ? `Week of ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
                                 : `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
                             const opponentName = getPlayerName(opponentId)
-                            const currentMyRating = players?.find((p) => p.player_id === player.player_id)?.rating ?? myRating ?? 0
                             const currentOppRating = players?.find((p) => p.player_id === opponentId)?.rating ?? oppRating ?? 0
-                            const [myWeight, oppWeight] = getMatchWeight(currentMyRating, currentOppRating)
+                            const [myWeight, oppWeight] = getWeights(match, player.player_id)
                             const weight = `${myWeight}:${oppWeight}`
 
                             return (

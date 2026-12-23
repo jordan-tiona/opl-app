@@ -6,6 +6,7 @@ from models import Player, PlayerRecord, User
 from services.auth import get_current_user, require_admin
 from services.conduct import player_record
 from services.database import get_session
+from services.scoring import refresh_upcoming_matches
 
 router = APIRouter(
     prefix="/players"
@@ -136,6 +137,8 @@ def update_player(player_id: int, player: Player, session: Session = Depends(get
     for key, value in changes.items():
         setattr(db_player, key, value)
     session.add(db_player)
+    if "rating" in changes:
+        refresh_upcoming_matches(session, [player_id])
 
     session.commit()
     session.refresh(db_player)

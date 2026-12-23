@@ -30,7 +30,7 @@ import {
     type GameInput,
     gameInputsToScores,
     type GameScore,
-    getMatchWeight,
+    getWeights,
     hoursUntilAdminNotified,
     loadScoreDraft,
     type Match,
@@ -57,8 +57,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
 
     const { data: submission, isLoading } = useMatchScoreSubmission(match.match_id)
 
-    // Always use current ratings so weights match what the profile page shows
-    const [myP1Weight, myP2Weight] = getMatchWeight(me.rating, opponent.rating)
+    const [myP1Weight, myP2Weight] = getWeights(match, me.player_id)
     const myWeight = myP1Weight
     const oppWeight = myP2Weight
 

@@ -36,17 +36,38 @@ def test_player_two_can_win(league):
     assert (match.winner_id, match.loser_id) == (bob.player_id, alice.player_id)
 
 
-def test_scoring_refreshes_weights_from_current_ratings(league):
-    alice, bob = league.player('Alice', rating=600), league.player('Bob', rating=600)
-    match = league.match(alice, bob)
-    alice.rating = 800
-    league.session.add(alice)
-    league.session.commit()
+@pytest.mark.parametrize('scored_by', ['admin', 'players', 'players, with dues'])
+def test_weights_are_final_once_the_week_starts(league, scored_by):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob, league.paid if 'dues' in scored_by else league.free)
+    next_week = league.match(bob, alice, scheduled_date=match.scheduled_date + timedelta(weeks=1))
 
-    league.admin_score(match, games(*[(alice, bob, 1)] * 3))
+    def set_rating(rating):
+        url = f'/players/{alice.player_id}/'
+        assert league.call('PUT', url, league.admin, {'rating': rating}).status_code == 200
 
-    assert (match.player1_rating, match.player2_rating) == (800, 600)
-    assert (match.player1_weight, match.player2_weight) == (9, 6)
+    set_rating(800)
+    assert (match.player1_weight, match.player2_weight) == (8, 8)
+    assert (next_week.player1_weight, next_week.player2_weight) == (6, 9)
+    assert next_week.player2_rating == 800
+
+    result = games(*[(alice, bob, 8)] * 3)
+    if scored_by == 'admin':
+        league.admin_score(match, result)
+    else:
+        for player in (alice, bob):
+            assert league.submit(match, player, result).status_code == 200
+    if 'dues' in scored_by:
+        assert match.completed is False
+        set_rating(900)
+        for player in (alice, bob):
+            league.pay(match, player)
+            league.confirm_payment(match, player)
+
+    assert match.completed is True
+    assert (match.player1_weight, match.player2_weight) == (8, 8)
+    # The rating is still the one they had when it was completed
+    assert match.player1_rating == (900 if 'dues' in scored_by else 800)
 
 
 @pytest.mark.parametrize(('alice_wins', 'bob_wins'), [(0, 0), (2, 1), (4, 0), (3, 3), (2, 2)])
@@ -130,7 +151,8 @@ def test_rescore_needs_a_completed_match(league):
 
 def test_scoring_updates_ratings_shown_on_upcoming_matches(league):
     alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
-    match, upcoming = league.match(alice, bob), league.match(cara, alice)
+    match = league.match(alice, bob)
+    upcoming = league.match(cara, alice, scheduled_date=match.scheduled_date + timedelta(weeks=1))
     league.admin_score(match, games(*[(alice, bob, 1)] * 3))
     assert upcoming.player2_rating == alice.rating == 667
     assert (upcoming.player1_weight, upcoming.player2_weight) == (7, 8)
@@ -140,7 +162,7 @@ def test_rescoring_updates_ratings_shown_on_upcoming_matches(league):
     alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
     match = league.match(alice, bob)
     league.admin_score(match, games(*[(alice, bob, 1)] * 3))
-    upcoming = league.match(cara, alice)
+    upcoming = league.match(cara, alice, scheduled_date=match.scheduled_date + timedelta(weeks=1))
     url = f'/matches/{match.match_id}/rescore/'
     league.call('PUT', url, league.admin, games(*[(bob, alice, 1)] * 3))
     assert upcoming.player2_rating == alice.rating
@@ -168,7 +190,8 @@ def test_rejects_games_by_players_outside_the_match(league):
 
 def test_scoring_leaves_upcoming_byes_alone(league):
     alice, bob = league.player('Alice'), league.player('Bob')
-    match, bye = league.match(alice, bob), league.match(alice, None)
+    match = league.match(alice, bob)
+    bye = league.match(alice, None, scheduled_date=match.scheduled_date + timedelta(weeks=1))
     assert league.admin_score(match, games(*[(alice, bob, 1)] * 3)).status_code == 200
     assert bye.player1_rating == alice.rating
     assert bye.player2_rating is None

@@ -32,7 +32,7 @@ from services.auth import DEMO_PLAYER_EMAIL
 from services.database import engine
 from services.conduct import Outbox
 from services.disputes import settle_mismatch
-from services.scoring import refresh_upcoming_matches
+from services.scoring import refresh_upcoming_matches, set_match_weights
 from utils import calculate_rating_change, get_match_weight
 
 TEST_DATA = json.loads((Path(__file__).parent / "test_data.json").read_text())
@@ -312,6 +312,11 @@ def play_session():
             p1, p2 = players[match.player1_id], players[match.player2_id]
             complete_match(session, match, p1, p2, play_match(match, p1, p2, skills))
             progress_bar(i + 1, len(to_play))
+
+        # Refreshing leaves these alone, because their week has started
+        for match in matches:
+            if not match.completed:
+                set_match_weights(session, match)
 
         # Agreed on the score, waiting for dues
         for match in (awaiting_both, awaiting_one, my_last):

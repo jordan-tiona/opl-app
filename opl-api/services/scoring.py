@@ -48,8 +48,25 @@ def get_started_matches(session: Session, matches: Iterable[Match]) -> set[int]:
     }
 
 
+def set_match_weights(session: Session, match: Match) -> None:
+    """Set the match's ratings and weights from its players' current ratings."""
+    player1 = session.get(Player, match.player1_id)
+    match.player1_rating = player1.rating
+    if match.player2_id is not None:
+        player2 = session.get(Player, match.player2_id)
+        match.player2_rating = player2.rating
+        match.player1_weight, match.player2_weight = get_match_weight(
+            player1.rating, player2.rating
+        )
+    session.add(match)
+
+
 def refresh_upcoming_matches(session: Session, player_ids: Iterable[int]) -> None:
-    """Bring ratings and weights on the players' unplayed matches up to date."""
+    """Bring ratings and weights on the players' upcoming matches up to date.
+
+    The weights are final once the match's week starts. Otherwise they could change between
+    two games, or after the score was entered, which only means something with its weights.
+    """
     ids = list(player_ids)
     matches = session.exec(
         select(Match).where(
@@ -59,12 +76,5 @@ def refresh_upcoming_matches(session: Session, player_ids: Iterable[int]) -> Non
         )
     ).all()
     for match in matches:
-        player1 = session.get(Player, match.player1_id)
-        match.player1_rating = player1.rating
-        if match.player2_id is not None:
-            player2 = session.get(Player, match.player2_id)
-            match.player2_rating = player2.rating
-            match.player1_weight, match.player2_weight = get_match_weight(
-                player1.rating, player2.rating
-            )
-        session.add(match)
+        if not week_has_started(match.scheduled_date):
+            set_match_weights(session, match)
