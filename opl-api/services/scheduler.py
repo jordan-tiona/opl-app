@@ -43,6 +43,7 @@ async def send_match_reminders() -> None:
                 Match.scheduled_date >= today_start,
                 Match.scheduled_date < today_end,
                 Match.completed == False,  # noqa: E712
+                Match.incompleted == False,  # noqa: E712
                 Match.deleted == False,  # noqa: E712
                 Match.is_bye == False,  # noqa: E712
                 Match.reminder_sent == False,  # noqa: E712

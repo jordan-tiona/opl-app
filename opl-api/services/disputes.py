@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from models import Match, MatchScoreSubmission, Player
+from models import Session as LeagueSession
 from services.conduct import Outbox, bye_if_forfeited, full_name, give_strike, post_message
 from services.plain_text import plain
 from services.scoring import match_week_bounds
@@ -118,6 +119,10 @@ def settle_mismatch(
 
             # Written last, because a third strike can turn the match into a bye
             has_bye = session.get(Player, match.player1_id) if match.is_bye else None
+            league_session = (
+                session.get(LeagueSession, match.session_id) if match.session_id else None
+            )
+            ended = league_session is not None and not league_session.active
             bye_note = (
                 f' It counts as a bye for {plain(full_name(has_bye))}, because their opponent has '
                 'forfeited the rest of the session.'
@@ -139,6 +144,7 @@ def settle_mismatch(
                 f'{i + 1} of match #{match.match_id}, the week of {week}. It was voided and they '
                 f'each got a strike.{bye_note}\n\nTo overturn it, '
                 + (
+                    f'{"make the session active again, then " if ended else ""}'
                     "remove strikes from the player's page until they're back in the session. Then "
                     "open the match from the dashboard, where you can use either player's score."
                     if has_bye

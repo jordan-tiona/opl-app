@@ -268,6 +268,14 @@ def test_removing_a_strike_does_not_bring_back_a_removed_player(league):
     league.session.expire_all()
     assert (match.is_bye, match.player1_id) == (True, bob.player_id)
 
+    # Nor does making the session active again, which looks for removed strikes too
+    for active in (False, True):
+        body = {'name': 'No dues', 'match_time': None, 'active': active, 'dues': 0}
+        url = f'/sessions/{league.free.session_id}/'
+        assert league.call('PUT', url, league.admin, body).status_code == 200
+    league.session.expire_all()
+    assert (match.is_bye, match.player1_id) == (True, bob.player_id)
+
 
 def test_removed_players_get_no_strike_emails(league):
     alice, bob = league.player('Alice'), league.player('Bob')
