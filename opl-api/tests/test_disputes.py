@@ -541,6 +541,25 @@ def test_a_match_voided_after_a_forfeit_becomes_a_bye(setup, monkeypatch, by_adm
     assert (match.incompleted, match.player2_id) == (True, alice.player_id)
 
 
+def test_the_messages_mention_a_bye_caused_by_the_same_strike(setup, monkeypatch):
+    league, alice, bob, match = setup
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+    emails = []
+    monkeypatch.setattr(Outbox, 'email_admins', lambda _, _s, subject, body: emails.append(body))
+    disagree_on_a_winner(league, match, alice, bob)
+    run_escalation(league, monkeypatch)
+    assert match.is_bye is True
+
+    body = league.session.exec(
+        select(Message.body).where(Message.subject.startswith('Match voided'))
+    ).one()
+    [overturn] = [e for e in emails if 'To overturn it' in e]
+    for text in (body, overturn):
+        assert 'It counts as a bye for Bob Test' in text
+    assert "until they're back in the session" in overturn
+
+
 def test_a_dispute_can_still_be_settled_with_a_score_after_a_forfeit(setup):
     league, alice, bob, match = setup
     subs = mismatch(league, match, alice, bob)
