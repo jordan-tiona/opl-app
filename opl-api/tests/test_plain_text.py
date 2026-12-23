@@ -10,7 +10,7 @@ from sqlmodel import select
 from models import Message
 from services import scheduler
 from services.conduct import Outbox, give_strike, leave_league
-from services.plain_text import looks_like_a_link, plain
+from services.plain_text import looks_like_a_link, plain, split_links
 from tests.conftest import games
 
 LINK = '[Click](https://evil.example)'
@@ -53,6 +53,21 @@ def test_real_names_are_fine(name):
 )
 def test_links_are_not_names(name):
     assert looks_like_a_link(name) is True
+
+
+@pytest.mark.parametrize(
+    ('text', 'links'),
+    [
+        ('See https://a.example/x?y=1.', ['https://a.example/x?y=1']),
+        ('(www.a.example), or bit.ly/x!', ['www.a.example', 'bit.ly/x']),
+        ('maps.google.com and HTTP://b.example', ['maps.google.com', 'HTTP://b.example']),
+        ('Email bob@gmail.com. Tuesday.See you at 7.30', []),
+    ],
+)
+def test_finding_the_links_in_a_chat(text, links):
+    parts = split_links(text)
+    assert parts[1::2] == links
+    assert ''.join(parts) == text
 
 
 def test_a_name_cannot_be_a_link(league):

@@ -5,7 +5,7 @@ import markdown
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
 from services.email_preferences import EmailKind, create_token
-from services.plain_text import plain
+from services.plain_text import plain, split_links
 
 conf = ConnectionConfig(
     MAIL_USERNAME=os.environ.get('CSOPL_SMTP_USER', 'noreply@csopl.com'),
@@ -159,17 +159,25 @@ async def send_chat_notification(
     match_id: int,
 ) -> None:
     """Email a player the chat messages they haven't read yet."""
+    chat_url = f'{UI_URL}/messages?match={match_id}'
+    # Many email apps make web addresses clickable. These go to the chat instead, which warns
+    # about other sites before opening them.
+    hidden_link = f'<a href="{chat_url}">link (open the chat to see it)</a>'
+
     # Built as HTML, not markdown, so nothing a player types can become a link or image.
     quotes = ''.join(
         '<blockquote style="margin: 8px 0; padding-left: 12px; border-left: 3px solid #ccc">'
-        + escape(text).replace('\n', '<br>')
+        + ''.join(
+            hidden_link if i % 2 else escape(part).replace('\n', '<br>')
+            for i, part in enumerate(split_links(text))
+        )
         + '</blockquote>'
         for text in messages
     )
     html = f"""<p>Hi {escape(player_name)},</p>
 <p>{escape(sender_name)} sent you a message about your match the week of {week}:</p>
 {quotes}
-<p><a href="{UI_URL}/messages?match={match_id}">Read and reply</a></p>
+<p><a href="{chat_url}">Read and reply</a></p>
 <p>Please reply on the site, not to this email.</p>
 <p>— CSOPL</p>"""
     await send_player_email(

@@ -173,6 +173,20 @@ test.describe('player on a phone', () => {
         await dialog.getByRole('button', { name: 'Send' }).click()
         await expect(dialog.getByText(text)).toBeVisible()
         await expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+
+        // Links to other sites come with a warning
+        const url = `https://pool-hall.example/tables?t=${Date.now()}`
+
+        await dialog.getByRole('textbox', { name: 'Message' }).fill(`Here? ${url}`)
+        await dialog.getByRole('button', { name: 'Send' }).click()
+        await dialog.getByRole('button', { name: url }).click()
+        const warning = page.getByRole('dialog', { name: 'Open an external site?' })
+
+        await expect(warning).toContainText('This link goes to pool-hall.example')
+        await expect(warning.getByRole('link', { name: 'Open site' })).toHaveAttribute('href', url)
+        await warning.getByRole('button', { name: 'Cancel' }).click()
+        await expect(warning).toBeHidden()
+        await expect(dialog.getByRole('button', { name: url })).toBeVisible()
     })
 })
 

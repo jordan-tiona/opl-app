@@ -185,6 +185,18 @@ def test_unread_messages_are_emailed_together_once(league, game, outbox):
     assert 'alice@example.com' not in html
 
 
+def test_links_in_chat_emails_go_to_the_chat(league, game, outbox):
+    match, alice, _ = game
+    send(league, match, alice, 'Here? https://evil.example/a <b> or evil.com')
+    age_messages(league, minutes=3)
+    notify()
+    html = outbox[0][-1]
+    assert 'evil' not in html
+    assert html.count(f'/messages?match={match.match_id}">link (open the chat to see it)</a>') == 2
+    assert 'Here? <a' in html
+    assert '&lt;b&gt; or <a' in html
+
+
 def test_removed_players_are_not_emailed(league, game, outbox):
     match, alice, bob = game
     send(league, match, alice)
