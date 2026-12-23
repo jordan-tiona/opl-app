@@ -37,6 +37,13 @@ describe('groupPlayerMatches', () => {
         }
     })
 
+    it('moves a match that was voided or marked as not played to completed right away', () => {
+        const { upcoming, completed } = groupPlayerMatches([{ ...nextWeek, incompleted: true }], NOW)
+
+        expect(ids(upcoming)).toEqual([])
+        expect(ids(completed)).toEqual([5])
+    })
+
     it('moves a match to completed when it is played, or its week ends', () => {
         expect(ids(groupPlayerMatches(all, NOW).completed)).toEqual([2, 1])
     })
