@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, or_
 from sqlmodel import Field, Session, SQLModel, select
 
-from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
+from models import Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
@@ -185,6 +185,12 @@ def schedule_round_robin(
             m.forfeited_by_player_id = None
             session.add(m)
 
+    # Players who are out of the session stay out
+    forfeited = select(Forfeit.player_id).where(
+        Forfeit.session_id == body.session_id,
+        Forfeit.reversed_at == None,  # noqa: E711
+    )
+
     all_matches = []
     for division in divisions:
         players = session.exec(
@@ -192,6 +198,7 @@ def schedule_round_robin(
             .join(DivisionPlayer, Player.player_id == DivisionPlayer.player_id)
             .where(DivisionPlayer.division_id == division.division_id)
             .where(Player.deleted == False)  # noqa: E712
+            .where(Player.player_id.not_in(forfeited))
         ).all()
         if not players:
             continue

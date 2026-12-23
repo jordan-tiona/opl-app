@@ -546,6 +546,7 @@ def test_a_voided_match_between_two_players_who_forfeited_is_nobodys_bye(setup):
 
 def test_undoing_a_forfeit_does_not_bring_back_a_replaced_schedule(setup):
     league, alice, _, match = setup
+    league.player('Cara')  # so there's still a schedule without Alice
     next_week = league_now() + timedelta(weeks=1)
     own_bye = league.match(alice, None, scheduled_date=next_week)
     third_strike(league, match, alice, 60, 30)

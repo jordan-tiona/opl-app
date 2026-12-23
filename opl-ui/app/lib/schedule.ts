@@ -1,5 +1,29 @@
+import { getMatchWeek, toLocalDateString } from './utils'
+
 /** The usual session length: three sessions a year, with weeks off between them. */
 export const DEFAULT_SESSION_WEEKS = 16
+
+/**
+ * The start date to suggest for a session's schedule. Once its first week has started, that's
+ * next Monday, so the weeks so far aren't scheduled again.
+ */
+export const getSuggestedStartDate = (sessionStart: string | null, now = new Date()): string => {
+    if (!sessionStart) {
+        return ''
+    }
+
+    const [firstMonday] = getMatchWeek(`${sessionStart}T00:00:00`)
+
+    if (now < firstMonday) {
+        return sessionStart
+    }
+
+    const [nextMonday] = getMatchWeek(`${toLocalDateString(now)}T00:00:00`)
+
+    nextMonday.setDate(nextMonday.getDate() + 7)
+
+    return toLocalDateString(nextMonday)
+}
 
 export interface SchedulePlan {
     /** Weeks it takes for everyone to play everyone once */

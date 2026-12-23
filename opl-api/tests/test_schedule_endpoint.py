@@ -5,7 +5,8 @@ import pytest
 from sqlalchemy import text
 from sqlmodel import select
 
-from models import Match
+from models import Forfeit, Match
+from services.conduct import Outbox, forfeit_session, reverse_forfeit
 from services.scoring import league_now
 from tests.conftest import games
 
@@ -92,6 +93,24 @@ def test_rescheduling_far_ahead_drops_byes_that_have_not_happened(league):
     league.match(alice, None, scheduled_date=now + timedelta(weeks=1))
     assert schedule(league, start_date=(now + timedelta(weeks=4)).isoformat()).status_code == 200
     assert current_byes(league, alice) == []
+
+
+def test_players_who_forfeited_are_left_out_until_they_are_back(league):
+    alice, *_ = (league.player(name) for name in ('Alice', 'Bob', 'Cara', 'Dan'))
+    session_id = league.free.session_id
+    assert forfeit_session(league.session, alice, session_id, None, Outbox())
+    league.session.commit()
+
+    def is_scheduled(**body):
+        matches = schedule(league, **body).json()
+        return alice.player_id in {m[p] for m in matches for p in ('player1_id', 'player2_id')}
+
+    assert is_scheduled() is False
+    assert is_scheduled(session_id=league.paid.session_id) is True  # only out of that session
+
+    reverse_forfeit(league.session, league.session.exec(select(Forfeit)).one())
+    league.session.commit()
+    assert is_scheduled() is True
 
 
 def test_rescheduling_works_when_players_have_chatted(league):

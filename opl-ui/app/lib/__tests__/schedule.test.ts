@@ -1,4 +1,4 @@
-import { describeSchedule, planSchedule } from '~/lib'
+import { describeSchedule, getSuggestedStartDate, planSchedule } from '~/lib'
 
 describe('planSchedule', () => {
     it('plays part of the field when the session is short', () => {
@@ -21,6 +21,27 @@ describe('planSchedule', () => {
 
     it('adds rematch weeks past a full cycle', () => {
         expect(planSchedule(10, 16)).toMatchObject({ cycleWeeks: 9, fullCycles: 1, extraWeeks: 7 })
+    })
+})
+
+describe('getSuggestedStartDate', () => {
+    // The session starts on Tuesday, February 16
+    const suggest = (month: number, day: number, hour = 12) =>
+        getSuggestedStartDate('2027-02-16', new Date(2027, month - 1, day, hour))
+
+    it('keeps the start date until the first week starts', () => {
+        expect(suggest(1, 5)).toBe('2027-02-16')
+        expect(suggest(2, 14, 23)).toBe('2027-02-16')
+    })
+
+    it('is next Monday from then on', () => {
+        expect(suggest(2, 15, 0)).toBe('2027-02-22')
+        expect(suggest(2, 21, 23)).toBe('2027-02-22')
+        expect(suggest(3, 1)).toBe('2027-03-08')
+    })
+
+    it('is empty without a schedule', () => {
+        expect(getSuggestedStartDate(null)).toBe('')
     })
 })
 
