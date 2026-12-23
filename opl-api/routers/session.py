@@ -1,8 +1,10 @@
 
-from datetime import datetime
+from datetime import time
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+from pydantic_core import PydanticCustomError
 from sqlalchemy import func
 from sqlmodel import Session as DBSession
 from sqlmodel import select
@@ -15,9 +17,24 @@ from services.scoring import delete_unplayed_matches, get_started_matches, leagu
 from services.standings import get_counted_byes, get_standings
 
 
+def _parse_match_time(value: str | None) -> str | None:
+    """HH:MM, or None when it's empty: there's no specific time."""
+    if not value:
+        return None
+    try:
+        return time.fromisoformat(value).strftime("%H:%M")
+    except ValueError:
+        raise PydanticCustomError(
+            "match_time", "Enter the match time as hours and minutes, like 19:00"
+        ) from None
+
+
+MatchTime = Annotated[str | None, AfterValidator(_parse_match_time)]
+
+
 class SessionCreate(BaseModel):
     name: str
-    match_time: str | None = None
+    match_time: MatchTime = None
     dues: int = Field(default=10, ge=0)
     active: bool = True
     division_ids: list[int] = []
@@ -25,7 +42,7 @@ class SessionCreate(BaseModel):
 
 class SessionUpdate(BaseModel):
     name: str
-    match_time: str | None
+    match_time: MatchTime
     dues: int = Field(default=10, ge=0)
     active: bool
     # None leaves them as they are
@@ -290,8 +307,9 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
         for match in waiting:
             _complete_if_dues_settled(match, session)
 
-    if body.update_existing_matches and body.match_time is not None:
-        h, m = map(int, body.match_time.split(':'))
+    if body.update_existing_matches:
+        # Without a specific time, they're at midnight, as when they're scheduled
+        h, m = map(int, (body.match_time or "00:00").split(":"))
         matches = session.exec(
             select(Match).where(
                 Match.session_id == session_id,

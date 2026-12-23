@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -15,6 +15,41 @@ def test_dues_must_be_whole_dollars(league, dues):
     body = {'name': 'Spring', 'match_time': None, 'active': True, 'dues': dues}
     assert league.call('PUT', url, league.admin, body).status_code == 422
     assert league.call('GET', '/sessions/', league.admin).status_code == 200
+
+
+def set_match_time(league, match_time, update=False):
+    body = {'name': 'No dues', 'match_time': match_time, 'active': True, 'dues': 0}
+    url = f'/sessions/{league.free.session_id}/'
+    return league.call('PUT', url, league.admin, {**body, 'update_existing_matches': update})
+
+
+def test_changing_the_match_time_can_move_the_unplayed_matches(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    day = datetime(2027, 3, 2)
+    unplayed, played = (league.match(alice, bob, scheduled_date=day) for _ in range(2))
+    league.admin_score(played, games(*[(alice, bob, 1)] * 3))
+
+    assert set_match_time(league, '19:30').json()['match_time'] == '19:30'
+    assert unplayed.scheduled_date == day
+    assert set_match_time(league, '19:30', update=True).status_code == 200
+    assert (unplayed.scheduled_date, played.scheduled_date) == (day.replace(hour=19, minute=30), day)
+
+    # An empty time is the same as none
+    for empty in ('', None):
+        set_match_time(league, '19:30', update=True)
+        assert set_match_time(league, empty, update=True).json()['match_time'] is None
+        assert unplayed.scheduled_date == day
+
+
+@pytest.mark.parametrize('match_time', ['25:99', '7pm', ' '])
+def test_the_match_time_must_be_a_time(league, match_time):
+    for response in (
+        set_match_time(league, match_time),
+        league.call('POST', '/sessions/', league.admin, {'name': 'X', 'match_time': match_time}),
+    ):
+        assert response.status_code == 422
+        assert response.json()['detail'][0]['msg'].startswith('Enter the match time')
+    assert league.free.match_time is None
 
 
 def test_ended_sessions_leave_the_active_list(league):
