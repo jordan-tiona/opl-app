@@ -154,8 +154,22 @@ def has_forfeited(session: Session, player_id: int | None, session_id: int | Non
 def forfeit_session(
     session: Session, player: Player, session_id: int, strike: Strike | None, outbox: Outbox
 ) -> Forfeit | None:
-    """Take the player out of the rest of the session. Does nothing if they're already out."""
+    """Take the player out of the rest of the session. Does nothing if they're already out, or
+    the session has ended."""
     if has_forfeited(session, player.player_id, session_id):
+        return None
+
+    league_session = session.get(LeagueSession, session_id)
+    session_name = league_session.name if league_session else 'the session'
+    if league_session and not league_session.active:
+        # Nothing is left to forfeit, and the admin can still overturn the match behind this
+        outbox.email_admins(
+            session,
+            f'{full_name(player)} got a third strike - CSOPL',
+            f'{full_name(player)} got a third strike ({strike.reason if strike else "no strike"}) '
+            f'after {session_name} ended, so they have not forfeited it. Whether they can play in '
+            'its tournament is up to you.',
+        )
         return None
 
     forfeit = Forfeit(
@@ -172,10 +186,15 @@ def forfeit_session(
             continue
         if match.is_bye:
             # No more byes for them either
-            if remaining_week(match, now):
+            if not remaining_week(match, now):
+                continue
+            if match.disputed_at is not None and match.forfeited_by_player_id is not None:
+                # Their opponent is out too, so the voided match is nobody's bye
+                _unmake_bye(match)
+            else:
                 match.deleted = True
                 match.forfeited_by_player_id = player.player_id
-                session.add(match)
+            session.add(match)
             continue
         voided = match.incompleted and match.disputed_at is not None
         unplayed = not match.incompleted and match.score_status is None
@@ -183,8 +202,6 @@ def forfeit_session(
             opponents.append(_make_bye(match, player.player_id))
             session.add(match)
 
-    league_session = session.get(LeagueSession, session_id)
-    session_name = league_session.name if league_session else 'the session'
     subject = f'You have forfeited the rest of {session_name}'
     body = (
         f'Hi {player.first_name},\n\n'
@@ -240,6 +257,14 @@ def _make_bye(match: Match, forfeiter_id: int) -> int:
     return match.player1_id
 
 
+def _unmake_bye(match: Match) -> None:
+    """Turn a bye back into the match it was. One voided in a dispute goes back to being void."""
+    match.player2_id = match.forfeited_by_player_id
+    match.is_bye = False
+    match.incompleted = match.disputed_at is not None
+    match.forfeited_by_player_id = None
+
+
 def bye_if_forfeited(session: Session, match: Match) -> Player | None:
     """Turn a match just voided in a dispute into a bye if one of its players has forfeited the
     session, as happens to matches voided before a forfeit. Returns the player with the bye."""
@@ -272,16 +297,19 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
     for match in matches:
         if match.player1_id == player_id:
             match.deleted = False  # one of their own byes
+            match.forfeited_by_player_id = None
         else:
-            match.player2_id = player_id
-            match.is_bye = False
-            # A match voided in a dispute goes back to being void. It keeps its weights, and so
-            # does one that had already started. The others missed any rating changes since.
-            match.incompleted = match.disputed_at is not None
+            _unmake_bye(match)
+            # A voided match keeps its weights, and so does one that had already started. The
+            # others missed any rating changes since.
             if not (match.incompleted or week_has_started(match.scheduled_date, forfeited)):
                 set_match_weights(session, match)
-        match.forfeited_by_player_id = None
         session.add(match)
+
+    # Voided matches against someone who is still out are their byes now
+    for match in _session_matches(session, player_id, forfeit.session_id):
+        if match.incompleted:
+            bye_if_forfeited(session, match)
 
 
 def _still_stands(session: Session, forfeit: Forfeit) -> bool:

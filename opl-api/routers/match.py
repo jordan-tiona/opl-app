@@ -590,12 +590,14 @@ def resolve_dispute(
     else:
         void_match(session, db_match)
 
-    # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet
-    if db_match.mismatched_at is not None and db_match.disputed_at is None:
+    # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet. So does
+    # voiding a match that only one player had scored.
+    voided = body.submission_id is None
+    if db_match.disputed_at is None and (voided or db_match.mismatched_at is not None):
         db_match.disputed_at = datetime.utcnow()
     db_match.dispute_outcome = "admin"
     session.add(db_match)
-    if body.submission_id is None:
+    if voided:
         bye_if_forfeited(session, db_match)
 
     outbox = Outbox()
@@ -623,10 +625,13 @@ def _lock_unsettled_match(session: Session, match_id: int) -> Match:
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.is_bye:
+        opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
+        ended = opl_session is not None and not opl_session.active
         raise HTTPException(
             status_code=400,
             detail="This match is now a bye because a player forfeited. "
-            "Remove one of their strikes first to bring it back.",
+            + ("Make the session active again, then remove" if ended else "Remove")
+            + " one of their strikes first to bring it back.",
         )
     if db_match.completed or db_match.score_status == "confirmed":
         raise HTTPException(status_code=400, detail="This match already has a confirmed score")

@@ -541,6 +541,21 @@ def test_a_match_voided_after_a_forfeit_becomes_a_bye(setup, monkeypatch, by_adm
     assert (match.incompleted, match.player2_id) == (True, alice.player_id)
 
 
+def test_a_match_only_one_player_scored_becomes_a_bye_when_voided(setup):
+    league, alice, bob, match = setup
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    third_strike(league, match, alice, 60, 30)
+    assert match.score_status == 'pending'
+    assert resolve(league, match).json()['is_bye'] is True
+    league.session.expire_all()
+    assert match.player1_id == bob.player_id
+
+    # Back in the session, it's void again, and isn't counted as a dispute between them
+    take_back(league, strikes_of(league, alice)[0])
+    assert (match.is_bye, match.incompleted) == (False, True)
+    assert record(league, alice)['disputes'] == 0
+
+
 def test_the_messages_mention_a_bye_caused_by_the_same_strike(setup, monkeypatch):
     league, alice, bob, match = setup
     old_strike(league, alice)
@@ -558,6 +573,48 @@ def test_the_messages_mention_a_bye_caused_by_the_same_strike(setup, monkeypatch
     for text in (body, overturn):
         assert 'It counts as a bye for Bob Test' in text
     assert "until they're back in the session" in overturn
+
+
+def test_a_third_strike_after_the_session_ended_can_be_overturned(setup, monkeypatch):
+    league, alice, bob, match = setup
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+    disagree_on_a_winner(league, match, alice, bob)
+    league.free.active = False
+    league.session.add(league.free)
+    league.session.commit()
+    emails = []
+    monkeypatch.setattr(Outbox, 'email_admins', lambda _, _s, subject, body: emails.append(subject))
+    run_escalation(league, monkeypatch)
+
+    assert len([s for s in strikes_of(league, alice) if s.is_active(datetime.utcnow())]) == 3
+    assert league.session.exec(select(Forfeit)).all() == []
+    assert 'Alice Test got a third strike - CSOPL' in emails
+    assert (match.is_bye, match.incompleted) == (False, True)
+    subs = league.session.exec(select(MatchScoreSubmission)).all()
+    hers = next(s for s in subs if s.submitted_by_player_id == alice.player_id)
+    assert resolve(league, match, submission_id=hers.submission_id).status_code == 200
+    assert match.winner_id == alice.player_id
+
+
+@pytest.mark.parametrize('voided_first', [True, False])
+def test_a_player_who_is_back_gets_the_bye_against_one_who_is_not(setup, voided_first):
+    league, alice, bob, match = setup
+    mismatch(league, match, alice, bob)
+    if voided_first:
+        assert resolve(league, match).status_code == 200
+    for player in (alice, bob):
+        third_strike(league, match, player, 60, 30)
+    if not voided_first:
+        assert resolve(league, match).status_code == 200
+    league.session.expire_all()
+    assert (match.is_bye, match.incompleted, match.deleted) == (False, True, False)
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert (match.is_bye, match.player1_id) == (True, alice.player_id)
+    assert match.forfeited_by_player_id == bob.player_id
+    take_back(league, strikes_of(league, bob)[0])
+    assert (match.is_bye, match.incompleted) == (False, True)
 
 
 def test_a_dispute_can_still_be_settled_with_a_score_after_a_forfeit(setup):
