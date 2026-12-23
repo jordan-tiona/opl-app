@@ -271,6 +271,25 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
     if body.division_ids is not None:
         _set_divisions(session, session_id, body.division_ids)
 
+    if body.dues == 0:
+        # Matches that were only waiting for dues have nothing to wait for now. Oldest first,
+        # because each one changes the ratings for the next.
+        from routers.match import _complete_if_dues_settled
+
+        waiting = session.exec(
+            select(Match)
+            .where(
+                Match.session_id == session_id,
+                Match.score_status == "confirmed",
+                Match.completed == False,  # noqa: E712
+                Match.deleted == False,  # noqa: E712
+            )
+            .order_by(Match.scheduled_date, Match.match_id)
+            .with_for_update()
+        ).all()
+        for match in waiting:
+            _complete_if_dues_settled(match, session)
+
     if body.update_existing_matches and body.match_time is not None:
         h, m = map(int, body.match_time.split(':'))
         matches = session.exec(
