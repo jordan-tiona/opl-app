@@ -83,7 +83,10 @@ def _message_out(message: MatchMessage) -> MessageOut:
 
 @router.get('/', response_model=list[ChatSummary])
 def list_chats(session: Session = Depends(get_session), user: User = Depends(get_current_user)):
-    """List the user's own chats that have messages, newest first."""
+    """List the user's own chats that have messages, newest first.
+
+    A match that became a bye, because the opponent forfeited, has no chat unless it's restored.
+    """
     if not user.player_id:
         return []
 
@@ -93,6 +96,7 @@ def list_chats(session: Session = Depends(get_session), user: User = Depends(get
         .where(
             or_(Match.player1_id == user.player_id, Match.player2_id == user.player_id),
             Match.deleted == False,  # noqa: E712
+            Match.is_bye == False,  # noqa: E712
         )
         .order_by(MatchMessage.message_id.desc())
     ).all()
