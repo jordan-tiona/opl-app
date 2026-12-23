@@ -7,7 +7,15 @@ import pytest
 from sqlmodel import Session, select
 
 import services.scheduler
-from models import Forfeit, Match, MatchScoreSubmission, Message, MessageRecipient, Strike
+from models import (
+    Forfeit,
+    Match,
+    MatchScoreSubmission,
+    Message,
+    MessageRecipient,
+    Player,
+    Strike,
+)
 from services.scoring import LEAGUE_TZ
 from tests.conftest import games
 
@@ -395,6 +403,32 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
     assert get(own_bye).deleted is False
     assert league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json() == []
     assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+
+
+def test_a_match_that_comes_back_keeps_its_weights_if_its_week_had_started(setup, monkeypatch):
+    league, alice, bob, this_week = setup
+    next_week = league.match(
+        alice, bob, scheduled_date=this_week.scheduled_date + timedelta(weeks=1)
+    )
+    strikes = [old_strike(league, alice, days=days) for days in (60, 30)]
+    other = league.match(alice, league.player('Cara'))
+    disagree_on_a_winner(league, other, alice, league.session.get(Player, other.player2_id))
+    run_escalation(league, monkeypatch)
+    assert (this_week.is_bye, next_week.is_bye) == (True, True)
+
+    league.call('PUT', f'/players/{alice.player_id}/', league.admin, {'rating': 800})
+    url = f'/strikes/{strikes[0].strike_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+    league.session.expire_all()
+
+    def weights(match):
+        return {
+            match.player1_id: match.player1_weight,
+            match.player2_id: match.player2_weight,
+        }
+
+    assert weights(this_week) == {alice.player_id: 8, bob.player_id: 8}
+    assert weights(next_week) == {alice.player_id: 9, bob.player_id: 6}
 
 
 def test_an_admins_third_strike_forfeits_too(setup):
