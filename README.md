@@ -62,8 +62,11 @@ Monorepo layout: `opl-ui/` is the frontend, `opl-api/` is the API.
 ```bash
 cd opl-api
 uv sync
+cp .env.example .env   # first time only, then set JWT_SECRET in it
 fastapi dev
 ```
+
+The API won't start without a `JWT_SECRET`, here or on Fly. Make one with `openssl rand -base64 32`.
 
 The API will be available at http://localhost:8000.
 
@@ -150,7 +153,7 @@ On Windows, `winget install Fly-io.flyctl` installs the CLI as `flyctl` only, so
 ```bash
 fly secrets set -a csopl-api \
   DATABASE_URL="your-database-url" \
-  JWT_SECRET="your-jwt-secret" \
+  JWT_SECRET="$(openssl rand -base64 32)" \
   OPL_GOOGLE_CLIENT_ID="your-google-client-id" \
   CORS_ORIGINS="https://www.csopl.com" \
   RECAPTCHA_SECRET_KEY="your-recaptcha-secret-key"

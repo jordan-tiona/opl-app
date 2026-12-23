@@ -13,7 +13,10 @@ from models import Player, User
 from services.database import get_session
 
 GOOGLE_CLIENT_ID = os.environ.get("OPL_GOOGLE_CLIENT_ID", "")
-JWT_SECRET = os.environ.get("JWT_SECRET", "dev-secret-change-in-production")
+# No default, even for development: the repo is public, so anyone could sign in as an admin with it
+JWT_SECRET = os.environ.get("JWT_SECRET", "")
+if not JWT_SECRET.strip():
+    raise RuntimeError("JWT_SECRET isn't set. Make one with: openssl rand -base64 32")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_DAYS = 30  # Removing a player still cuts them off right away (see get_current_user)
 
