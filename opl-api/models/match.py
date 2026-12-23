@@ -28,6 +28,8 @@ class Match(SQLModel, table=True):
     score_status: str | None = Field(default=None)
     # When the players' scores first didn't match (UTC)
     mismatched_at: datetime | None = Field(default=None)
+    # When a player was last emailed that a change to the other's score could mean strikes (UTC)
+    mismatch_emailed_at: datetime | None = Field(default=None)
     # When it went to the admin, because the players didn't agree in time (UTC)
     disputed_at: datetime | None = Field(default=None)
     # How a dispute was settled: "adjusted" (the closer score was used), "voided" (they

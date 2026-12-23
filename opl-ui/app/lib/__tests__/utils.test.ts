@@ -54,6 +54,11 @@ describe('match week', () => {
         expect(isChatOpen(match({ is_bye: true }), at(15, 0))).toBe(false)
     })
 
+    it("keeps the chat open while the scores don't match", () => {
+        expect(isChatOpen(match({ score_status: 'needs_review' }), at(21, 9))).toBe(true)
+        expect(isChatOpen(match({ score_status: 'disputed' }), at(21, 9))).toBe(false)
+    })
+
     it('names the week after its Monday', () => {
         expect(formatMatchWeek('2026-12-20T19:00:00')).toBe('Week of Dec 14')
     })

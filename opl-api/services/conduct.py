@@ -31,6 +31,7 @@ from services.scoring import (
     league_now,
     match_week_bounds,
     set_match_weights,
+    to_league_time,
     week_has_started,
 )
 
@@ -306,6 +307,7 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
     player_id = forfeit.player_id
     forfeit.reversed_at = datetime.utcnow()
     session.add(forfeit)
+    forfeited = to_league_time(forfeit.created_at)
     # Nothing comes back in a deleted division, where opponents keep the byes they've had
     deleted_divisions = select(Division.division_id).where(Division.deleted)
     matches = session.exec(
@@ -321,10 +323,10 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
         else:
             match.player2_id = player_id
             match.is_bye = False
-            # A match voided in a dispute goes back to being void, with the weights its
-            # scores were entered with. The others missed any rating changes since.
+            # A match voided in a dispute goes back to being void. It keeps its weights, and so
+            # does one that had already started. The others missed any rating changes since.
             match.incompleted = match.disputed_at is not None
-            if not match.incompleted:
+            if not (match.incompleted or week_has_started(match.scheduled_date, forfeited)):
                 set_match_weights(session, match)
         match.forfeited_by_player_id = None
         session.add(match)

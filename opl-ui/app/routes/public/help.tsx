@@ -233,7 +233,7 @@ export const HelpPage: React.FC = () => {
                     <Text>
                         Tap <strong>Message</strong> to chat with your opponent, no phone numbers
                         needed. The chat opens the week before your match and closes when the match
-                        week ends. A red dot means an unread message. League admins can read these
+                        week ends, unless your scores don&apos;t match yet. A red dot means an unread message. League admins can read these
                         chats.
                     </Text>
                     <Screenshot

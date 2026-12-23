@@ -1,7 +1,7 @@
 """Match rules shared by more than one part of the API."""
 
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_
@@ -25,6 +25,11 @@ def match_week_bounds(scheduled_date: datetime) -> tuple[datetime, datetime]:
 def league_now() -> datetime:
     """The local time here, without a time zone, to compare with match dates."""
     return datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
+
+
+def to_league_time(utc: datetime) -> datetime:
+    """A saved UTC time as local time here, to compare with match dates."""
+    return utc.replace(tzinfo=UTC).astimezone(LEAGUE_TZ).replace(tzinfo=None)
 
 
 def week_has_started(scheduled_date: datetime, as_of: datetime | None = None) -> bool:
