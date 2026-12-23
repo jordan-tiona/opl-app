@@ -13,7 +13,7 @@ from models import Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSub
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.conduct import Outbox, bye_if_forfeited, give_strike
+from services.conduct import Outbox, bye_if_forfeited, give_strike, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.scoring import (
     get_started_matches,
@@ -175,6 +175,12 @@ def schedule_round_robin(
             Match.deleted == False,  # noqa: E712
         )
     ).all()
+    # In a week with a new match, a voided one goes back to being just void, not a bye as well
+    for m in unplayed:
+        if m.is_bye and m.disputed_at is not None and m.scheduled_date.date() >= first_monday:
+            unmake_bye(m)
+            session.add(m)
+
     old_matches = [m for m in unplayed if not (is_settled(m) or is_from_before(m))]
 
     # A match players have already scored or paid for must not disappear

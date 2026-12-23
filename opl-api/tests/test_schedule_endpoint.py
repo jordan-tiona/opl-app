@@ -193,9 +193,16 @@ def test_a_bye_from_a_voided_match_stays_so_the_dispute_does_too(league):
     league.session.refresh(match)
     assert match.is_bye is True
 
+    # Still a bye if the new schedule starts later, but not next to a new match
+    next_week = league_now() + timedelta(weeks=1)
+    assert schedule(league, start_date=next_week.isoformat()).status_code == 200
+    league.session.expire_all()
+    assert (match.is_bye, match.forfeited_by_player_id) == (True, bob.player_id)
+
     assert schedule(league, start_date=league_now().isoformat()).status_code == 200
-    assert match.match_id in current_byes(league, alice)
-    assert match.forfeited_by_player_id == bob.player_id
+    league.session.expire_all()
+    assert (match.is_bye, match.incompleted, match.deleted) == (False, True, False)
+    assert {match.player1_id, match.player2_id} == {alice.player_id, bob.player_id}
 
 
 def test_skips_deleted_players_and_inactive_divisions(league):
