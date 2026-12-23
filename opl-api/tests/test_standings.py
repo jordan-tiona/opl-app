@@ -242,6 +242,37 @@ def test_an_ended_sessions_standings_outlive_its_division_and_players(league):
     assert session_standings(league).json() == before
 
 
+def set_active(league, active):
+    body = {'name': 'No dues', 'match_time': None, 'active': active, 'dues': 0}
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('PUT', url, league.admin, body).status_code == 200
+
+
+def test_byes_after_a_session_ended_never_count(league, monkeypatch):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None)
+    league.admin_score(league.match(alice, bob), games(*[(alice, bob, 1)] * 3))
+    league.match(alice, None)  # the week it ends, which counts
+    league.match(alice, None, scheduled_date=now + timedelta(weeks=2))
+
+    set_active(league, False)
+    before = session_standings(league).json()
+    assert before[0]['standings'][0]['byes'] == 1
+
+    monkeypatch.setattr('services.scoring.league_now', lambda: now + timedelta(weeks=3))
+    monkeypatch.setattr('routers.session.league_now', lambda: now + timedelta(weeks=3))
+    assert session_standings(league).json() == before
+    assert standing(league, alice)['byes'] == 1
+
+    # Saving it again doesn't move the end
+    set_active(league, False)
+    assert session_standings(league).json() == before
+
+    # Ended by mistake
+    set_active(league, True)
+    assert standing(league, alice)['byes'] == 2
+
+
 def test_session_standings_need_a_session_and_leave_out_unplayed_divisions(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     league.match(alice, bob)

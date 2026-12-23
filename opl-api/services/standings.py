@@ -10,6 +10,8 @@ from math import floor
 from sqlmodel import Session, select
 
 from models import Game, Match, MatchScoreSubmission, Player
+from models import Session as LeagueSession
+from services.scoring import week_has_started
 
 
 @dataclass
@@ -28,6 +30,16 @@ class Standing:
     def record(self) -> Fraction:
         """The share of matches won."""
         return Fraction(self.wins, (self.wins + self.losses) or 1)
+
+
+def get_counted_byes(session: Session, session_id: int, matches: Iterable[Match]) -> list[Match]:
+    """The byes among a session's matches that count in its standings.
+
+    A bye counts from the start of its week, unless the session ended before that.
+    """
+    league_session = session.get(LeagueSession, session_id)
+    ended_at = league_session.ended_at if league_session else None
+    return [m for m in matches if m.is_bye and week_has_started(m.scheduled_date, ended_at)]
 
 
 def get_standings(

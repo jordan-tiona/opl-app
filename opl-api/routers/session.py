@@ -11,8 +11,8 @@ from models import Division, Forfeit, Match, Player, Session, SessionDivision, U
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
 from services.database import get_session
-from services.scoring import get_started_matches, week_has_started
-from services.standings import get_standings
+from services.scoring import get_started_matches, league_now
+from services.standings import get_counted_byes, get_standings
 
 
 class SessionCreate(BaseModel):
@@ -188,7 +188,7 @@ def get_session_standings(
         standings = get_standings(
             session,
             [m for m in theirs if m.completed],
-            [m for m in theirs if m.is_bye and week_has_started(m.scheduled_date)],
+            get_counted_byes(session, session_id, theirs),
         )
         if not standings:
             continue
@@ -255,6 +255,10 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
     db_session.name = body.name
     db_session.match_time = body.match_time
     db_session.dues = body.dues
+    if body.active:
+        db_session.ended_at = None
+    elif db_session.active:
+        db_session.ended_at = league_now()
     db_session.active = body.active
     if body.division_ids is not None:
         _set_divisions(session, session_id, body.division_ids)

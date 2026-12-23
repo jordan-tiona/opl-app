@@ -22,17 +22,20 @@ def match_week_bounds(scheduled_date: datetime) -> tuple[datetime, datetime]:
     return week_start, week_end
 
 
-def week_has_started(scheduled_date: datetime) -> bool:
-    """Whether the week of scheduled_date has begun, in league time."""
-    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
-    return match_week_bounds(scheduled_date)[0] <= now
+def league_now() -> datetime:
+    """The local time here, without a time zone, to compare with match dates."""
+    return datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
+
+
+def week_has_started(scheduled_date: datetime, as_of: datetime | None = None) -> bool:
+    """Whether the week of scheduled_date has begun, or had by as_of, in league time."""
+    return match_week_bounds(scheduled_date)[0] <= (as_of or league_now())
 
 
 def is_match_week(scheduled_date: datetime, weeks_early: int = 0) -> bool:
     """Whether it is the week of the match, or up to weeks_early before it."""
     week_start, week_end = match_week_bounds(scheduled_date)
-    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
-    return week_start - timedelta(weeks=weeks_early) <= now <= week_end
+    return week_start - timedelta(weeks=weeks_early) <= league_now() <= week_end
 
 
 def get_started_matches(session: Session, matches: Iterable[Match]) -> set[int]:

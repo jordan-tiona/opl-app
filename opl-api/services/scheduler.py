@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from sqlmodel import Session, func, select
+from sqlmodel import Session, func, or_, select
 
 from models import Match, MatchMessage, MatchScoreSubmission, Player
 from models import Session as SessionModel
@@ -46,6 +46,10 @@ async def send_match_reminders() -> None:
                 Match.deleted == False,  # noqa: E712
                 Match.is_bye == False,  # noqa: E712
                 Match.reminder_sent == False,  # noqa: E712
+                or_(
+                    Match.session_id == None,  # noqa: E711
+                    Match.session_id.in_(select(SessionModel.session_id).where(SessionModel.active)),
+                ),
             )
         ).all()
 

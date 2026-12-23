@@ -19,9 +19,8 @@ from services.scoring import (
     is_match_week,
     match_week_bounds,
     refresh_upcoming_matches,
-    week_has_started,
 )
-from services.standings import get_standings
+from services.standings import get_counted_byes, get_standings
 
 
 logger = logging.getLogger(__name__)
@@ -104,8 +103,7 @@ def get_scores(
     if division_id is not None:
         query = query.where(Match.division_id == division_id)
     matches = session.exec(query.where(Match.completed)).all()
-    # A bye counts from the start of its week
-    byes = [m for m in session.exec(query.where(Match.is_bye)) if week_has_started(m.scheduled_date)]
+    byes = get_counted_byes(session, session_id, session.exec(query.where(Match.is_bye)))
     return get_standings(session, matches, byes)
 
 
