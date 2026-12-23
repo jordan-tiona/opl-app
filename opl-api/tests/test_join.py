@@ -1,11 +1,13 @@
 """Anyone can ask to join. The request is emailed to the league, so the address stays private."""
 
+from html import unescape
+
 import pytest
 
 import routers.join
 
 REQUEST = {
-    'name': 'Alice <b>Smith</b>',
+    'name': "Alice *O'Brien-Smith*",
     'email': 'alice@gmail.com',
     'phone': '719-555-0100',
     'recaptcha_token': 'token',
@@ -32,9 +34,9 @@ def test_join_request_is_emailed_to_the_league(league, outbox):
     assert league.call('POST', '/join/', None, REQUEST).status_code == 200
     [(address, html)] = outbox
     assert address == 'joincsopl@csopl.com'
-    assert 'Alice &lt;b&gt;Smith&lt;/b&gt;' in html
-    assert 'alice@gmail.com' in html
-    assert '719-555-0100' in html
+    text = unescape(html)
+    for value in ("Alice *O'Brien-Smith*", 'alice@gmail.com', '719-555-0100'):
+        assert value in text
 
 
 def test_spam_is_refused(league, outbox, monkeypatch):
@@ -47,7 +49,15 @@ def test_spam_is_refused(league, outbox, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    'change', [{'name': '  '}, {'phone': ''}, {'email': 'alice'}, {'name': 'a' * 101}]
+    'change',
+    [
+        {'name': '  '},
+        {'phone': ''},
+        {'email': 'alice'},
+        {'name': 'a' * 101},
+        {'name': '[Hi](https://evil.example)'},
+        {'phone': 'evil.example'},
+    ],
 )
 def test_incomplete_requests_are_refused(league, outbox, change):
     assert league.call('POST', '/join/', None, {**REQUEST, **change}).status_code == 422

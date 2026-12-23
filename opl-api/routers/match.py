@@ -14,6 +14,7 @@ from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
 from services.conduct import Outbox, bye_if_forfeited, give_strike
 from services.disputes import accept_submission, void_match
+from services.plain_text import plain
 from services.scoring import (
     get_started_matches,
     is_match_week,
@@ -794,7 +795,7 @@ def _notify_score_mismatch(db_match: Match, session: Session) -> None:
     msg = Message(
         subject=f"Score Mismatch – Match #{db_match.match_id}",
         body=(
-            f"The scores submitted by {p1_name} and {p2_name} for Match #{db_match.match_id} "
+            f"The scores submitted by {plain(p1_name)} and {plain(p2_name)} for Match #{db_match.match_id} "
             f"don't match.\n\n"
             f"Please open the scoring page to review the difference and resubmit. "
             f"If it isn't sorted out within 24 hours:\n\n"

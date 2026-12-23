@@ -124,11 +124,18 @@ export const PlayerDetailPage: React.FC = () => {
     }
 
     const handleSave = async () => {
-        await Promise.all([
-            updatePlayer.mutateAsync({ id: playerId, data: formData }),
-            ...divisionEdits.added.map((divisionId) => addPlayerToDivision.mutateAsync({ divisionId, playerId })),
-            ...divisionEdits.removed.map((divisionId) => removePlayerFromDivision.mutateAsync({ divisionId, playerId })),
-        ])
+        try {
+            await Promise.all([
+                updatePlayer.mutateAsync({ id: playerId, data: formData }),
+                ...divisionEdits.added.map((divisionId) => addPlayerToDivision.mutateAsync({ divisionId, playerId })),
+                ...divisionEdits.removed.map((divisionId) => removePlayerFromDivision.mutateAsync({ divisionId, playerId })),
+            ])
+        } catch (err) {
+            showSnackbar(err instanceof Error ? err.message : 'Failed to save the player', 'error')
+
+            return
+        }
+
         setDivisionEdits({ added: [], removed: [] })
         setIsEditing(false)
     }

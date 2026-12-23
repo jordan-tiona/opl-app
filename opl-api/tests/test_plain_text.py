@@ -1,0 +1,117 @@
+"""Names go into emails and messages to other people, so they must never become a link there."""
+
+import asyncio
+from html import unescape
+
+import markdown
+import pytest
+from sqlmodel import select
+
+from models import Message
+from services import scheduler
+from services.conduct import Outbox, give_strike, leave_league
+from services.plain_text import looks_like_a_link, plain
+from tests.conftest import games
+
+LINK = '[Click](https://evil.example)'
+IMAGE = '![x](https://evil.example/p.png)'
+HTML = '<a href="https://evil.example">Hi</a>'
+
+
+@pytest.mark.parametrize(
+    'text', [LINK, IMAGE, HTML, '# Big', '1. One', '- a', '**b** _c_ `d`', '&lt;']
+)
+def test_plain_text_shows_exactly_what_was_typed(text):
+    assert unescape(markdown.markdown(plain(text))) == f'<p>{text}</p>'
+    assert '<p>Hi ' in markdown.markdown(f'Hi {plain(text)}')
+
+
+def test_plain_text_stays_on_one_line():
+    assert markdown.markdown(plain('Al\n\n# Big')) == '<p>Al &#35; Big</p>'
+
+
+@pytest.mark.parametrize(
+    'name',
+    [
+        "O'Brien",
+        'Smith-Jones',
+        'J.R. Smith',
+        'Davis Jr.',
+        'St. John',
+        'José',
+        'Mike "Fats"',
+        '李伟',
+    ],
+)
+def test_real_names_are_fine(name):
+    assert looks_like_a_link(name) is False
+
+
+@pytest.mark.parametrize(
+    'name',
+    ['evil.example', 'WWW.x', 'https://a', 'bit.ly/x', 'a@b', LINK, IMAGE, HTML, 'пример.рф'],
+)
+def test_links_are_not_names(name):
+    assert looks_like_a_link(name) is True
+
+
+def test_a_name_cannot_be_a_link(league):
+    alice = league.player('Alice')
+    url = f'/players/{alice.player_id}/'
+    for who in (alice, league.admin):
+        response = league.call('PUT', url, who, {'last_name': 'evil.example'})
+        assert response.status_code == 400
+        assert 'web addresses' in response.json()['detail']
+    assert league.call('PUT', url, alice, {'last_name': 'St. John'}).status_code == 200
+
+    new = {'first_name': 'evil.example', 'last_name': 'x', 'phone': '', 'email': 'x@example.com'}
+    assert league.call('POST', '/players/', league.admin, new).status_code == 400
+
+
+def test_a_name_saved_before_does_not_block_other_changes(league):
+    alice = league.player('Alice')
+    alice.last_name = 'St.John'
+    league.session.add(alice)
+    league.session.commit()
+    body = {'first_name': 'Alice', 'last_name': 'St.John', 'phone': '719-555-0100'}
+    response = league.call('PUT', f'/players/{alice.player_id}/', alice, body)
+    assert response.status_code == 200
+    assert response.json()['phone'] == '719-555-0100'
+
+
+def test_names_already_saved_never_become_links(league, monkeypatch):
+    """In any automatic email or in-app message."""
+    sent = []
+
+    async def fake_send(message):
+        sent.append(message.body)
+
+    monkeypatch.setenv('CSOPL_SMTP_PASSWORD', 'test')
+    monkeypatch.setattr(scheduler, 'engine', league.session.get_bind())
+    monkeypatch.setattr('services.email_service.fm.send_message', fake_send)
+
+    alice, bob = league.player('Alice'), league.player('Bob')
+    for player in (alice, bob):
+        player.first_name, player.last_name = HTML, f'{LINK} {IMAGE}'
+        league.session.add(player)
+    league.session.commit()
+
+    league.match(alice, bob)
+    asyncio.run(scheduler.send_match_reminders())
+    match = league.match(alice, bob)
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    league.submit(match, bob, games(*[(alice, bob, 1)] * 2, (bob, alice, 1), (alice, bob, 1)))
+    outbox = Outbox()
+    for _ in range(3):
+        give_strike(league.session, alice.player_id, 'x', outbox, match_id=match.match_id)
+    league.match(alice, bob, league.paid)
+    leave_league(league.session, alice)
+    league.session.commit()
+    asyncio.run(outbox.send())
+
+    messages = league.session.exec(select(Message.body)).all()
+    assert len(sent) == 7  # 2 reminders, 2 mismatches, a warning, a forfeit, and the admin's
+    assert len(messages) == 5  # a mismatch, a warning, and both sides of the forfeit, then leaving
+    for html in sent + [markdown.markdown(body) for body in messages]:
+        assert 'href="https://evil' not in html
+        assert '<img' not in html

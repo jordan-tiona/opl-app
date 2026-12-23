@@ -5,6 +5,7 @@ import markdown
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
 from services.email_preferences import EmailKind, create_token
+from services.plain_text import plain
 
 conf = ConnectionConfig(
     MAIL_USERNAME=os.environ.get('CSOPL_SMTP_USER', 'noreply@csopl.com'),
@@ -97,11 +98,11 @@ async def send_match_reminder(
     """Tell a player who they play, the opponent's rating and the weight of the match."""
     body = f"""# Match Reminder
 
-Hi {escape(player_name)},
+Hi {plain(player_name)},
 
 You have a match {when}:
 
-vs. {escape(opponent_name)} ({opponent_rating}) | Weight: **{weight}**
+vs. {plain(opponent_name)} ({opponent_rating}) | Weight: **{weight}**
 
 [Message your opponent]({UI_URL}/messages?match={match_id})
 
@@ -123,9 +124,9 @@ async def send_score_mismatch(
     player_email: str, player_id: int, player_name: str, opponent_name: str, match_id: int
 ) -> None:
     """Ask a player to check their score, because their opponent's is different."""
-    body = f"""Hi {escape(player_name)},
+    body = f"""Hi {plain(player_name)},
 
-The score you submitted for your match against {escape(opponent_name)} doesn't match theirs.
+The score you submitted for your match against {plain(opponent_name)} doesn't match theirs.
 
 Please check the two scores and resubmit if yours needs fixing. If they still don't match after
 24 hours:
