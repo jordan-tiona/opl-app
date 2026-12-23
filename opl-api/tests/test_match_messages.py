@@ -4,10 +4,10 @@ from datetime import datetime, timedelta
 import pytest
 from sqlmodel import select
 
-from models import Match, MatchMessage, Message, MessageRecipient
+from models import Forfeit, Match, MatchMessage, Message, MessageRecipient
 from models import Session as LeagueSession
 from services import scheduler
-from services.conduct import Outbox, forfeit_session, reverse_forfeits
+from services.conduct import Outbox, forfeit_session, reverse_forfeit
 from services.scoring import LEAGUE_TZ
 
 
@@ -126,7 +126,7 @@ def test_a_forfeit_hides_only_the_chats_of_matches_that_became_byes(league, game
     assert [c['match_id'] for c in chats(league, bob)] == [other.match_id]
     assert chats(league, alice) == []
 
-    reverse_forfeits(league.session, alice.player_id)
+    reverse_forfeit(league.session, league.session.exec(select(Forfeit)).one())
     league.session.commit()
     assert {c['match_id'] for c in chats(league, bob)} == {match.match_id, other.match_id}
 

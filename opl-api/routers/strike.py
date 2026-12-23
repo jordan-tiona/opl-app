@@ -23,7 +23,7 @@ def remove_strike(
     if not strike:
         raise HTTPException(status_code=404, detail='Strike not found')
     if strike.removed_at is None:
-        # Under three strikes again, they're back in any session they forfeited
+        # If it led to a forfeit in a session that's still going, they're back in it
         take_back(session, strike)
         session.commit()
         session.refresh(strike)

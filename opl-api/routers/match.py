@@ -12,7 +12,7 @@ from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, 
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.conduct import Outbox, give_strike
+from services.conduct import Outbox, bye_if_forfeited, give_strike
 from services.disputes import accept_submission, void_match
 from services.scoring import (
     get_started_matches,
@@ -535,6 +535,8 @@ def resolve_dispute(
         db_match.disputed_at = datetime.utcnow()
     db_match.dispute_outcome = "admin"
     session.add(db_match)
+    if body.submission_id is None:
+        bye_if_forfeited(session, db_match)
 
     outbox = Outbox()
     for player_id in set(body.strike_player_ids):

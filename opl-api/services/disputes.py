@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from models import Match, MatchScoreSubmission, Player
-from services.conduct import Outbox, full_name, give_strike, post_message
+from services.conduct import Outbox, bye_if_forfeited, full_name, give_strike, post_message
 from services.scoring import match_week_bounds
 
 
@@ -100,13 +100,20 @@ def settle_mismatch(
             void_match(session, match)
             match.dispute_outcome = 'voided'
             session.add(match)
+            has_bye = bye_if_forfeited(session, match)
+            bye_note = (
+                f' It counts as a bye for {full_name(has_bye)}, because their opponent has '
+                'forfeited the rest of the session.'
+                if has_bye
+                else ''
+            )
             reason = f'Disagreed on who won a game in match #{match.match_id}'
             post_message(
                 session,
                 f'Match voided: {full_name(player1)} vs {full_name(player2)}',
                 f"The scores for {about} disagreed on who won game {i + 1}, and it wasn't sorted "
                 'out within 24 hours. Under the league rules the match is voided and you each '
-                'get a strike.\n\nIf you think this is a mistake, message the league admin.',
+                f'get a strike.{bye_note}\n\nIf you think this is a mistake, message the league admin.',
                 players,
             )
             for player_id in players:
@@ -116,8 +123,14 @@ def settle_mismatch(
                 f'Match voided: {full_name(player1)} vs {full_name(player2)} - CSOPL',
                 f'{full_name(player1)} and {full_name(player2)} disagreed on who won game '
                 f'{i + 1} of match #{match.match_id}, the week of {week}. It was voided and they '
-                'each got a strike.\n\nTo overturn it, open the match from the dashboard: you can '
-                "use either player's score, and remove a strike from the player's page.",
+                f'each got a strike.{bye_note}\n\nTo overturn it, '
+                + (
+                    "remove strikes from the player's page until they're back in the session. Then "
+                    "open the match from the dashboard, where you can use either player's score."
+                    if has_bye
+                    else "open the match from the dashboard: you can use either player's score, "
+                    "and remove a strike from the player's page."
+                ),
             )
             return 'voided'
 
