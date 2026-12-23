@@ -624,6 +624,7 @@ export const SessionDetailPage: React.FC = () => {
             <ScheduleRoundRobinDialog
                 divisions={divisions ?? []}
                 open={scheduleOpen}
+                sessionEnd={session.end_date}
                 sessionId={sessionId}
                 sessionStart={session.start_date}
                 onClose={() => setScheduleOpen(false)}

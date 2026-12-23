@@ -146,13 +146,27 @@ def schedule_round_robin(
 
     first_monday = (body.start_date - timedelta(days=body.start_date.weekday())).date()
 
-    def is_earned_bye(m: Match) -> bool:
-        """Byes from before the new schedule stay, because they count in the standings."""
-        return (
-            m.is_bye
-            and week_has_started(m.scheduled_date)
-            and m.scheduled_date.date() < first_monday
+    has_played = session.exec(
+        select(Match.match_id).where(
+            Match.session_id == body.session_id,
+            Match.completed,
+            Match.deleted == False,  # noqa: E712
         )
+    ).first() is not None
+
+    def is_from_before(m: Match) -> bool:
+        """Weeks that started before the new schedule stay: byes count in the standings, and
+        this week's matches can still be played. If nobody has played yet, past weeks are from a
+        schedule with the wrong dates."""
+        return (
+            m.scheduled_date.date() < first_monday
+            and week_has_started(m.scheduled_date)
+            and (has_played or is_match_week(m.scheduled_date))
+        )
+
+    def is_settled(m: Match) -> bool:
+        """Voided, or marked as not played. A voided one can be a bye since its forfeit."""
+        return m.incompleted or (m.is_bye and m.disputed_at is not None)
 
     unplayed = session.exec(
         select(Match).where(
@@ -161,12 +175,10 @@ def schedule_round_robin(
             Match.deleted == False,  # noqa: E712
         )
     ).all()
-    # Voided matches, and ones marked as not played, are settled, so they stay too
-    old_matches = [m for m in unplayed if not (m.incompleted or is_earned_bye(m))]
+    old_matches = [m for m in unplayed if not (is_settled(m) or is_from_before(m))]
 
-    # A match players have already scored or paid for must not disappear. Byes only have scores if
-    # they were voided before a forfeit.
-    in_progress = get_started_matches(session, [m for m in old_matches if not m.is_bye])
+    # A match players have already scored or paid for must not disappear
+    in_progress = get_started_matches(session, old_matches)
     if in_progress:
         raise HTTPException(
             status_code=409,
@@ -189,7 +201,7 @@ def schedule_round_robin(
             Match.forfeited_by_player_id.is_not(None),
         )
     ).all():
-        if not is_earned_bye(m):
+        if not is_from_before(m):
             m.forfeited_by_player_id = None
             session.add(m)
 
@@ -583,12 +595,14 @@ def resolve_dispute(
     else:
         void_match(session, db_match)
 
-    # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet
-    if db_match.mismatched_at is not None and db_match.disputed_at is None:
+    # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet. So does
+    # voiding a match that only one player had scored.
+    voided = body.submission_id is None
+    if db_match.disputed_at is None and (voided or db_match.mismatched_at is not None):
         db_match.disputed_at = datetime.utcnow()
     db_match.dispute_outcome = "admin"
     session.add(db_match)
-    if body.submission_id is None:
+    if voided:
         bye_if_forfeited(session, db_match)
 
     outbox = Outbox()
@@ -616,10 +630,13 @@ def _lock_unsettled_match(session: Session, match_id: int) -> Match:
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.is_bye:
+        opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
+        ended = opl_session is not None and not opl_session.active
         raise HTTPException(
             status_code=400,
             detail="This match is now a bye because a player forfeited. "
-            "Remove one of their strikes first to bring it back.",
+            + ("Make the session active again, then remove" if ended else "Remove")
+            + " one of their strikes first to bring it back.",
         )
     if db_match.completed or db_match.score_status == "confirmed":
         raise HTTPException(status_code=400, detail="This match already has a confirmed score")

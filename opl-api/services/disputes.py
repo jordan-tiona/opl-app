@@ -110,14 +110,19 @@ def settle_mismatch(
             void_match(session, match)
             match.dispute_outcome = 'voided'
             session.add(match)
-            has_bye = bye_if_forfeited(session, match)
+            bye_if_forfeited(session, match)
+            reason = f'Disagreed on who won a game in match #{match.match_id}'
+            for player_id in players:
+                give_strike(session, player_id, reason, outbox, match_id=match.match_id)
+
+            # Written last, because a third strike can turn the match into a bye
+            has_bye = session.get(Player, match.player1_id) if match.is_bye else None
             bye_note = (
                 f' It counts as a bye for {full_name(has_bye)}, because their opponent has '
                 'forfeited the rest of the session.'
                 if has_bye
                 else ''
             )
-            reason = f'Disagreed on who won a game in match #{match.match_id}'
             post_message(
                 session,
                 f'Match voided: {full_name(player1)} vs {full_name(player2)}',
@@ -126,8 +131,6 @@ def settle_mismatch(
                 f'get a strike.{bye_note}\n\nIf you think this is a mistake, message the league admin.',
                 players,
             )
-            for player_id in players:
-                give_strike(session, player_id, reason, outbox, match_id=match.match_id)
             outbox.email_admins(
                 session,
                 f'Match voided: {full_name(player1)} vs {full_name(player2)} - CSOPL',

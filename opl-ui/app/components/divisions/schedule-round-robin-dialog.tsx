@@ -11,10 +11,10 @@ import {
 import { useEffect, useState } from 'react'
 
 import {
-    DEFAULT_SESSION_WEEKS,
     describeSchedule,
     type Division,
     getSuggestedStartDate,
+    getSuggestedWeeks,
     useSnackbar,
 } from '~/lib'
 import { useDivisionPlayers, useScheduleRoundRobin, useSessionForfeits } from '~/lib/react-query'
@@ -45,6 +45,8 @@ interface ScheduleRoundRobinDialogProps {
     sessionId: number
     /** The day of the session's first match, if it has a schedule */
     sessionStart: string | null
+    /** The day of its last one */
+    sessionEnd: string | null
     /** The session's divisions, to show what the schedule gives each */
     divisions: Division[]
 }
@@ -54,6 +56,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     onClose,
     sessionId,
     sessionStart,
+    sessionEnd,
     divisions,
 }: ScheduleRoundRobinDialogProps) => {
     const scheduleRoundRobin = useScheduleRoundRobin()
@@ -62,16 +65,17 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     const { showSnackbar } = useSnackbar()
     const suggestedStartDate = getSuggestedStartDate(sessionStart)
     const [startDate, setStartDate] = useState(suggestedStartDate)
-    const [weeks, setWeeks] = useState(DEFAULT_SESSION_WEEKS)
+    const suggestedWeeks = getSuggestedWeeks(sessionStart, sessionEnd)
+    const [weeks, setWeeks] = useState(suggestedWeeks)
     const [race, setRace] = useState(3)
 
     useEffect(() => {
         if (open) {
             setStartDate(suggestedStartDate)
-            setWeeks(DEFAULT_SESSION_WEEKS)
+            setWeeks(suggestedWeeks)
             setRace(3)
         }
-    }, [open, suggestedStartDate])
+    }, [open, suggestedStartDate, suggestedWeeks])
 
     const handleSubmit = async () => {
         try {
