@@ -140,6 +140,47 @@ def test_scoring_is_open_on_sunday_evening_in_colorado(setup, monkeypatch):
     assert league.submit(match, alice, games(*[(alice, bob, 1)] * 3)).status_code == 200
 
 
+def test_a_mismatch_can_be_corrected_after_the_week_ends(setup, monkeypatch):
+    league, alice, bob, _ = setup
+    match = league.match(alice, bob, scheduled_date=datetime(2026, 3, 3, 19, 0))
+    right = games(*[(alice, bob, 1)] * 3)
+    freeze(monkeypatch, datetime(2026, 3, 8, 22, 0))  # Sunday
+    league.submit(match, alice, right)
+    league.submit(match, bob, games(*[(alice, bob, 2)] * 3))
+    assert match.score_status == 'needs_review'
+
+    freeze(monkeypatch, datetime(2026, 3, 9, 8, 0))  # Monday
+    assert league.submit(match, bob, right).status_code == 200
+    assert match.completed is True
+
+
+def test_only_a_mismatch_can_be_corrected_after_the_week_ends(setup, monkeypatch):
+    league, alice, bob, _ = setup
+    match = league.match(alice, bob, scheduled_date=datetime(2026, 3, 3, 19, 0))
+    result = games(*[(alice, bob, 1)] * 3)
+    freeze(monkeypatch, datetime(2026, 3, 8, 22, 0))
+    league.submit(match, alice, result)
+
+    freeze(monkeypatch, datetime(2026, 3, 9, 8, 0))
+    assert league.submit(match, alice, result).status_code == 400
+    assert league.submit(match, bob, result).status_code == 400
+
+
+def test_resubmitting_does_not_restart_the_24_hours(setup):
+    league, alice, bob, match = setup
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    league.submit(match, bob, games(*[(alice, bob, 2)] * 3))
+    first = datetime.utcnow() - timedelta(hours=20)
+    match.mismatched_at = first
+    league.session.add(match)
+    league.session.commit()
+
+    league.submit(match, bob, games(*[(alice, bob, 3)] * 3))
+    assert match.score_status == 'needs_review'
+    rows = league.session.exec(select(MatchScoreSubmission)).all()
+    assert [s.needs_review_since for s in rows] == [first, first]
+
+
 @pytest.mark.parametrize(('hours', 'status'), [(23, 'needs_review'), (25, 'disputed')])
 def test_mismatch_escalates_after_24_hours(setup, monkeypatch, hours, status):
     import asyncio

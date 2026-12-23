@@ -601,8 +601,9 @@ def submit_match_score(
     if db_match.incompleted:
         raise HTTPException(status_code=400, detail="This match was marked as not played")
 
-    # Enforce scoring window: Mon–Sun of the match week
-    if not is_match_week(db_match.scheduled_date):
+    # Enforce scoring window: Mon–Sun of the match week. Scores that don't match can still be
+    # corrected after it, until they're settled by the rules.
+    if db_match.score_status != "needs_review" and not is_match_week(db_match.scheduled_date):
         week_start, week_end = match_week_bounds(db_match.scheduled_date)
         raise HTTPException(
             status_code=400,
@@ -656,7 +657,10 @@ def submit_match_score(
 
     elif opp_sub:
         # Both submitted but scores differ — flag for review
-        review_time = datetime.utcnow()
+        # The players have a day from the first mismatch, so resubmitting can't put it off
+        if db_match.mismatched_at is None:
+            db_match.mismatched_at = datetime.utcnow()
+        review_time = db_match.mismatched_at
         new_sub.status = "needs_review"
         new_sub.needs_review_since = review_time
         opp_sub.status = "needs_review"
@@ -665,8 +669,6 @@ def submit_match_score(
         if db_match.score_status != "needs_review":
             _email_score_mismatch(db_match, session, background_tasks)
         db_match.score_status = "needs_review"
-        if db_match.mismatched_at is None:
-            db_match.mismatched_at = review_time
         session.add(opp_sub)
         session.add(db_match)
         _notify_score_mismatch(db_match, session)
