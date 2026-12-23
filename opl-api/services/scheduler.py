@@ -43,6 +43,7 @@ async def send_match_reminders() -> None:
                 Match.scheduled_date >= today_start,
                 Match.scheduled_date < today_end,
                 Match.completed == False,  # noqa: E712
+                Match.incompleted == False,  # noqa: E712
                 Match.deleted == False,  # noqa: E712
                 Match.is_bye == False,  # noqa: E712
                 Match.reminder_sent == False,  # noqa: E712
@@ -104,7 +105,10 @@ async def send_chat_notifications() -> None:
     with Session(engine) as session:
         waiting = session.exec(
             select(MatchMessage)
+            .join(Match, Match.match_id == MatchMessage.match_id)
             .where(
+                # A forfeit turns matches into byes, which have no one to email
+                Match.is_bye == False,  # noqa: E712
                 MatchMessage.read_at == None,  # noqa: E711
                 MatchMessage.notified_at == None,  # noqa: E711
                 MatchMessage.created_at <= now - CHAT_EMAIL_DELAY,

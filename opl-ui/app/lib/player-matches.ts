@@ -21,7 +21,7 @@ const byDate = (a: Match, b: Match): number =>
 export const groupPlayerMatches = (matches: Match[], now = new Date()): PlayerMatches => {
     const isUnresolved = (m: Match): boolean => isAwaitingDues(m) || isScoreContested(m)
     const isOver = (m: Match): boolean =>
-        m.completed || (!isUnresolved(m) && now > getMatchWeek(m.scheduled_date)[1])
+        m.completed || m.incompleted || (!isUnresolved(m) && now > getMatchWeek(m.scheduled_date)[1])
     const weekStarted = (m: Match): boolean => now >= getMatchWeek(m.scheduled_date)[0]
 
     const upcoming = matches.filter((m) => !isOver(m)).sort(byDate)

@@ -9,11 +9,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, or_
 from sqlmodel import Field, Session, SQLModel, select
 
-from models import Division, DivisionPlayer, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
+from models import Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.conduct import Outbox, give_strike
+from services.conduct import Outbox, bye_if_forfeited, give_strike, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.scoring import (
     get_started_matches,
@@ -21,6 +21,7 @@ from services.scoring import (
     match_week_bounds,
     refresh_upcoming_matches,
     set_match_weights,
+    week_has_started,
 )
 from services.standings import get_counted_byes, get_standings
 
@@ -143,13 +144,44 @@ def schedule_round_robin(
     if not divisions:
         raise HTTPException(status_code=400, detail="Choose the divisions for this session first")
 
-    old_matches = session.exec(
+    first_monday = (body.start_date - timedelta(days=body.start_date.weekday())).date()
+
+    has_played = session.exec(
+        select(Match.match_id).where(
+            Match.session_id == body.session_id,
+            Match.completed,
+            Match.deleted == False,  # noqa: E712
+        )
+    ).first() is not None
+
+    def is_from_before(m: Match) -> bool:
+        """Weeks that started before the new schedule stay: byes count in the standings, and
+        this week's matches can still be played. If nobody has played yet, past weeks are from a
+        schedule with the wrong dates."""
+        return (
+            m.scheduled_date.date() < first_monday
+            and week_has_started(m.scheduled_date)
+            and (has_played or is_match_week(m.scheduled_date))
+        )
+
+    def is_settled(m: Match) -> bool:
+        """Voided, or marked as not played. A voided one can be a bye since its forfeit."""
+        return m.incompleted or (m.is_bye and m.disputed_at is not None)
+
+    unplayed = session.exec(
         select(Match).where(
             Match.session_id == body.session_id,
             Match.completed == False,  # noqa: E712
             Match.deleted == False,  # noqa: E712
         )
     ).all()
+    # In a week with a new match, a voided one goes back to being just void, not a bye as well
+    for m in unplayed:
+        if m.is_bye and m.disputed_at is not None and m.scheduled_date.date() >= first_monday:
+            unmake_bye(m)
+            session.add(m)
+
+    old_matches = [m for m in unplayed if not (is_settled(m) or is_from_before(m))]
 
     # A match players have already scored or paid for must not disappear
     in_progress = get_started_matches(session, old_matches)
@@ -165,6 +197,25 @@ def schedule_round_robin(
         m.deleted = True
         session.add(m)
 
+    # Byes removed when their player forfeited are replaced too, so undoing the forfeit must not
+    # bring them back
+    for m in session.exec(
+        select(Match).where(
+            Match.session_id == body.session_id,
+            Match.deleted == True,  # noqa: E712
+            Match.forfeited_by_player_id.is_not(None),
+        )
+    ).all():
+        if not is_from_before(m):
+            m.forfeited_by_player_id = None
+            session.add(m)
+
+    # Players who are out of the session stay out
+    forfeited = select(Forfeit.player_id).where(
+        Forfeit.session_id == body.session_id,
+        Forfeit.reversed_at == None,  # noqa: E711
+    )
+
     all_matches = []
     for division in divisions:
         players = session.exec(
@@ -172,6 +223,7 @@ def schedule_round_robin(
             .join(DivisionPlayer, Player.player_id == DivisionPlayer.player_id)
             .where(DivisionPlayer.division_id == division.division_id)
             .where(Player.deleted == False)  # noqa: E712
+            .where(Player.player_id.not_in(forfeited))
         ).all()
         if not players:
             continue
@@ -544,11 +596,15 @@ def resolve_dispute(
     else:
         void_match(session, db_match)
 
-    # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet
-    if db_match.mismatched_at is not None and db_match.disputed_at is None:
+    # Settled by the admin, so it counts as a dispute even if it hadn't reached them yet. So does
+    # voiding a match that only one player had scored.
+    voided = body.submission_id is None
+    if db_match.disputed_at is None and (voided or db_match.mismatched_at is not None):
         db_match.disputed_at = datetime.utcnow()
     db_match.dispute_outcome = "admin"
     session.add(db_match)
+    if voided:
+        bye_if_forfeited(session, db_match)
 
     outbox = Outbox()
     for player_id in set(body.strike_player_ids):
@@ -568,12 +624,21 @@ def resolve_dispute(
 
 
 def _lock_unsettled_match(session: Session, match_id: int) -> Match:
-    """The match, locked for update, if it doesn't have a confirmed score yet."""
+    """The match, locked for update, if it has two players and no confirmed score yet."""
     db_match = session.exec(
         select(Match).where(Match.match_id == match_id).with_for_update()
     ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
+    if db_match.is_bye:
+        opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
+        ended = opl_session is not None and not opl_session.active
+        raise HTTPException(
+            status_code=400,
+            detail="This match is now a bye because a player forfeited. "
+            + ("Make the session active again, then remove" if ended else "Remove")
+            + " one of their strikes first to bring it back.",
+        )
     if db_match.completed or db_match.score_status == "confirmed":
         raise HTTPException(status_code=400, detail="This match already has a confirmed score")
     return db_match

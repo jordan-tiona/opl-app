@@ -622,10 +622,11 @@ export const SessionDetailPage: React.FC = () => {
             )}
 
             <ScheduleRoundRobinDialog
-                defaultStartDate={session.start_date}
                 divisions={divisions ?? []}
                 open={scheduleOpen}
+                sessionEnd={session.end_date}
                 sessionId={sessionId}
+                sessionStart={session.start_date}
                 onClose={() => setScheduleOpen(false)}
             />
 

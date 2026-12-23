@@ -10,14 +10,26 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
-import { DEFAULT_SESSION_WEEKS, describeSchedule, type Division, useSnackbar } from '~/lib'
-import { useDivisionPlayers, useScheduleRoundRobin } from '~/lib/react-query'
+import {
+    describeSchedule,
+    type Division,
+    getSuggestedStartDate,
+    getSuggestedWeeks,
+    useSnackbar,
+} from '~/lib'
+import { useDivisionPlayers, useScheduleRoundRobin, useSessionForfeits } from '~/lib/react-query'
 
 const MAX_WEEKS = 52
 
 /** One division's line in the dialog: what the chosen length gives its players. */
-const DivisionPlan: React.FC<{ division: Division; weeks: number }> = ({ division, weeks }) => {
-    const { data: players } = useDivisionPlayers(division.division_id)
+const DivisionPlan: React.FC<{
+    division: Division
+    weeks: number
+    /** Players who are out of the session, so they aren't scheduled */
+    forfeited: Set<number>
+}> = ({ division, weeks, forfeited }) => {
+    const { data } = useDivisionPlayers(division.division_id)
+    const players = data?.filter((p) => !forfeited.has(p.player_id))
 
     return (
         <Typography color="text.secondary" variant="body2">
@@ -31,7 +43,10 @@ interface ScheduleRoundRobinDialogProps {
     open: boolean
     onClose: () => void
     sessionId: number
-    defaultStartDate: string | null
+    /** The day of the session's first match, if it has a schedule */
+    sessionStart: string | null
+    /** The day of its last one */
+    sessionEnd: string | null
     /** The session's divisions, to show what the schedule gives each */
     divisions: Division[]
 }
@@ -40,22 +55,27 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     open,
     onClose,
     sessionId,
-    defaultStartDate,
+    sessionStart,
+    sessionEnd,
     divisions,
 }: ScheduleRoundRobinDialogProps) => {
     const scheduleRoundRobin = useScheduleRoundRobin()
+    const { data: forfeits } = useSessionForfeits(open ? sessionId : 0)
+    const forfeited = new Set(forfeits?.map((f) => f.player_id))
     const { showSnackbar } = useSnackbar()
-    const [startDate, setStartDate] = useState(defaultStartDate ?? '')
-    const [weeks, setWeeks] = useState(DEFAULT_SESSION_WEEKS)
+    const suggestedStartDate = getSuggestedStartDate(sessionStart)
+    const [startDate, setStartDate] = useState(suggestedStartDate)
+    const suggestedWeeks = getSuggestedWeeks(sessionStart, sessionEnd)
+    const [weeks, setWeeks] = useState(suggestedWeeks)
     const [race, setRace] = useState(3)
 
     useEffect(() => {
         if (open) {
-            setStartDate(defaultStartDate ?? '')
-            setWeeks(DEFAULT_SESSION_WEEKS)
+            setStartDate(suggestedStartDate)
+            setWeeks(suggestedWeeks)
             setRace(3)
         }
-    }, [open, defaultStartDate])
+    }, [open, suggestedStartDate, suggestedWeeks])
 
     const handleSubmit = async () => {
         try {
@@ -114,7 +134,12 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                         {divisions
                             .filter((d) => d.active)
                             .map((d) => (
-                                <DivisionPlan division={d} key={d.division_id} weeks={weeks} />
+                                <DivisionPlan
+                                    division={d}
+                                    forfeited={forfeited}
+                                    key={d.division_id}
+                                    weeks={weeks}
+                                />
                             ))}
                     </Box>
                 </Box>

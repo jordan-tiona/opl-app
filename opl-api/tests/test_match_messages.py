@@ -4,9 +4,10 @@ from datetime import datetime, timedelta
 import pytest
 from sqlmodel import select
 
-from models import Match, MatchMessage, Message, MessageRecipient
+from models import Forfeit, Match, MatchMessage, Message, MessageRecipient
 from models import Session as LeagueSession
 from services import scheduler
+from services.conduct import Outbox, forfeit_session, reverse_forfeit
 from services.scoring import LEAGUE_TZ
 
 
@@ -119,6 +120,30 @@ def test_unread_counts(league, game):
     assert chats(league, bob)[0]['unread_count'] == 1
 
 
+def forfeit(league, player):
+    """Take the player out of the session, as a third strike does."""
+    session_id = league.free.session_id
+    assert forfeit_session(league.session, player, session_id, None, Outbox())
+    league.session.commit()
+
+
+def test_a_forfeit_hides_only_the_chats_of_matches_that_became_byes(league, game):
+    match, alice, bob = game
+    cara = league.player('Cara')
+    other = league.match(bob, cara)
+    send(league, match, alice)
+    send(league, other, cara)
+
+    forfeit(league, alice)
+    assert match.is_bye is True
+    assert [c['match_id'] for c in chats(league, bob)] == [other.match_id]
+    assert chats(league, alice) == []
+
+    reverse_forfeit(league.session, league.session.exec(select(Forfeit)).one())
+    league.session.commit()
+    assert {c['match_id'] for c in chats(league, bob)} == {match.match_id, other.match_id}
+
+
 # --- Emails ---
 
 
@@ -171,6 +196,19 @@ def test_unread_messages_are_emailed_together_once(league, game, outbox):
     assert 'Or &lt;b&gt;Thursday&lt;/b&gt;?' in html
     assert f'/messages?match={match.match_id}' in html
     assert 'alice@example.com' not in html
+
+
+def test_chats_of_matches_that_became_byes_are_not_emailed(league, game, outbox):
+    match, alice, bob = game
+    cara = league.player('Cara')
+    send(league, match, alice)
+    send(league, match, bob)
+    send(league, league.match(bob, cara), bob)
+    forfeit(league, alice)
+
+    age_messages(league, minutes=3)
+    notify()
+    assert [address(e) for e in outbox] == ['cara@example.com']
 
 
 def test_later_messages_wait_for_the_next_email(league, game, outbox):

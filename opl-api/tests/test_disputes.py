@@ -16,7 +16,8 @@ from models import (
     Player,
     Strike,
 )
-from services.scoring import LEAGUE_TZ
+from services.conduct import Outbox, give_strike
+from services.scoring import LEAGUE_TZ, league_now
 from tests.conftest import games
 
 
@@ -406,6 +407,324 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
     assert get(own_bye).deleted is False
     assert league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json() == []
     assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+
+
+def test_a_dispute_cannot_be_settled_once_the_match_is_a_bye(setup, monkeypatch):
+    """Such as when the admin had it open while a third strike turned it into a bye."""
+    league, alice, bob, match = setup
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+    disagree_on_a_winner(league, match, alice, bob)
+    bobs = league.session.exec(
+        select(MatchScoreSubmission).where(
+            MatchScoreSubmission.submitted_by_player_id == bob.player_id
+        )
+    ).one()
+    submission_id = bobs.submission_id
+    run_escalation(league, monkeypatch)
+    assert match.is_bye is True
+
+    accept = f'/matches/{match.match_id}/submissions/{submission_id}/accept/'
+    for response in (
+        resolve(league, match, submission_id=submission_id),
+        resolve(league, match),
+        league.call('PUT', accept, league.admin),
+    ):
+        assert response.status_code == 400
+        assert 'now a bye' in response.json()['detail']
+    league.session.expire_all()
+    assert (match.is_bye, match.completed, match.incompleted) == (True, False, False)
+
+    session_id = league.free.session_id
+    for url in (f'/matches/scores/?session_id={session_id}', f'/sessions/{session_id}/standings/'):
+        assert league.call('GET', url, bob).status_code == 200
+
+    # Taking a strike back makes it a match again, so it can be settled
+    strike = league.session.exec(select(Strike).where(Strike.player_id == alice.player_id)).first()
+    assert league.call('DELETE', f'/strikes/{strike.strike_id}/', league.admin).status_code == 200
+    settled = resolve(league, match, submission_id=submission_id)
+    assert settled.status_code == 200
+    assert settled.json()['winner_id'] == bob.player_id
+
+
+def third_strike(league, match, player, *earlier):
+    """Put the player out of the session, with their earlier strikes this many days ago."""
+    for days in earlier:
+        old_strike(league, player, days=days)
+    give_strike(league.session, player.player_id, 'Third', Outbox(), match_id=match.match_id)
+    league.session.commit()
+
+
+def strikes_of(league, player):
+    """Newest first."""
+    return league.session.exec(
+        select(Strike).where(Strike.player_id == player.player_id).order_by(Strike.given_at.desc())
+    ).all()
+
+
+def take_back(league, strike):
+    url = f'/strikes/{strike.strike_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+    league.session.expire_all()
+
+
+def test_a_forfeit_outlasts_its_strikes_until_one_of_them_is_removed(setup):
+    league, alice, _, match = setup
+    third_strike(league, match, alice, 60, 30)
+    assert match.is_bye is True
+
+    # Five months on, the first two have expired
+    for strike in strikes_of(league, alice):
+        strike.given_at -= timedelta(days=155)
+        league.session.add(strike)
+    forfeit = league.session.exec(select(Forfeit)).one()
+    forfeit.created_at -= timedelta(days=155)
+    league.session.add(forfeit)
+    league.session.commit()
+
+    take_back(league, old_strike(league, alice, days=1))  # nothing to do with the forfeit
+    assert (match.is_bye, forfeit.reversed_at) == (True, None)
+
+    take_back(league, strikes_of(league, alice)[-1])  # expired, but it led to the forfeit
+    assert match.is_bye is False
+    assert forfeit.reversed_at is not None
+
+
+def test_removing_a_strike_leaves_ended_sessions_alone(setup):
+    league, alice, bob, match = setup
+    third_strike(league, match, alice, 60, 30)
+    league.free.active = False
+    league.session.add(league.free)
+    league.session.commit()
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert (match.is_bye, match.player1_id) == (True, bob.player_id)
+    assert league.session.exec(select(Forfeit)).one().reversed_at is None
+
+
+def test_a_player_with_three_strikes_left_stays_out(setup):
+    league, alice, _, match = setup
+    third_strike(league, match, alice, 60, 30)
+    later = old_strike(league, alice, days=0)
+    take_back(league, strikes_of(league, alice)[-1])
+    assert match.is_bye is True
+    take_back(league, later)
+    assert match.is_bye is False
+
+
+@pytest.mark.parametrize('by_admin', [True, False])
+def test_a_match_voided_after_a_forfeit_becomes_a_bye(setup, monkeypatch, by_admin):
+    league, alice, bob, match = setup
+    disagree_on_a_winner(league, match, alice, bob)
+    third_strike(league, match, alice, 60, 30)
+    assert (match.is_bye, match.score_status) == (False, 'needs_review')  # still to be settled
+
+    if by_admin:
+        assert resolve(league, match).json()['is_bye'] is True
+    else:
+        run_escalation(league, monkeypatch)
+        body = league.session.exec(
+            select(Message.body).where(Message.subject.startswith('Match voided'))
+        ).one()
+        assert 'It counts as a bye for Bob Test' in body
+    league.session.expire_all()
+    assert (match.is_bye, match.player1_id, match.player2_id) == (True, bob.player_id, None)
+    assert match.forfeited_by_player_id == alice.player_id
+    url = f'/matches/scores/?session_id={league.free.session_id}'
+    assert {s['player_id']: s['byes'] for s in league.call('GET', url, bob).json()} == {
+        bob.player_id: 1
+    }
+
+    # Back in the session, the match is void again
+    while match.is_bye:
+        take_back(league, next(s for s in strikes_of(league, alice) if not s.removed_at))
+    assert (match.incompleted, match.player2_id) == (True, alice.player_id)
+
+
+def test_a_match_only_one_player_scored_becomes_a_bye_when_voided(setup):
+    league, alice, bob, match = setup
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    third_strike(league, match, alice, 60, 30)
+    assert match.score_status == 'pending'
+    assert resolve(league, match).json()['is_bye'] is True
+    league.session.expire_all()
+    assert match.player1_id == bob.player_id
+
+    # Back in the session, it's void again, and isn't counted as a dispute between them
+    take_back(league, strikes_of(league, alice)[0])
+    assert (match.is_bye, match.incompleted) == (False, True)
+    assert record(league, alice)['disputes'] == 0
+
+
+def test_the_messages_mention_a_bye_caused_by_the_same_strike(setup, monkeypatch):
+    league, alice, bob, match = setup
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+    emails = []
+    monkeypatch.setattr(Outbox, 'email_admins', lambda _, _s, subject, body: emails.append(body))
+    disagree_on_a_winner(league, match, alice, bob)
+    run_escalation(league, monkeypatch)
+    assert match.is_bye is True
+
+    body = league.session.exec(
+        select(Message.body).where(Message.subject.startswith('Match voided'))
+    ).one()
+    [overturn] = [e for e in emails if 'To overturn it' in e]
+    for text in (body, overturn):
+        assert 'It counts as a bye for Bob Test' in text
+    assert "until they're back in the session" in overturn
+
+
+def test_a_third_strike_after_the_session_ended_can_be_overturned(setup, monkeypatch):
+    league, alice, bob, match = setup
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+    disagree_on_a_winner(league, match, alice, bob)
+    league.free.active = False
+    league.session.add(league.free)
+    league.session.commit()
+    emails = []
+    monkeypatch.setattr(Outbox, 'email_admins', lambda _, _s, subject, body: emails.append(subject))
+    run_escalation(league, monkeypatch)
+
+    assert len([s for s in strikes_of(league, alice) if s.is_active(datetime.utcnow())]) == 3
+    assert league.session.exec(select(Forfeit)).all() == []
+    assert 'Alice Test got a third strike - CSOPL' in emails
+    assert (match.is_bye, match.incompleted) == (False, True)
+    subs = league.session.exec(select(MatchScoreSubmission)).all()
+    hers = next(s for s in subs if s.submitted_by_player_id == alice.player_id)
+    assert resolve(league, match, submission_id=hers.submission_id).status_code == 200
+    assert match.winner_id == alice.player_id
+
+
+def set_active(league, active):
+    body = {'name': 'No dues', 'match_time': None, 'active': active, 'dues': 0}
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('PUT', url, league.admin, body).status_code == 200
+
+
+def test_strikes_removed_after_a_session_ended_count_once_it_is_active_again(setup, monkeypatch):
+    league, alice, bob, match = setup
+    disagree_on_a_winner(league, match, alice, bob)
+    third_strike(league, match, alice, 60, 30)
+    set_active(league, False)
+    emails = []
+    monkeypatch.setattr(Outbox, 'email_admins', lambda _, _s, subject, body: emails.append(body))
+    run_escalation(league, monkeypatch)
+    assert match.is_bye is True
+    assert 'make the session active again, then remove strikes' in emails[-1]
+
+    set_active(league, True)
+    assert match.is_bye is True  # nothing has changed yet
+    set_active(league, False)
+    for strike in strikes_of(league, alice)[:2]:
+        take_back(league, strike)
+    assert match.is_bye is True
+    set_active(league, True)
+    assert (match.is_bye, match.incompleted) == (False, True)
+    assert resolve(league, match).status_code == 200
+
+
+@pytest.mark.parametrize('weeks_ago', [0, 1])
+def test_a_match_that_puts_both_players_out_is_nobodys_bye(setup, monkeypatch, weeks_ago):
+    league, alice, bob, match = setup
+    cara = league.player('Cara')
+    earlier = league.match(bob, cara, scheduled_date=match.scheduled_date - timedelta(weeks=2))
+    mismatch(league, earlier, bob, cara)
+    third_strike(league, earlier, cara, 60, 30)
+    assert resolve(league, earlier).json()['is_bye'] is True
+
+    for player in (alice, bob):
+        for days in (60, 30):
+            old_strike(league, player, days=days)
+    disagree_on_a_winner(league, match, alice, bob)
+    match.scheduled_date -= timedelta(weeks=weeks_ago)
+    league.session.add(match)
+    run_escalation(league, monkeypatch)
+    assert len(league.session.exec(select(Forfeit)).all()) == 3
+    assert (match.is_bye, match.incompleted) == (False, True)
+    # A bye from before he was out stays his
+    assert (earlier.is_bye, earlier.player1_id) == (True, bob.player_id)
+
+
+@pytest.mark.parametrize('voided_first', [True, False])
+def test_a_player_who_is_back_gets_the_bye_against_one_who_is_not(setup, voided_first):
+    league, alice, bob, match = setup
+    mismatch(league, match, alice, bob)
+    if voided_first:
+        assert resolve(league, match).status_code == 200
+    for player in (alice, bob):
+        third_strike(league, match, player, 60, 30)
+    if not voided_first:
+        assert resolve(league, match).status_code == 200
+    league.session.expire_all()
+    assert (match.is_bye, match.incompleted, match.deleted) == (False, True, False)
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert (match.is_bye, match.player1_id) == (True, alice.player_id)
+    assert match.forfeited_by_player_id == bob.player_id
+    take_back(league, strikes_of(league, bob)[0])
+    assert (match.is_bye, match.incompleted) == (False, True)
+
+
+def test_a_dispute_can_still_be_settled_with_a_score_after_a_forfeit(setup):
+    league, alice, bob, match = setup
+    subs = mismatch(league, match, alice, bob)
+    third_strike(league, match, alice, 60, 30)
+    response = resolve(league, match, submission_id=subs[bob.player_id]['submission_id'])
+    assert (response.json()['completed'], response.json()['is_bye']) == (True, False)
+
+
+def test_a_voided_match_between_two_players_who_forfeited_is_nobodys_bye(setup):
+    league, alice, bob, match = setup
+    mismatch(league, match, alice, bob)
+    for player in (alice, bob):
+        third_strike(league, match, player, 60, 30)
+    response = resolve(league, match).json()
+    assert (response['is_bye'], response['incompleted']) == (False, True)
+
+
+def test_undoing_a_forfeit_does_not_bring_back_a_replaced_schedule(setup):
+    league, alice, _, match = setup
+    league.player('Cara')  # so there's still a schedule without Alice
+    next_week = league_now() + timedelta(weeks=1)
+    own_bye = league.match(alice, None, scheduled_date=next_week)
+    third_strike(league, match, alice, 60, 30)
+    body = {'session_id': league.free.session_id, 'start_date': next_week.isoformat()}
+    scheduled = league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    assert scheduled.status_code == 200
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+    # This week's match is from before the new schedule, so it's still theirs to play
+    current = league.session.exec(select(Match.match_id).where(Match.deleted == False))  # noqa: E712
+    assert set(current) == {match.match_id, *(m['match_id'] for m in scheduled.json())}
+    assert match.is_bye is False
+    assert own_bye.deleted is True
+
+
+def test_undoing_a_forfeit_leaves_deleted_divisions_alone(setup):
+    league, alice, bob, match = setup
+    own_bye = league.match(alice, None, scheduled_date=league_now() + timedelta(weeks=1))
+    third_strike(league, match, alice, 60, 30)
+    url = f'/divisions/{league.division.division_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+    assert (match.is_bye, match.deleted, match.player1_id) == (True, False, bob.player_id)
+    assert own_bye.deleted is True
+
+
+def test_undoing_a_forfeit_leaves_deleted_sessions_alone(setup):
+    league, alice, _, match = setup
+    own_bye = league.match(alice, None, scheduled_date=league_now() + timedelta(weeks=1))
+    third_strike(league, match, alice, 60, 30)
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+
+    take_back(league, strikes_of(league, alice)[0])
+    assert (match.is_bye, match.deleted, own_bye.deleted) == (True, True, True)
 
 
 def test_a_match_that_comes_back_keeps_its_weights_if_its_week_had_started(setup, monkeypatch):
