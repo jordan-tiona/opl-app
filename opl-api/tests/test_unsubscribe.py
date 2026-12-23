@@ -73,6 +73,12 @@ def test_reminder_link_turns_off_reminders_only(league, outbox):
     assert settings(league, alice) == (True, False)
 
 
+def test_no_reminders_for_a_match_marked_as_not_played(league, outbox):
+    league.match(league.player('Alice'), league.player('Bob'), incompleted=True)
+    asyncio.run(scheduler.send_match_reminders())
+    assert outbox == []
+
+
 def test_no_reminders_for_a_session_that_ended(league, outbox):
     alice, bob = league.player('Alice'), league.player('Bob')
     league.match(alice, bob)
