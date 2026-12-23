@@ -345,6 +345,17 @@ def remove_strike(session: Session, strike: Strike) -> None:
             reverse_forfeit(session, forfeit)
 
 
+def recheck_forfeits(session: Session, session_id: int) -> None:
+    """Undo forfeits whose strikes were removed while the session was over."""
+    forfeits = session.exec(
+        select(Forfeit).where(Forfeit.session_id == session_id, Forfeit.reversed_at == None)  # noqa: E711
+    ).all()
+    for forfeit in forfeits:
+        strikes = active_strikes(session, forfeit.player_id)
+        if len(strikes) < FORFEIT_STRIKES and not _still_stands(session, forfeit):
+            reverse_forfeit(session, forfeit)
+
+
 def strike_response(strike: Strike, now: datetime) -> StrikeResponse:
     return StrikeResponse(
         **strike.model_dump(),

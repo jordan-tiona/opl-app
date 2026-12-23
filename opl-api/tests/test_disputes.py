@@ -597,6 +597,34 @@ def test_a_third_strike_after_the_session_ended_can_be_overturned(setup, monkeyp
     assert match.winner_id == alice.player_id
 
 
+def set_active(league, active):
+    body = {'name': 'No dues', 'match_time': None, 'active': active, 'dues': 0}
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('PUT', url, league.admin, body).status_code == 200
+
+
+def test_strikes_removed_after_a_session_ended_count_once_it_is_active_again(setup, monkeypatch):
+    league, alice, bob, match = setup
+    disagree_on_a_winner(league, match, alice, bob)
+    third_strike(league, match, alice, 60, 30)
+    set_active(league, False)
+    emails = []
+    monkeypatch.setattr(Outbox, 'email_admins', lambda _, _s, subject, body: emails.append(body))
+    run_escalation(league, monkeypatch)
+    assert match.is_bye is True
+    assert 'make the session active again, then remove strikes' in emails[-1]
+
+    set_active(league, True)
+    assert match.is_bye is True  # nothing has changed yet
+    set_active(league, False)
+    for strike in strikes_of(league, alice)[:2]:
+        take_back(league, strike)
+    assert match.is_bye is True
+    set_active(league, True)
+    assert (match.is_bye, match.incompleted) == (False, True)
+    assert resolve(league, match).status_code == 200
+
+
 @pytest.mark.parametrize('voided_first', [True, False])
 def test_a_player_who_is_back_gets_the_bye_against_one_who_is_not(setup, voided_first):
     league, alice, bob, match = setup
