@@ -126,15 +126,15 @@ def test_rescheduling_works_when_players_have_chatted(league):
     assert old.deleted is True
 
 
-@pytest.mark.parametrize('started_by', ['score', 'payment'])
-def test_rescheduling_refuses_to_drop_scores_or_payments(league, started_by):
+@pytest.mark.parametrize('waiting_for', ['score', 'dues'])
+def test_rescheduling_refuses_to_drop_scores_or_payments(league, waiting_for):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob, league.paid)
-    if started_by == 'score':
-        response = league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
-    else:
-        response = league.pay(match, alice)
-    assert response.status_code == 200
+    result = games(*[(alice, bob, 1)] * 3)
+    assert league.submit(match, alice, result).status_code == 200
+    if waiting_for == 'dues':
+        league.submit(match, bob, result)
+        assert league.pay(match, alice).status_code == 200
 
     response = schedule(league, session_id=league.paid.session_id)
     assert response.status_code == 409
@@ -150,7 +150,6 @@ def test_rescheduling_keeps_settled_matches_without_a_result(league, how):
     if how == 'voided':
         league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
         league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
-        league.pay(match, alice)
         assert league.call('POST', f'{url}/resolve/', league.admin, {}).status_code == 200
     else:
         assert league.call('PATCH', f'{url}/incompleted/', league.admin).status_code == 200
