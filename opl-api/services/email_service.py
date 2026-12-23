@@ -121,15 +121,33 @@ Good luck!
 
 
 async def send_score_mismatch(
-    player_email: str, player_id: int, player_name: str, opponent_name: str, match_id: int
+    player_email: str,
+    player_id: int,
+    player_name: str,
+    opponent_name: str,
+    match_id: int,
+    hours_left: int | None = None,
 ) -> None:
-    """Ask a player to check their score, because their opponent's is different."""
+    """Ask a player to check their score, because their opponent's is different.
+
+    With hours_left, the opponent has changed theirs since the first email.
+    """
+    if hours_left is None:
+        news = f"""The score you submitted for your match against {plain(opponent_name)} doesn't \
+match theirs."""
+        deadline = "If they still don't match after 24 hours:"
+    else:
+        time = 'less than an hour' if hours_left < 1 else f'about {hours_left} hour'
+        time += 's' if hours_left > 1 else ''
+        news = f"""{plain(opponent_name)} changed who won a game in the score for your match, and \
+it still doesn't match yours."""
+        deadline = f"You have {time} left to sort it out. If they still don't match after that:"
+
     body = f"""Hi {plain(player_name)},
 
-The score you submitted for your match against {plain(opponent_name)} doesn't match theirs.
+{news}
 
-Please check the two scores and resubmit if yours needs fixing. If they still don't match after
-24 hours:
+Please check the two scores and resubmit if yours needs fixing. {deadline}
 
 - If you only disagree on how many balls were left in one game, the closer score is used.
 - If you disagree on who won one game, the match is voided and you both get a strike.

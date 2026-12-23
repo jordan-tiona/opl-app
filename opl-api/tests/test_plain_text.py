@@ -116,6 +116,7 @@ def test_names_already_saved_never_become_links(league, monkeypatch):
     match = league.match(alice, bob)
     league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
     league.submit(match, bob, games(*[(alice, bob, 1)] * 2, (bob, alice, 1), (alice, bob, 1)))
+    league.submit(match, bob, games((bob, alice, 1), *[(alice, bob, 1)] * 3))
     outbox = Outbox()
     for _ in range(3):
         give_strike(league.session, alice.player_id, 'x', outbox, match_id=match.match_id)
@@ -125,8 +126,8 @@ def test_names_already_saved_never_become_links(league, monkeypatch):
     asyncio.run(outbox.send())
 
     messages = league.session.exec(select(Message.body)).all()
-    assert len(sent) == 7  # 2 reminders, 2 mismatches, a warning, a forfeit, and the admin's
-    assert len(messages) == 5  # a mismatch, a warning, and both sides of the forfeit, then leaving
+    assert len(sent) == 8  # 2 reminders, 3 mismatches, a warning, a forfeit, and the admin's
+    assert len(messages) == 6  # 2 mismatches, a warning, both sides of the forfeit, then leaving
     for html in sent + [markdown.markdown(body) for body in messages]:
         assert 'href="https://evil' not in html
         assert '<img' not in html

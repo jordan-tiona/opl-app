@@ -250,17 +250,20 @@ def test_no_strikes_for_a_mismatch_the_admin_marked_as_not_played(setup, monkeyp
     assert match.completed is True
 
 
-def test_a_match_marked_as_not_played_does_not_complete_once_dues_are_confirmed(league):
+def test_a_match_with_an_agreed_score_cannot_be_marked_as_not_played(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob, league.paid)
     for player in (alice, bob):
         league.submit(match, player, games(*[(alice, bob, 1)] * 3))
         league.pay(match, player)
-    mark_not_played(league, match)
+    response = league.call('PATCH', f'/matches/{match.match_id}/incompleted/', league.admin)
+    assert response.status_code == 400
+    assert 'agreed on a score' in response.json()['detail']
+
+    # It's still waiting for its dues, and completes with them
     for player in (alice, bob):
         assert league.confirm_payment(match, player).status_code == 200
-    assert match.completed is False
-    assert (alice.rating, bob.rating) == (600, 600)
+    assert match.completed is True
 
 
 def test_a_voided_match_can_be_overturned(setup, monkeypatch):
