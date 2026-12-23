@@ -19,10 +19,17 @@ jest.unstable_mockModule('~/lib/react-query', () => ({
 const { ScoringPage } = await import('~/components/scoring')
 const { createMatch, createPlayer, renderWithProviders, screen } = await import('~/test')
 
-const me = createPlayer({ player_id: 10, first_name: 'Sam', last_name: 'Keller', rating: 700 })
+// Their ratings are level now, but the match keeps the weights it started the week with
+const me = createPlayer({ player_id: 10, first_name: 'Sam', last_name: 'Keller', rating: 600 })
 const opponent = createPlayer({ player_id: 20, first_name: 'Dana', last_name: 'Ruiz', rating: 600 })
-// A 100 point gap makes it 8:7
-const match = createMatch({ match_id: 5, player1_id: 10, player2_id: 20, race: 2 })
+const match = createMatch({
+    match_id: 5,
+    player1_id: 10,
+    player2_id: 20,
+    player1_weight: 8,
+    player2_weight: 7,
+    race: 2,
+})
 
 const renderPage = () =>
     renderWithProviders(

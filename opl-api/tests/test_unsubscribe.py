@@ -73,6 +73,20 @@ def test_reminder_link_turns_off_reminders_only(league, outbox):
     assert settings(league, alice) == (True, False)
 
 
+def test_no_reminders_for_a_session_that_ended(league, outbox):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    league.match(alice, bob)
+    league.free.active = False
+    league.session.add(league.free)
+    league.session.commit()
+    asyncio.run(scheduler.send_match_reminders())
+    assert outbox == []
+
+    league.match(alice, bob, session_id=None)
+    asyncio.run(scheduler.send_match_reminders())
+    assert {address for address, _ in outbox} == {'alice@example.com', 'bob@example.com'}
+
+
 def test_score_mismatch_emails_have_the_link(league, outbox):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob)

@@ -93,6 +93,8 @@ export const useUpdatePlayer = (): UseMutationResult<
         onSuccess: (_, { id }) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: queryKeys.player(id) })
+            // A new rating changes the weights of their upcoming matches
+            queryClient.invalidateQueries({ queryKey: ['matches'] })
         },
     })
 }

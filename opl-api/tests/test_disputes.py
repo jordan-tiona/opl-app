@@ -7,7 +7,15 @@ import pytest
 from sqlmodel import Session, select
 
 import services.scheduler
-from models import Forfeit, Match, MatchScoreSubmission, Message, MessageRecipient, Strike
+from models import (
+    Forfeit,
+    Match,
+    MatchScoreSubmission,
+    Message,
+    MessageRecipient,
+    Player,
+    Strike,
+)
 from services.scoring import LEAGUE_TZ
 from tests.conftest import games
 
@@ -228,6 +236,46 @@ def test_a_disagreement_over_who_won_a_game_voids_it_with_a_strike_each(setup, m
     assert not any(s.startswith('Warning') for s in messages_to(league, alice))
 
 
+def mark_not_played(league, match):
+    return league.call('PATCH', f'/matches/{match.match_id}/incompleted/', league.admin)
+
+
+def test_a_match_with_a_score_cannot_be_marked_as_not_played(setup):
+    league, alice, bob, match = setup
+    result = games(*[(alice, bob, 1)] * 3)
+    league.submit(match, alice, result)
+    assert mark_not_played(league, match).status_code == 400
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    assert mark_not_played(league, match).status_code == 400
+    assert {s.status for s in league.session.exec(select(MatchScoreSubmission))} == {'needs_review'}
+
+    # Agreed, and only waiting for dues
+    paid = league.match(alice, bob, league.paid)
+    for player in (alice, bob):
+        league.submit(paid, player, result)
+    assert mark_not_played(league, paid).status_code == 400
+    assert paid.score_status == 'confirmed'
+
+
+def test_no_strikes_for_a_mismatch_the_admin_voided(setup, monkeypatch):
+    league, alice, bob, match = setup
+    disagree_on_a_winner(league, match, alice, bob)
+    assert resolve(league, match).status_code == 200
+    run_escalation(league, monkeypatch)
+
+    match = league.session.get(Match, match.match_id)
+    assert (match.incompleted, match.score_status, match.dispute_outcome) == (True, None, 'admin')
+    assert league.session.exec(select(Strike)).all() == []
+
+
+def test_a_match_marked_as_not_played_can_still_get_a_score(setup):
+    league, alice, bob, match = setup
+    assert mark_not_played(league, match).json()['incompleted'] is True
+    result = games(*[(alice, bob, 1)] * 3)
+    assert league.admin_score(match, result).json()['incompleted'] is False
+    assert match.completed is True
+
+
 def test_a_voided_match_can_be_overturned(setup, monkeypatch):
     league, alice, bob, match = setup
     disagree_on_a_winner(league, match, alice, bob)
@@ -340,6 +388,7 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
     assert 'Alice Test has left No dues' in messages_to(league, erin)
 
     # Taking a strike back puts her back in the session
+    league.call('PUT', f'/players/{alice.player_id}/', league.admin, {'rating': 800})
     strike = league.session.exec(select(Strike).where(Strike.player_id == alice.player_id)).first()
     assert league.call('DELETE', f'/strikes/{strike.strike_id}/', league.admin).status_code == 200
     league.session.expire_all()
@@ -351,9 +400,38 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
     assert get(this_week).incompleted is True  # still voided
     assert get(voided_before).incompleted is True
     assert get(next_week).incompleted is False
+    assert (get(next_week).player1_weight, get(next_week).player2_weight) == (6, 9)
+    # This week's keeps the weights its scores were entered with, though now it's Bob's first
+    assert (get(this_week).player1_weight, get(this_week).player2_weight) == (8, 8)
     assert get(own_bye).deleted is False
     assert league.call('GET', f'/sessions/{league.free.session_id}/forfeits/', bob).json() == []
     assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+
+
+def test_a_match_that_comes_back_keeps_its_weights_if_its_week_had_started(setup, monkeypatch):
+    league, alice, bob, this_week = setup
+    next_week = league.match(
+        alice, bob, scheduled_date=this_week.scheduled_date + timedelta(weeks=1)
+    )
+    strikes = [old_strike(league, alice, days=days) for days in (60, 30)]
+    other = league.match(alice, league.player('Cara'))
+    disagree_on_a_winner(league, other, alice, league.session.get(Player, other.player2_id))
+    run_escalation(league, monkeypatch)
+    assert (this_week.is_bye, next_week.is_bye) == (True, True)
+
+    league.call('PUT', f'/players/{alice.player_id}/', league.admin, {'rating': 800})
+    url = f'/strikes/{strikes[0].strike_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+    league.session.expire_all()
+
+    def weights(match):
+        return {
+            match.player1_id: match.player1_weight,
+            match.player2_id: match.player2_weight,
+        }
+
+    assert weights(this_week) == {alice.player_id: 8, bob.player_id: 8}
+    assert weights(next_week) == {alice.player_id: 9, bob.player_id: 6}
 
 
 def test_an_admins_third_strike_forfeits_too(setup):

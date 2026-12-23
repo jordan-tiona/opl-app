@@ -63,6 +63,16 @@ def differing_games(a: list[dict], b: list[dict]) -> list[int]:
     ]
 
 
+def would_be_voided(a: list[dict], b: list[dict]) -> bool:
+    """Whether the rules void a match with these scores: they disagree on who won one game."""
+    different = differing_games(a, b)
+    return (
+        len(a) == len(b)
+        and len(different) == 1
+        and a[different[0]]['winner_id'] != b[different[0]]['winner_id']
+    )
+
+
 def settle_mismatch(
     session: Session, match: Match, submissions: list[MatchScoreSubmission], outbox: Outbox
 ) -> str:

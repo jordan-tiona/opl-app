@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import os
 from datetime import date as date_type
 from datetime import datetime, timedelta
@@ -13,24 +14,33 @@ from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
 from services.conduct import Outbox, give_strike
-from services.disputes import accept_submission, void_match
+from services.disputes import accept_submission, void_match, would_be_voided
 from services.scoring import (
     get_started_matches,
     is_match_week,
     match_week_bounds,
     refresh_upcoming_matches,
-    week_has_started,
+    set_match_weights,
 )
-from services.standings import get_standings
+from services.standings import get_counted_byes, get_standings
 
 
 logger = logging.getLogger(__name__)
 
 
+# Fouls can take a player below zero. The score pages in the UI stop here too.
+LOWEST_SCORE = -3
+
+
+# The least time between emails to a player that a change to the other's score could mean strikes
+MISMATCH_EMAIL_INTERVAL = timedelta(hours=4)
+
+
 class GameInput(SQLModel):
     winner_id: int
     loser_id: int
-    balls_remaining: int
+    # How far the loser was from their weight. _validate_balls has the upper limit.
+    balls_remaining: int = Field(ge=1)
 
 
 class ScheduleInput(SQLModel):
@@ -104,8 +114,7 @@ def get_scores(
     if division_id is not None:
         query = query.where(Match.division_id == division_id)
     matches = session.exec(query.where(Match.completed)).all()
-    # A bye counts from the start of its week
-    byes = [m for m in session.exec(query.where(Match.is_bye)) if week_has_started(m.scheduled_date)]
+    byes = get_counted_byes(session, session_id, session.exec(query.where(Match.is_bye)))
     return get_standings(session, matches, byes)
 
 
@@ -189,7 +198,7 @@ def schedule_round_robin(
 
 @router.post("/", response_model=Match)
 def create_match(match: Match, session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
-    session.add(match)
+    set_match_weights(session, match)
     session.commit()
     session.refresh(match)
     return match
@@ -207,20 +216,15 @@ def update_match(match_id: int, games: list[GameInput], session: Session = Depen
         raise HTTPException(status_code=400, detail="Match is already completed; rescore it instead")
 
     _validate_participants(games, db_match)
+    _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
-    from utils import calculate_rating_change, get_match_weight
+    from utils import calculate_rating_change
 
     player1 = session.get(Player, db_match.player1_id)
     player2 = session.get(Player, db_match.player2_id)
     db_match.player1_rating = player1.rating if player1 else db_match.player1_rating
     db_match.player2_rating = player2.rating if player2 else db_match.player2_rating
-
-    # Recalculate weights to match the actual ratings at play time
-    if player1 and player2:
-        w1, w2 = get_match_weight(player1.rating, player2.rating)
-        db_match.player1_weight = w1
-        db_match.player2_weight = w2
 
     for game_input in games:
         winner = session.get(Player, game_input.winner_id)
@@ -258,6 +262,7 @@ def update_match(match_id: int, games: list[GameInput], session: Session = Depen
         )
 
     db_match.completed = True
+    db_match.incompleted = False
     session.add(db_match)
 
     refresh_upcoming_matches(session, [db_match.player1_id, db_match.player2_id])
@@ -276,6 +281,7 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
         raise HTTPException(status_code=400, detail="Match is not completed; use the regular scoring endpoint")
 
     _validate_participants(games, db_match)
+    _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     from utils import calculate_rating_change
@@ -387,11 +393,20 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
 
 @router.patch("/{match_id}/incompleted/", response_model=Match)
 def mark_incompleted(match_id: int, session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
-    db_match = session.get(Match, match_id)
+    # Locked, so that a score being entered right now isn't thrown away
+    db_match = session.exec(
+        select(Match).where(Match.match_id == match_id).with_for_update()
+    ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.completed:
         raise HTTPException(status_code=400, detail="Cannot mark a completed match as incompleted")
+    # It would throw the scores away. Voiding a match when settling it keeps them instead.
+    if db_match.score_status is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="A score has been entered for this match. Settle the score or void it instead.",
+        )
     db_match.incompleted = True
     session.add(db_match)
     session.commit()
@@ -407,6 +422,17 @@ def _validate_participants(games: list[GameInput], db_match: Match) -> None:
             raise HTTPException(status_code=400, detail="Game player IDs must match match participants")
         if g.winner_id == g.loser_id:
             raise HTTPException(status_code=400, detail="Winner and loser cannot be the same player")
+
+
+def _validate_balls(games: list[GameInput], db_match: Match) -> None:
+    """Raise HTTPException if a loser would end up below the lowest score."""
+    weights = {
+        db_match.player1_id: db_match.player1_weight,
+        db_match.player2_id: db_match.player2_weight or 0,
+    }
+    for g in games:
+        if g.balls_remaining > weights[g.loser_id] - LOWEST_SCORE:
+            raise HTTPException(status_code=400, detail=f"Scores can't be below {LOWEST_SCORE}")
 
 
 def _validate_games_for_race(games: list[GameInput], race: int) -> None:
@@ -590,8 +616,9 @@ def submit_match_score(
     if db_match.incompleted:
         raise HTTPException(status_code=400, detail="This match was marked as not played")
 
-    # Enforce scoring window: Mon–Sun of the match week
-    if not is_match_week(db_match.scheduled_date):
+    # Enforce scoring window: Mon–Sun of the match week. Scores that don't match can still be
+    # corrected after it, until they're settled by the rules.
+    if db_match.score_status != "needs_review" and not is_match_week(db_match.scheduled_date):
         week_start, week_end = match_week_bounds(db_match.scheduled_date)
         raise HTTPException(
             status_code=400,
@@ -600,6 +627,7 @@ def submit_match_score(
         )
 
     _validate_participants(games, db_match)
+    _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     # Replace this player's prior submission if one exists
@@ -608,7 +636,9 @@ def submit_match_score(
         .where(MatchScoreSubmission.match_id == match_id)
         .where(MatchScoreSubmission.submitted_by_player_id == user.player_id)
     ).first()
+    previous = []
     if existing_mine:
+        previous = json.loads(existing_mine.games_json)
         session.delete(existing_mine)
         session.flush()
 
@@ -644,17 +674,24 @@ def submit_match_score(
 
     elif opp_sub:
         # Both submitted but scores differ — flag for review
-        review_time = datetime.utcnow()
+        # The players have a day from the first mismatch, so resubmitting can't put it off
+        if db_match.mismatched_at is None:
+            db_match.mismatched_at = datetime.utcnow()
+        review_time = db_match.mismatched_at
         new_sub.status = "needs_review"
         new_sub.needs_review_since = review_time
         opp_sub.status = "needs_review"
         opp_sub.needs_review_since = review_time
-        # Only the first time, so resubmitting can't send a pile of emails
+        # After the first time, only when a change means the match would now be voided, with
+        # strikes. The deadline stays the same, so the opponent may not have long.
+        theirs = json.loads(opp_sub.games_json)
         if db_match.score_status != "needs_review":
             _email_score_mismatch(db_match, session, background_tasks)
+        elif would_be_voided([g.model_dump() for g in games], theirs) and not would_be_voided(
+            previous, theirs
+        ):
+            _email_score_mismatch(db_match, session, background_tasks, changed_by=user.player_id)
         db_match.score_status = "needs_review"
-        if db_match.mismatched_at is None:
-            db_match.mismatched_at = review_time
         session.add(opp_sub)
         session.add(db_match)
         _notify_score_mismatch(db_match, session)
@@ -688,16 +725,33 @@ def _games_match(games: list[GameInput], other: list[dict]) -> bool:
 
 
 def _email_score_mismatch(
-    db_match: Match, session: Session, background_tasks: BackgroundTasks
+    db_match: Match,
+    session: Session,
+    background_tasks: BackgroundTasks,
+    changed_by: int | None = None,
 ) -> None:
-    """Email both players, unless they turned emails off, that their scores don't match."""
+    """Email both players, unless they turned emails off, that their scores don't match.
+
+    With changed_by, that player changed their score since, so only their opponent is told, and
+    not again for a while, so that changing it back and forth can't send a pile of emails.
+    """
     if not player_emails_enabled():
         return
+
+    hours_left = None
+    if changed_by is not None:
+        now = datetime.utcnow()
+        last = db_match.mismatch_emailed_at
+        if last is not None and now - last < MISMATCH_EMAIL_INTERVAL:
+            return
+        db_match.mismatch_emailed_at = now
+        waited = now - db_match.mismatched_at
+        hours_left = max(0, 24 - math.ceil(waited / timedelta(hours=1)))
 
     player1 = session.get(Player, db_match.player1_id)
     player2 = session.get(Player, db_match.player2_id)
     for player, opponent in ((player1, player2), (player2, player1)):
-        if player.email_notifications and player.email:
+        if player.email_notifications and player.email and player.player_id != changed_by:
             background_tasks.add_task(
                 _try_send_score_mismatch,
                 player.email,
@@ -705,14 +759,22 @@ def _email_score_mismatch(
                 player.first_name,
                 f"{opponent.first_name} {opponent.last_name}",
                 db_match.match_id,
+                hours_left,
             )
 
 
 async def _try_send_score_mismatch(
-    player_email: str, player_id: int, player_name: str, opponent_name: str, match_id: int
+    player_email: str,
+    player_id: int,
+    player_name: str,
+    opponent_name: str,
+    match_id: int,
+    hours_left: int | None,
 ) -> None:
     try:
-        await send_score_mismatch(player_email, player_id, player_name, opponent_name, match_id)
+        await send_score_mismatch(
+            player_email, player_id, player_name, opponent_name, match_id, hours_left
+        )
     except Exception:  # one failed email must not stop the other player's
         logger.exception("Score mismatch email failed for match %s", match_id)
 
@@ -736,7 +798,7 @@ def _notify_score_mismatch(db_match: Match, session: Session) -> None:
             f"The scores submitted by {p1_name} and {p2_name} for Match #{db_match.match_id} "
             f"don't match.\n\n"
             f"Please open the scoring page to review the difference and resubmit. "
-            f"If it isn't sorted out within 24 hours:\n\n"
+            f"If it isn't sorted out within 24 hours of when they first didn't match:\n\n"
             f"- If you only disagree on how many balls were left in one game, the closer score is used.\n"
             f"- If you disagree on who won one game, the match is voided and you both get a strike.\n"
             f"- Anything else goes to the league admin."

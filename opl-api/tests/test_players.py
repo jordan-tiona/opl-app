@@ -2,6 +2,7 @@ import pytest
 from sqlmodel import select
 
 from models import User
+from tests.conftest import games
 
 
 def test_get_players_empty(client):
@@ -106,7 +107,10 @@ def test_sign_in_ignores_capitals_in_the_email(league, monkeypatch, added_as, go
 
 
 def test_logins_saved_with_capitals_still_work(league, monkeypatch):
-    league.session.add(User(email='Old.Login@Gmail.com'))
+    alice = league.player('Alice')
+    login = league.session.exec(select(User).where(User.player_id == alice.player_id)).one()
+    login.email = 'Old.Login@Gmail.com'
+    league.session.add(login)
     league.session.commit()
     assert google_login(league, monkeypatch, 'old.login@gmail.com').status_code == 200
     assert google_login(league, monkeypatch, 'stranger@gmail.com').status_code == 403
@@ -157,3 +161,47 @@ def test_changing_an_email_moves_the_login(league):
     assert login_of(league, alice.player_id) == 'new@example.com'
     league.call('PUT', url, league.admin, {'email': ''})
     assert login_of(league, alice.player_id) is None
+
+
+def test_clearing_an_email_cuts_off_the_login_but_keeps_the_matches(league, monkeypatch):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    league.admin_score(league.match(alice, bob), games(*[(alice, bob, 1)] * 3))
+    history = f'/matches/?player_id={alice.player_id}'
+    standings = f'/sessions/{league.free.session_id}/standings/'
+    before = [league.call('GET', url, bob).json() for url in (history, standings)]
+
+    headers = league.headers(alice)
+    assert league.client.get('/payments/methods/', headers=headers).status_code == 200
+    url = f'/players/{alice.player_id}/'
+    league.call('PUT', url, league.admin, {'email': ''})
+    assert league.client.get('/payments/methods/', headers=headers).status_code == 401
+    assert google_login(league, monkeypatch, 'alice@example.com').status_code == 403
+    assert [league.call('GET', url, bob).json() for url in (history, standings)] == before
+
+    # Adding it back restores the same login
+    league.call('PUT', url, league.admin, {'email': 'alice@example.com'})
+    assert league.client.get('/payments/methods/', headers=headers).status_code == 200
+
+
+def test_a_new_email_cuts_off_whoever_used_the_old_one(league, monkeypatch):
+    alice = league.player('Alice')
+    url = f'/players/{alice.player_id}/'
+    headers = league.headers(alice)
+    league.call('PUT', url, league.admin, {'email': 'Alice@Example.com'})  # the same one
+    assert league.client.get('/players/', headers=headers).status_code == 200
+
+    league.call('PUT', url, league.admin, {'email': 'new@example.com'})
+    assert league.client.get('/players/', headers=headers).status_code == 401
+    assert google_login(league, monkeypatch, 'alice@example.com').status_code == 403
+    signed_in = google_login(league, monkeypatch, 'new@example.com').json()
+    assert signed_in['user']['player_id'] == alice.player_id
+
+
+def test_moving_a_player_to_another_login_cuts_off_the_old_one(league, monkeypatch):
+    alice, old = league.player('Alice'), league.player('Old')
+    league.call('DELETE', f'/players/{old.player_id}/', league.admin)
+    headers = league.headers(alice)
+    league.call('PUT', f'/players/{alice.player_id}/', league.admin, {'email': 'old@example.com'})
+    assert league.client.get('/players/', headers=headers).status_code == 401
+    assert google_login(league, monkeypatch, 'alice@example.com').status_code == 403
+    assert google_login(league, monkeypatch, 'old@example.com').json()['user']['player_id'] == alice.player_id

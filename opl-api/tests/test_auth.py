@@ -1,4 +1,8 @@
+import os
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import jwt
 import pytest
@@ -46,6 +50,21 @@ def test_admin_endpoints_reject_everyone_else(league, method, url, body):
     )
     assert league.call(method, url, alice, body).status_code == 403
     assert league.call(method, url, None, body).status_code == 401
+
+
+@pytest.mark.parametrize('secret', ['', ' '])
+def test_the_api_does_not_start_without_a_secret(secret):
+    # In its own process, because the secret is read on import. Blank rather than unset, so
+    # that opl-api/.env can't fill it in.
+    result = subprocess.run(
+        [sys.executable, '-c', 'import main'],
+        cwd=Path(__file__).parent.parent,
+        env={**os.environ, 'JWT_SECRET': secret},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "JWT_SECRET isn't set" in result.stderr
 
 
 @pytest.mark.parametrize('url', ['/players/', '/divisions/', '/sessions/', '/matches/?player_id=1'])

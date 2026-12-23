@@ -11,7 +11,7 @@ import {
 } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
-import { type GameInput, getMatchWeight, type Player, useSnackbar } from '~/lib'
+import { type GameInput, type Player, useSnackbar } from '~/lib'
 import { useCompleteMatch } from '~/lib/react-query'
 
 interface GameScore {
@@ -24,7 +24,7 @@ interface GameRecorderProps {
     player1: Player
     player2: Player
     initialGames?: GameScore[]
-    weights?: [number, number]
+    weights: [number, number]
     onSubmit?: (games: GameInput[]) => Promise<void>
 }
 
@@ -33,7 +33,7 @@ export const GameRecorder: React.FC<GameRecorderProps> = ({
     player1,
     player2,
     initialGames,
-    weights,
+    weights: [p1Weight, p2Weight],
     onSubmit,
 }: GameRecorderProps) => {
     const theme = useTheme()
@@ -41,7 +41,6 @@ export const GameRecorder: React.FC<GameRecorderProps> = ({
     const completeMatch = useCompleteMatch()
     const { showSnackbar } = useSnackbar()
     const [games, setGames] = useState<GameScore[]>(initialGames ?? [])
-    const [p1Weight, p2Weight] = weights ?? getMatchWeight(player1.rating, player2.rating)
     const p1Options = Array.from({ length: p1Weight + 4 }, (_, i) => String(i - 3))
     const p2Options = Array.from({ length: p2Weight + 4 }, (_, i) => String(i - 3))
     const lastGameRef = useRef<HTMLInputElement>(null)

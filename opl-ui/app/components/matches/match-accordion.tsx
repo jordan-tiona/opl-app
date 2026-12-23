@@ -17,7 +17,6 @@ import {
     type Game,
     type GameInput,
     getMatchStatus,
-    getMatchWeight,
     isPastDue,
     type Match,
     type Player,
@@ -92,9 +91,7 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
         const p2Rating = match.completed ? (match.player2_rating ?? 0) : (player2?.rating ?? match.player2_rating ?? 0)
         const [p1Weight, p2Weight] = match.is_bye
             ? [null, null]
-            : match.completed
-              ? [match.player1_weight, match.player2_weight]
-              : getMatchWeight(p1Rating, p2Rating)
+            : [match.player1_weight, match.player2_weight]
 
         const handleToggle = useCallback(() => {
             onToggle(match.match_id)
@@ -282,8 +279,9 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                                         matchId={match.match_id}
                                         player1={player1}
                                         player2={player2}
+                                        weights={[p1Weight!, p2Weight!]}
                                     />
-                                    {onMarkIncompleted && !match.incompleted && (
+                                    {onMarkIncompleted && !match.incompleted && !match.score_status && (
                                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
                                             <Tooltip title="Mark as not played">
                                                 <IconButton

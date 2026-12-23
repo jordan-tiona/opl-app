@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 from sqlmodel import Field, SQLModel
 
@@ -9,6 +11,9 @@ class Session(SQLModel, table=True):
     match_time: str | None = Field(default=None)  # HH:MM; None=flexible (no specific time)
     dues: int = Field(default=10)  # dues in dollars; 0 = no dues
     active: bool = Field(default=True)
+    # When an admin made it inactive, in league time like the match dates. Byes from later weeks
+    # don't count. None for sessions that ended before this was recorded.
+    ended_at: datetime | None = Field(default=None)
     deleted: bool = Field(default=False)
 
 

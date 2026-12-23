@@ -10,8 +10,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from models import Game, Match, Player  # noqa: E402
+from models import Game, Match, MatchScoreSubmission, Player  # noqa: E402
 from services.database import engine  # noqa: E402
+from services.scoring import refresh_upcoming_matches  # noqa: E402
 from _db_guard import require_local_db  # noqa: E402
 from sqlmodel import Session, select  # noqa: E402
 
@@ -72,11 +73,23 @@ def undo_match(match_id: int) -> None:
         for g in games:
             session.delete(g)
 
-        # Reset match to unplayed
+        # Reset match to unplayed. Without its scores too, or it would still count as agreed on.
+        for submission in session.exec(
+            select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
+        ).all():
+            session.delete(submission)
         match.completed = False
         match.winner_id = None
         match.loser_id = None
+        match.score_status = None
+        match.mismatched_at = None
+        match.mismatch_emailed_at = None
+        match.disputed_at = None
+        match.dispute_outcome = None
         session.add(match)
+
+        # Their next matches have weights from the ratings that were just taken back
+        refresh_upcoming_matches(session, all_player_ids)
 
         session.commit()
         print("Done. Match has been reset and can be re-entered via the admin UI.")

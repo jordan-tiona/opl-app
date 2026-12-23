@@ -1,7 +1,7 @@
 """Match rules shared by more than one part of the API."""
 
 from collections.abc import Iterable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_
@@ -22,17 +22,25 @@ def match_week_bounds(scheduled_date: datetime) -> tuple[datetime, datetime]:
     return week_start, week_end
 
 
-def week_has_started(scheduled_date: datetime) -> bool:
-    """Whether the week of scheduled_date has begun, in league time."""
-    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
-    return match_week_bounds(scheduled_date)[0] <= now
+def league_now() -> datetime:
+    """The local time here, without a time zone, to compare with match dates."""
+    return datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
+
+
+def to_league_time(utc: datetime) -> datetime:
+    """A saved UTC time as local time here, to compare with match dates."""
+    return utc.replace(tzinfo=UTC).astimezone(LEAGUE_TZ).replace(tzinfo=None)
+
+
+def week_has_started(scheduled_date: datetime, as_of: datetime | None = None) -> bool:
+    """Whether the week of scheduled_date has begun, or had by as_of, in league time."""
+    return match_week_bounds(scheduled_date)[0] <= (as_of or league_now())
 
 
 def is_match_week(scheduled_date: datetime, weeks_early: int = 0) -> bool:
     """Whether it is the week of the match, or up to weeks_early before it."""
     week_start, week_end = match_week_bounds(scheduled_date)
-    now = datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
-    return week_start - timedelta(weeks=weeks_early) <= now <= week_end
+    return week_start - timedelta(weeks=weeks_early) <= league_now() <= week_end
 
 
 def get_started_matches(session: Session, matches: Iterable[Match]) -> set[int]:
@@ -45,8 +53,25 @@ def get_started_matches(session: Session, matches: Iterable[Match]) -> set[int]:
     }
 
 
+def set_match_weights(session: Session, match: Match) -> None:
+    """Set the match's ratings and weights from its players' current ratings."""
+    player1 = session.get(Player, match.player1_id)
+    match.player1_rating = player1.rating
+    if match.player2_id is not None:
+        player2 = session.get(Player, match.player2_id)
+        match.player2_rating = player2.rating
+        match.player1_weight, match.player2_weight = get_match_weight(
+            player1.rating, player2.rating
+        )
+    session.add(match)
+
+
 def refresh_upcoming_matches(session: Session, player_ids: Iterable[int]) -> None:
-    """Bring ratings and weights on the players' unplayed matches up to date."""
+    """Bring ratings and weights on the players' upcoming matches up to date.
+
+    The weights are final once the match's week starts. Otherwise they could change between
+    two games, or after the score was entered, which only means something with its weights.
+    """
     ids = list(player_ids)
     matches = session.exec(
         select(Match).where(
@@ -56,12 +81,5 @@ def refresh_upcoming_matches(session: Session, player_ids: Iterable[int]) -> Non
         )
     ).all()
     for match in matches:
-        player1 = session.get(Player, match.player1_id)
-        match.player1_rating = player1.rating
-        if match.player2_id is not None:
-            player2 = session.get(Player, match.player2_id)
-            match.player2_rating = player2.rating
-            match.player1_weight, match.player2_weight = get_match_weight(
-                player1.rating, player2.rating
-            )
-        session.add(match)
+        if not week_has_started(match.scheduled_date):
+            set_match_weights(session, match)

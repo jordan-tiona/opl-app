@@ -1,5 +1,7 @@
 """In sessions with dues, a match counts only once both players have paid."""
 
+from datetime import timedelta
+
 import pytest
 
 from tests.conftest import games
@@ -41,7 +43,8 @@ def test_match_completes_when_both_payments_are_confirmed(setup):
 def test_completion_updates_upcoming_matches(setup):
     league, alice, bob, match = setup
     cara = league.player('Cara')
-    upcoming = league.match(cara, alice, league.paid)
+    next_week = match.scheduled_date + timedelta(weeks=1)
+    upcoming = league.match(cara, alice, league.paid, scheduled_date=next_week)
     agree_on_score(league, match, alice, bob)
     for player in (alice, bob):
         league.pay(match, player)

@@ -13,7 +13,7 @@ import {
 import { memo, useCallback } from 'react'
 
 import { SessionChip } from '~/components/common'
-import { getMatchStatus, getMatchWeight, isPastDue, type Match, type Player } from '~/lib'
+import { getMatchStatus, isPastDue, type Match, type Player } from '~/lib'
 import { useGames } from '~/lib/react-query'
 
 import { GameRecorder } from './game-recorder'
@@ -83,9 +83,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
         const p2Rating = match.completed ? (match.player2_rating ?? 0) : (player2?.rating ?? match.player2_rating ?? 0)
         const [p1Weight, p2Weight] = match.is_bye
             ? [null, null]
-            : match.completed
-              ? [match.player1_weight, match.player2_weight]
-              : getMatchWeight(p1Rating, p2Rating)
+            : [match.player1_weight, match.player2_weight]
 
         const handleToggle = useCallback(() => onToggle(match.match_id), [onToggle, match.match_id])
 
@@ -131,7 +129,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                 </IconButton>
                             </Tooltip>
                         )}
-                        {onMarkIncompleted && !match.completed && !match.incompleted && !match.is_bye && !pastDue && (
+                        {onMarkIncompleted && !match.completed && !match.incompleted && !match.is_bye && !pastDue && !match.score_status && (
                             <Tooltip title="Mark as not played">
                                 <IconButton
                                     color="warning"
@@ -271,6 +269,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                             matchId={match.match_id}
                                             player1={player1}
                                             player2={player2}
+                                            weights={[p1Weight!, p2Weight!]}
                                         />
                                     </>
                                 ) : null}

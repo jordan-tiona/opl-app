@@ -21,6 +21,7 @@ from models import Session as LeagueSession
 from services.auth import create_jwt, get_current_user, require_admin
 from services.database import get_session
 from services.scoring import LEAGUE_TZ
+from utils import get_match_weight
 
 
 @pytest.fixture
@@ -161,6 +162,7 @@ class League:
         return player
 
     def match(self, player1, player2, league_session=None, **fields):
+        weights = get_match_weight(player1.rating, player2.rating) if player2 else (0, None)
         values = {
             'session_id': (league_session or self.free).session_id,
             'division_id': self.division.division_id,
@@ -168,6 +170,8 @@ class League:
             'player2_id': player2.player_id if player2 else None,
             'player1_rating': player1.rating,
             'player2_rating': player2.rating if player2 else None,
+            'player1_weight': weights[0],
+            'player2_weight': weights[1],
             'is_bye': player2 is None,
             'scheduled_date': datetime.now(LEAGUE_TZ).replace(tzinfo=None),
             'completed': False,

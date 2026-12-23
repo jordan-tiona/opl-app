@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from sqlmodel import Session, func, select
+from sqlmodel import Session, func, or_, select
 
 from models import Match, MatchMessage, MatchScoreSubmission, Player
 from models import Session as SessionModel
@@ -46,6 +46,10 @@ async def send_match_reminders() -> None:
                 Match.deleted == False,  # noqa: E712
                 Match.is_bye == False,  # noqa: E712
                 Match.reminder_sent == False,  # noqa: E712
+                or_(
+                    Match.session_id == None,  # noqa: E711
+                    Match.session_id.in_(select(SessionModel.session_id).where(SessionModel.active)),
+                ),
             )
         ).all()
 
@@ -172,7 +176,7 @@ async def escalate_score_mismatches() -> None:
 
         for match_id, subs in by_match.items():
             db_match = session.get(Match, match_id)
-            if not db_match or db_match.completed or db_match.deleted:
+            if not db_match or db_match.completed or db_match.incompleted or db_match.deleted:
                 continue
             outcome = settle_mismatch(session, db_match, subs, outbox)
             logger.info("Score mismatch in match %s settled: %s", match_id, outcome)

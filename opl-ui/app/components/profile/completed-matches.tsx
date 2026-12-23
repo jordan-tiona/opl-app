@@ -25,7 +25,6 @@ import { PaymentDialog } from '~/components/matches'
 import {
     formatMatchWeek,
     type Game,
-    getMatchWeight,
     type Match,
     type Payment,
     type Player,
@@ -157,9 +156,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                         : `${datePart} at ${timePart}`
                     const [p1Weight, p2Weight] = match.is_bye
                         ? [null, null]
-                        : match.completed
-                          ? [match.player1_weight, match.player2_weight]
-                          : getMatchWeight(p1Rating, p2Rating)
+                        : [match.player1_weight, match.player2_weight]
                     const [myWeight, oppWeight] = isPlayer1 ? [p1Weight, p2Weight] : [p2Weight, p1Weight]
                     const weight = `${myWeight}:${oppWeight}`
                     const isExpanded = expandedMatch === match.match_id
@@ -317,9 +314,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                             : `${datePart} at ${timePart}`
                         const [p1Weight, p2Weight] = match.is_bye
                             ? [null, null]
-                            : match.completed
-                              ? [match.player1_weight, match.player2_weight]
-                              : getMatchWeight(p1Rating, p2Rating)
+                            : [match.player1_weight, match.player2_weight]
                         const [myWeight, oppWeight] = isPlayer1 ? [p1Weight, p2Weight] : [p2Weight, p1Weight]
                         const weight = `${myWeight}:${oppWeight}`
                         const isExpanded = expandedMatch === match.match_id
