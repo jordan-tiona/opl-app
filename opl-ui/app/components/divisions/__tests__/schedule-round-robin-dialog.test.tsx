@@ -27,6 +27,7 @@ describe('ScheduleRoundRobinDialog', () => {
             <ScheduleRoundRobinDialog
                 open
                 divisions={[division]}
+                sessionEnd="2026-03-09"
                 sessionId={3}
                 sessionStart="2026-03-02"
                 onClose={() => {}}
@@ -41,6 +42,7 @@ describe('ScheduleRoundRobinDialog', () => {
         await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
         expect(scheduleRoundRobin.mock.calls[0][0]).toMatchObject({
             session_id: 3,
+            weeks: 1,
             start_date: `${nextMonday}T00:00:00`,
         })
     })
