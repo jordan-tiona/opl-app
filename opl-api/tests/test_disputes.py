@@ -394,6 +394,44 @@ def test_a_third_strike_forfeits_the_rest_of_the_session(league, monkeypatch):
     assert league.session.exec(select(Forfeit)).one().reversed_at is not None
 
 
+def test_a_dispute_cannot_be_settled_once_the_match_is_a_bye(setup, monkeypatch):
+    """Such as when the admin had it open while a third strike turned it into a bye."""
+    league, alice, bob, match = setup
+    old_strike(league, alice)
+    old_strike(league, alice, days=60)
+    disagree_on_a_winner(league, match, alice, bob)
+    bobs = league.session.exec(
+        select(MatchScoreSubmission).where(
+            MatchScoreSubmission.submitted_by_player_id == bob.player_id
+        )
+    ).one()
+    submission_id = bobs.submission_id
+    run_escalation(league, monkeypatch)
+    assert match.is_bye is True
+
+    accept = f'/matches/{match.match_id}/submissions/{submission_id}/accept/'
+    for response in (
+        resolve(league, match, submission_id=submission_id),
+        resolve(league, match),
+        league.call('PUT', accept, league.admin),
+    ):
+        assert response.status_code == 400
+        assert 'now a bye' in response.json()['detail']
+    league.session.expire_all()
+    assert (match.is_bye, match.completed, match.incompleted) == (True, False, False)
+
+    session_id = league.free.session_id
+    for url in (f'/matches/scores/?session_id={session_id}', f'/sessions/{session_id}/standings/'):
+        assert league.call('GET', url, bob).status_code == 200
+
+    # Taking a strike back makes it a match again, so it can be settled
+    strike = league.session.exec(select(Strike).where(Strike.player_id == alice.player_id)).first()
+    assert league.call('DELETE', f'/strikes/{strike.strike_id}/', league.admin).status_code == 200
+    settled = resolve(league, match, submission_id=submission_id)
+    assert settled.status_code == 200
+    assert settled.json()['winner_id'] == bob.player_id
+
+
 def test_an_admins_third_strike_forfeits_too(setup):
     league, alice, bob, match = setup
     old_strike(league, alice)

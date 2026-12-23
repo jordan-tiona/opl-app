@@ -554,12 +554,18 @@ def resolve_dispute(
 
 
 def _lock_unsettled_match(session: Session, match_id: int) -> Match:
-    """The match, locked for update, if it doesn't have a confirmed score yet."""
+    """The match, locked for update, if it has two players and no confirmed score yet."""
     db_match = session.exec(
         select(Match).where(Match.match_id == match_id).with_for_update()
     ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
+    if db_match.is_bye:
+        raise HTTPException(
+            status_code=400,
+            detail="This match is now a bye because a player forfeited. "
+            "Remove one of their strikes first to bring it back.",
+        )
     if db_match.completed or db_match.score_status == "confirmed":
         raise HTTPException(status_code=400, detail="This match already has a confirmed score")
     return db_match
