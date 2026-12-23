@@ -176,7 +176,7 @@ async def escalate_score_mismatches() -> None:
 
         for match_id, subs in by_match.items():
             db_match = session.get(Match, match_id)
-            if not db_match or db_match.completed or db_match.deleted:
+            if not db_match or db_match.completed or db_match.incompleted or db_match.deleted:
                 continue
             outcome = settle_mismatch(session, db_match, subs, outbox)
             logger.info("Score mismatch in match %s settled: %s", match_id, outcome)

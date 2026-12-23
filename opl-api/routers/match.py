@@ -257,6 +257,7 @@ def update_match(match_id: int, games: list[GameInput], session: Session = Depen
         )
 
     db_match.completed = True
+    db_match.incompleted = False
     session.add(db_match)
 
     refresh_upcoming_matches(session, [db_match.player1_id, db_match.player2_id])
@@ -392,8 +393,8 @@ def mark_incompleted(match_id: int, session: Session = Depends(get_session), _ad
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.completed:
         raise HTTPException(status_code=400, detail="Cannot mark a completed match as incompleted")
-    db_match.incompleted = True
-    session.add(db_match)
+    # Any scores no longer count, so they can't be settled into strikes later
+    void_match(session, db_match)
     session.commit()
     session.refresh(db_match)
     return db_match

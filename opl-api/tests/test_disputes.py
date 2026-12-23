@@ -228,6 +228,40 @@ def test_a_disagreement_over_who_won_a_game_voids_it_with_a_strike_each(setup, m
     assert not any(s.startswith('Warning') for s in messages_to(league, alice))
 
 
+def mark_not_played(league, match):
+    url = f'/matches/{match.match_id}/incompleted/'
+    assert league.call('PATCH', url, league.admin).status_code == 200
+
+
+def test_no_strikes_for_a_mismatch_the_admin_marked_as_not_played(setup, monkeypatch):
+    league, alice, bob, match = setup
+    disagree_on_a_winner(league, match, alice, bob)
+    mark_not_played(league, match)
+    run_escalation(league, monkeypatch)
+
+    match = league.session.get(Match, match.match_id)
+    assert (match.incompleted, match.score_status, match.dispute_outcome) == (True, None, None)
+    assert league.session.exec(select(Strike)).all() == []
+
+    # The admin can still enter a score after all
+    result = games(*[(alice, bob, 1)] * 3)
+    assert league.admin_score(match, result).json()['incompleted'] is False
+    assert match.completed is True
+
+
+def test_a_match_marked_as_not_played_does_not_complete_once_dues_are_confirmed(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob, league.paid)
+    for player in (alice, bob):
+        league.submit(match, player, games(*[(alice, bob, 1)] * 3))
+        league.pay(match, player)
+    mark_not_played(league, match)
+    for player in (alice, bob):
+        assert league.confirm_payment(match, player).status_code == 200
+    assert match.completed is False
+    assert (alice.rating, bob.rating) == (600, 600)
+
+
 def test_a_voided_match_can_be_overturned(setup, monkeypatch):
     league, alice, bob, match = setup
     disagree_on_a_winner(league, match, alice, bob)
