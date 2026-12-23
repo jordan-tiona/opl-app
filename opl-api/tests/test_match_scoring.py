@@ -14,19 +14,19 @@ def test_scoring_updates_ratings_game_by_game(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob)
 
-    response = league.admin_score(match, games((alice, bob, 3), (alice, bob, 2), (alice, bob, 0)))
+    response = league.admin_score(match, games((alice, bob, 3), (alice, bob, 2), (alice, bob, 1)))
 
     assert response.status_code == 200
     assert response.json()['completed'] is True
     assert response.json()['winner_id'] == alice.player_id
     assert response.json()['loser_id'] == bob.player_id
-    # 23+3, then 21+2, then 20+0, as each game adds experience
-    assert (alice.rating, bob.rating) == (669, 531)
+    # 23+3, then 21+2, then 20+1, as each game adds experience
+    assert (alice.rating, bob.rating) == (670, 530)
     assert (alice.games_played, bob.games_played) == (3, 3)
 
     rows = league.session.exec(select(Game).order_by(Game.game_id)).all()
     assert [g.winner_rating for g in rows] == [600, 626, 649]
-    assert [g.winner_rating_change for g in rows] == [26, 23, 20]
+    assert [g.winner_rating_change for g in rows] == [26, 23, 21]
 
 
 def test_player_two_can_win(league):
@@ -60,6 +60,30 @@ def test_rejects_results_that_are_not_a_race_to_three(league, alice_wins, bob_wi
     assert (alice.rating, bob.rating) == (600, 600)
 
 
+@pytest.mark.parametrize(
+    ('balls', 'status'), [(-500, 422), (0, 422), (1, 200), (9, 200), (10, 400), (500, 400)]
+)
+def test_balls_remaining_must_be_possible(league, balls, status):
+    """They go straight into the ratings, so a made-up number could set them to anything."""
+    # 9-6, and scores go down to -3
+    alice, bob = league.player('Alice', rating=800), league.player('Bob')
+    result = games(*[(alice, bob, 1)] * 2, (alice, bob, balls))
+
+    match = league.match(alice, bob)
+    assert league.submit(match, bob, result).status_code == status
+    assert match.score_status == ('pending' if status == 200 else None)
+
+    assert league.admin_score(match, result).status_code == status
+    assert match.completed is (status == 200)
+
+    url = f'/matches/{match.match_id}/rescore/'
+    if status == 200:
+        assert league.call('PUT', url, league.admin, result).status_code == 200
+    else:
+        league.admin_score(match, games(*[(alice, bob, 1)] * 3))
+        assert league.call('PUT', url, league.admin, result).status_code == status
+
+
 def test_uses_the_race_set_on_the_match(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob, race=5)
@@ -80,7 +104,7 @@ def test_rescore_replays_later_matches(league):
     later = [(cara, alice, 2), (alice, cara, 5), (alice, cara, 1), (alice, cara, 3)]
     league.admin_score(second, games(*later))
 
-    corrected = [(alice, bob, 4), (bob, alice, 1), (alice, bob, 2), (alice, bob, 0)]
+    corrected = [(alice, bob, 4), (bob, alice, 1), (alice, bob, 2), (alice, bob, 3)]
     url = f'/matches/{first.match_id}/rescore/'
     response = league.call('PUT', url, league.admin, games(*corrected))
     assert response.status_code == 200

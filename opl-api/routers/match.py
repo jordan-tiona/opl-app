@@ -26,10 +26,15 @@ from services.standings import get_counted_byes, get_standings
 logger = logging.getLogger(__name__)
 
 
+# Fouls can take a player below zero. The score pages in the UI stop here too.
+LOWEST_SCORE = -3
+
+
 class GameInput(SQLModel):
     winner_id: int
     loser_id: int
-    balls_remaining: int
+    # How far the loser was from their weight. _validate_balls has the upper limit.
+    balls_remaining: int = Field(ge=1)
 
 
 class ScheduleInput(SQLModel):
@@ -205,6 +210,7 @@ def update_match(match_id: int, games: list[GameInput], session: Session = Depen
         raise HTTPException(status_code=400, detail="Match is already completed; rescore it instead")
 
     _validate_participants(games, db_match)
+    _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     from utils import calculate_rating_change, get_match_weight
@@ -274,6 +280,7 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
         raise HTTPException(status_code=400, detail="Match is not completed; use the regular scoring endpoint")
 
     _validate_participants(games, db_match)
+    _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     from utils import calculate_rating_change
@@ -405,6 +412,17 @@ def _validate_participants(games: list[GameInput], db_match: Match) -> None:
             raise HTTPException(status_code=400, detail="Game player IDs must match match participants")
         if g.winner_id == g.loser_id:
             raise HTTPException(status_code=400, detail="Winner and loser cannot be the same player")
+
+
+def _validate_balls(games: list[GameInput], db_match: Match) -> None:
+    """Raise HTTPException if a loser would end up below the lowest score."""
+    weights = {
+        db_match.player1_id: db_match.player1_weight,
+        db_match.player2_id: db_match.player2_weight or 0,
+    }
+    for g in games:
+        if g.balls_remaining > weights[g.loser_id] - LOWEST_SCORE:
+            raise HTTPException(status_code=400, detail=f"Scores can't be below {LOWEST_SCORE}")
 
 
 def _validate_games_for_race(games: list[GameInput], race: int) -> None:
@@ -598,6 +616,7 @@ def submit_match_score(
         )
 
     _validate_participants(games, db_match)
+    _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
     # Replace this player's prior submission if one exists
