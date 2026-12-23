@@ -28,6 +28,15 @@ describe('groupPlayerMatches', () => {
         expect(ids(groupPlayerMatches(all, NOW).upcoming)).toContain(3)
     })
 
+    it("keeps a past match upcoming while its scores don't match, so they can be corrected", () => {
+        for (const score_status of ['needs_review', 'disputed'] as const) {
+            const { upcoming, current } = groupPlayerMatches([{ ...notPlayed, score_status }], NOW)
+
+            expect(ids(upcoming)).toEqual([2])
+            expect(ids(current)).toEqual([2])
+        }
+    })
+
     it('moves a match to completed when it is played, or its week ends', () => {
         expect(ids(groupPlayerMatches(all, NOW).completed)).toEqual([2, 1])
     })
