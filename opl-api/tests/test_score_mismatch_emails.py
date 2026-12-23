@@ -41,7 +41,7 @@ def test_both_players_are_emailed_once(setup, outbox):
     assert 'against Alice Test' in emails['bob@example.com']
     assert f'/score/{match.match_id}"' in emails['bob@example.com']
 
-    # Resubmitting with the same winners sends nothing more.
+    # A change that leaves it to the admin sends nothing more.
     league.submit(match, bob, games(*[(bob, alice, 4)] * 3))
     assert match.score_status == 'needs_review'
     assert len(outbox) == 2
@@ -56,20 +56,43 @@ def test_both_players_are_emailed_once(setup, outbox):
         (timedelta(hours=24, minutes=30), 'less than an hour left'),
     ],
 )
-def test_the_opponent_is_emailed_again_when_who_won_a_game_changes(setup, outbox, waited, left):
+def test_the_opponent_is_emailed_again_when_a_change_would_void_it(setup, outbox, waited, left):
     league, alice, bob, match = setup
-    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
-    league.submit(match, bob, games(*[(alice, bob, 2)] * 3))
+
+    def score(winner, first_balls=1):
+        """3-2 to the winner, who won game 5."""
+        loser = bob if winner is alice else alice
+        start = [(alice, bob, first_balls), (bob, alice, 1), (alice, bob, 1), (bob, alice, 1)]
+        return games(*start, (winner, loser, 1))
+
+    # They differ on game 1's balls and on who won game 5, so the admin would decide
+    league.submit(match, alice, score(alice))
+    league.submit(match, bob, score(bob, first_balls=2))
     outbox.clear()
     match.mismatched_at = datetime.utcnow() - waited
     league.session.add(match)
     league.session.commit()
 
-    league.submit(match, bob, games((bob, alice, 1), *[(alice, bob, 1)] * 3))
+    # Now they only differ on game 5
+    league.submit(match, bob, score(bob))
     [(address, html)] = outbox
     assert address == 'alice@example.com'
-    assert 'Bob Test changed who won a game' in html
+    assert 'Bob Test changed their score' in html
     assert left in html
+    assert 'the match is voided and you both get a strike' in html
+
+    # Changing it back and forth doesn't send a pile of emails
+    for _ in range(3):
+        league.submit(match, bob, score(bob, first_balls=2))
+        league.submit(match, bob, score(bob))
+    assert len(outbox) == 1
+
+    match.mismatch_emailed_at -= timedelta(hours=4)
+    league.session.add(match)
+    league.session.commit()
+    league.submit(match, bob, score(bob, first_balls=2))
+    league.submit(match, bob, score(bob))
+    assert len(outbox) == 2
 
 
 def test_no_email_for_matching_or_first_scores(setup, outbox):

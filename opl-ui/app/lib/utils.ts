@@ -41,13 +41,19 @@ export const isMatchWeek = (scheduledDate: string, now = new Date()): boolean =>
     return now >= monday && now <= sunday
 }
 
-/** Chats open the week before the match, so one early in the week can still be arranged. */
+/**
+ * Chats open the week before the match, so one early in the week can still be arranged. They stay
+ * open while the scores don't match, so the players can sort it out.
+ */
 export const isChatOpen = (match: Match, now = new Date()): boolean => {
     const [opens, closes] = getMatchWeek(match.scheduled_date)
 
     opens.setDate(opens.getDate() - 7)
 
-    return !match.is_bye && now >= opens && now <= closes
+    return (
+        !match.is_bye &&
+        (match.score_status === 'needs_review' || (now >= opens && now <= closes))
+    )
 }
 
 /** e.g. "Week of Dec 14" */
