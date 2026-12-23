@@ -388,12 +388,20 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
 
 @router.patch("/{match_id}/incompleted/", response_model=Match)
 def mark_incompleted(match_id: int, session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
-    db_match = session.get(Match, match_id)
+    # Locked, so that a score being entered right now isn't thrown away
+    db_match = session.exec(
+        select(Match).where(Match.match_id == match_id).with_for_update()
+    ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.completed:
         raise HTTPException(status_code=400, detail="Cannot mark a completed match as incompleted")
-    # Any scores no longer count, so they can't be settled into strikes later
+    if db_match.score_status == "confirmed":
+        raise HTTPException(
+            status_code=400,
+            detail="Both players agreed on a score for this match, so it was played",
+        )
+    # Any other scores no longer count, so they can't be settled into strikes later
     void_match(session, db_match)
     session.commit()
     session.refresh(db_match)
