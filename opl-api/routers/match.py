@@ -156,10 +156,12 @@ def schedule_round_robin(
             Match.deleted == False,  # noqa: E712
         )
     ).all()
-    old_matches = [m for m in unplayed if not is_earned_bye(m)]
+    # Voided matches, and ones marked as not played, are settled, so they stay too
+    old_matches = [m for m in unplayed if not (m.incompleted or is_earned_bye(m))]
 
-    # A match players have already scored or paid for must not disappear
-    in_progress = get_started_matches(session, old_matches)
+    # A match players have already scored or paid for must not disappear. Byes only have scores if
+    # they were voided before a forfeit.
+    in_progress = get_started_matches(session, [m for m in old_matches if not m.is_bye])
     if in_progress:
         raise HTTPException(
             status_code=409,

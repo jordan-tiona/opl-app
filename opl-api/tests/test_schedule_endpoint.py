@@ -142,6 +142,40 @@ def test_rescheduling_refuses_to_drop_scores_or_payments(league, started_by):
     assert match.deleted is False
 
 
+@pytest.mark.parametrize('how', ['voided', 'not played'])
+def test_rescheduling_keeps_settled_matches_without_a_result(league, how):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob, league.paid)
+    url = f'/matches/{match.match_id}'
+    if how == 'voided':
+        league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+        league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+        league.pay(match, alice)
+        assert league.call('POST', f'{url}/resolve/', league.admin, {}).status_code == 200
+    else:
+        assert league.call('PATCH', f'{url}/incompleted/', league.admin).status_code == 200
+
+    assert schedule(league, session_id=league.paid.session_id).status_code == 200
+    league.session.refresh(match)
+    assert (match.deleted, match.incompleted) == (False, True)
+
+
+def test_a_bye_from_a_voided_match_can_be_replaced(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    league.player('Cara')
+    match = league.match(alice, bob)
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    assert forfeit_session(league.session, bob, league.free.session_id, None, Outbox())
+    league.session.commit()
+    league.call('POST', f'/matches/{match.match_id}/resolve/', league.admin, {})
+    league.session.refresh(match)
+    assert match.is_bye is True
+
+    assert schedule(league, start_date=league_now().isoformat()).status_code == 200
+    assert current_byes(league, alice) == []
+
+
 def test_skips_deleted_players_and_inactive_divisions(league):
     alice = league.player('Alice')
     league.player('Bob')
