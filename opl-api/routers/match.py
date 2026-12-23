@@ -335,14 +335,17 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
         .order_by(Game.played_date, Game.game_id)
     ).all()
 
-    # Reverse subsequent games (reverse order) to unwind their rating/games_played changes
-    for g in reversed(subsequent_games):
-        winner = session.get(Player, g.winner_id)
-        loser = session.get(Player, g.loser_id)
-        winner.rating -= g.winner_rating_change
-        loser.rating -= g.loser_rating_change
-        winner.games_played -= 1
-        loser.games_played -= 1
+    # Take back the two players' rating changes from those games. Their opponents' don't depend on
+    # this match, so they stay as they are.
+    for g in subsequent_games:
+        if g.winner_id in match_player_ids:
+            winner = session.get(Player, g.winner_id)
+            winner.rating -= g.winner_rating_change
+            winner.games_played -= 1
+        if g.loser_id in match_player_ids:
+            loser = session.get(Player, g.loser_id)
+            loser.rating -= g.loser_rating_change
+            loser.games_played -= 1
 
     # Reverse this match's games (reverse order)
     for g in reversed(old_games):
@@ -392,7 +395,7 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
 
     session.add(db_match)
 
-    # Re-apply subsequent games with recalculated rating changes
+    # Work out the two players' rating changes from those games again
     for g in subsequent_games:
         winner = session.get(Player, g.winner_id)
         loser = session.get(Player, g.loser_id)
@@ -401,15 +404,16 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
             winner.games_played, loser.games_played, g.balls_remaining
         )
 
-        g.winner_rating = winner.rating
-        g.loser_rating = loser.rating
-        g.winner_rating_change = winner_change
-        g.loser_rating_change = loser_change
-
-        winner.rating += winner_change
-        loser.rating += loser_change
-        winner.games_played += 1
-        loser.games_played += 1
+        if g.winner_id in match_player_ids:
+            g.winner_rating = winner.rating
+            g.winner_rating_change = winner_change
+            winner.rating += winner_change
+            winner.games_played += 1
+        if g.loser_id in match_player_ids:
+            g.loser_rating = loser.rating
+            g.loser_rating_change = loser_change
+            loser.rating += loser_change
+            loser.games_played += 1
 
         session.add(g)
 
