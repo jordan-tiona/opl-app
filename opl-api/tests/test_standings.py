@@ -43,7 +43,9 @@ def test_ignores_unplayed_deleted_and_other_sessions(league):
     league.admin_score(league.match(alice, bob, league.paid), sweep)
     deleted = league.match(alice, bob)
     league.admin_score(deleted, sweep)
-    league.call('DELETE', f'/matches/{deleted.match_id}/', league.admin)
+    deleted.deleted = True
+    league.session.add(deleted)
+    league.session.commit()
     assert scores(league) == {}
 
 

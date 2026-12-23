@@ -26,7 +26,7 @@ import { useNavigate, useParams } from 'react-router'
 import { DeleteConfirmDialog } from '~/components/common'
 import { MatchAccordion, MatchCard } from '~/components/matches'
 import { PlayerRecordCard } from '~/components/players'
-import { backTo, type Player, useAuth, useBack } from '~/lib'
+import { backTo, type Player, useAuth, useBack, useSnackbar } from '~/lib'
 import {
     useAddPlayerToDivision,
     useDeleteMatch,
@@ -64,6 +64,7 @@ export const PlayerDetailPage: React.FC = () => {
         sessions?.find((s) => s.session_id === sessionId)?.name
     const { data: allPlayers } = usePlayers()
 
+    const { showSnackbar } = useSnackbar()
     const deleteMatch = useDeleteMatch()
     const markIncompletedMatch = useMarkIncompletedMatch()
     const [formData, setFormData] = useState<Partial<Player>>({})
@@ -466,7 +467,12 @@ export const PlayerDetailPage: React.FC = () => {
                 onClose={() => setDeleteMatchId(null)}
                 onConfirm={async () => {
                     if (deleteMatchId !== null) {
-                        await deleteMatch.mutateAsync(deleteMatchId)
+                        try {
+                            await deleteMatch.mutateAsync(deleteMatchId)
+                        } catch (err) {
+                            showSnackbar(err instanceof Error ? err.message : 'Failed to delete the match', 'error')
+                        }
+
                         setDeleteMatchId(null)
                     }
                 }}

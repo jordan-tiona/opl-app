@@ -178,6 +178,19 @@ def test_rescoring_only_changes_the_ratings_of_the_matchs_players(league):
     assert ratings(alice, bob) != before[:2]
 
 
+def test_only_unplayed_matches_can_be_deleted(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    played, unplayed = league.match(alice, bob), league.match(alice, bob)
+    league.admin_score(played, games(*[(alice, bob, 1)] * 3))
+
+    def delete(match):
+        return league.call('DELETE', f'/matches/{match.match_id}/', league.admin).status_code
+
+    assert (delete(played), played.deleted) == (400, False)
+    assert (delete(unplayed), unplayed.deleted) == (200, True)
+    assert delete(unplayed) == 404
+
+
 def test_rescore_needs_a_completed_match(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob)

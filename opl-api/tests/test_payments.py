@@ -114,6 +114,17 @@ def test_payment_methods_are_hidden_from_the_public(league, monkeypatch):
     assert 'OnePocket' not in response.text
 
 
+def test_a_match_with_confirmed_dues_cannot_be_deleted(setup):
+    league, alice, _, match = setup
+    url = f'/matches/{match.match_id}/'
+    league.pay(match, alice)
+    league.confirm_payment(match, alice)
+    response = league.call('DELETE', url, league.admin)
+    assert response.status_code == 400
+    assert 'Dues' in response.json()['detail']
+    assert match.deleted is False
+
+
 def test_pending_payments_are_listed_until_confirmed(setup):
     league, alice, bob, match = setup
     deleted = league.match(alice, bob, league.paid)

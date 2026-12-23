@@ -166,7 +166,7 @@ def schedule_round_robin(
         raise HTTPException(
             status_code=409,
             detail=f"{len(in_progress)} unfinished match(es) already have scores or payments. "
-                   "Complete or delete them before rescheduling.",
+                   "Complete them, or mark them as not played, before rescheduling.",
         )
 
     # Soft-delete, because chat messages still point at these matches
@@ -815,9 +815,26 @@ def _notify_score_mismatch(db_match: Match, session: Session) -> None:
 
 @router.delete("/{match_id}/")
 def delete_match(match_id: int, session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
-    db_match = session.get(Match, match_id)
+    """Delete a match nobody has played or paid for."""
+    db_match = session.exec(
+        select(Match).where(Match.match_id == match_id).with_for_update()
+    ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
+    # A played match also changed its players' ratings
+    if db_match.completed:
+        raise HTTPException(
+            status_code=400,
+            detail="This match has been played, so it can't be deleted. "
+            "If the score is wrong, edit it instead.",
+        )
+    if session.exec(
+        select(Payment).where(Payment.match_id == match_id, Payment.status == "confirmed")
+    ).first():
+        raise HTTPException(
+            status_code=400,
+            detail="Dues for this match have been confirmed, so it can't be deleted.",
+        )
     db_match.deleted = True
     session.add(db_match)
     session.commit()
