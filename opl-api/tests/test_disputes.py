@@ -237,39 +237,42 @@ def test_a_disagreement_over_who_won_a_game_voids_it_with_a_strike_each(setup, m
 
 
 def mark_not_played(league, match):
-    url = f'/matches/{match.match_id}/incompleted/'
-    assert league.call('PATCH', url, league.admin).status_code == 200
+    return league.call('PATCH', f'/matches/{match.match_id}/incompleted/', league.admin)
 
 
-def test_no_strikes_for_a_mismatch_the_admin_marked_as_not_played(setup, monkeypatch):
+def test_a_match_with_a_score_cannot_be_marked_as_not_played(setup):
+    league, alice, bob, match = setup
+    result = games(*[(alice, bob, 1)] * 3)
+    league.submit(match, alice, result)
+    assert mark_not_played(league, match).status_code == 400
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    assert mark_not_played(league, match).status_code == 400
+    assert {s.status for s in league.session.exec(select(MatchScoreSubmission))} == {'needs_review'}
+
+    # Agreed, and only waiting for dues
+    paid = league.match(alice, bob, league.paid)
+    for player in (alice, bob):
+        league.submit(paid, player, result)
+    assert mark_not_played(league, paid).status_code == 400
+    assert paid.score_status == 'confirmed'
+
+
+def test_no_strikes_for_a_mismatch_the_admin_voided(setup, monkeypatch):
     league, alice, bob, match = setup
     disagree_on_a_winner(league, match, alice, bob)
-    mark_not_played(league, match)
+    assert resolve(league, match).status_code == 200
     run_escalation(league, monkeypatch)
 
     match = league.session.get(Match, match.match_id)
-    assert (match.incompleted, match.score_status, match.dispute_outcome) == (True, None, None)
+    assert (match.incompleted, match.score_status, match.dispute_outcome) == (True, None, 'admin')
     assert league.session.exec(select(Strike)).all() == []
 
-    # The admin can still enter a score after all
+
+def test_a_match_marked_as_not_played_can_still_get_a_score(setup):
+    league, alice, bob, match = setup
+    assert mark_not_played(league, match).json()['incompleted'] is True
     result = games(*[(alice, bob, 1)] * 3)
     assert league.admin_score(match, result).json()['incompleted'] is False
-    assert match.completed is True
-
-
-def test_a_match_with_an_agreed_score_cannot_be_marked_as_not_played(league):
-    alice, bob = league.player('Alice'), league.player('Bob')
-    match = league.match(alice, bob, league.paid)
-    for player in (alice, bob):
-        league.submit(match, player, games(*[(alice, bob, 1)] * 3))
-        league.pay(match, player)
-    response = league.call('PATCH', f'/matches/{match.match_id}/incompleted/', league.admin)
-    assert response.status_code == 400
-    assert 'agreed on a score' in response.json()['detail']
-
-    # It's still waiting for its dues, and completes with them
-    for player in (alice, bob):
-        assert league.confirm_payment(match, player).status_code == 200
     assert match.completed is True
 
 

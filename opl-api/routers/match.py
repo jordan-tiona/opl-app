@@ -397,13 +397,14 @@ def mark_incompleted(match_id: int, session: Session = Depends(get_session), _ad
         raise HTTPException(status_code=404, detail="Match not found")
     if db_match.completed:
         raise HTTPException(status_code=400, detail="Cannot mark a completed match as incompleted")
-    if db_match.score_status == "confirmed":
+    # It would throw the scores away. Voiding a match when settling it keeps them instead.
+    if db_match.score_status is not None:
         raise HTTPException(
             status_code=400,
-            detail="Both players agreed on a score for this match, so it was played",
+            detail="A score has been entered for this match. Settle the score or void it instead.",
         )
-    # Any other scores no longer count, so they can't be settled into strikes later
-    void_match(session, db_match)
+    db_match.incompleted = True
+    session.add(db_match)
     session.commit()
     session.refresh(db_match)
     return db_match
