@@ -1,3 +1,5 @@
+import type { SessionListParams } from '~/lib'
+
 export const queryKeys = {
     players: ['players'] as const,
     player: (id: number) => ['players', id] as const,
@@ -17,7 +19,7 @@ export const queryKeys = {
     divisionPlayers: (divisionId: number) => ['divisions', divisionId, 'players'] as const,
     playerDivisions: (playerId: number) => ['players', playerId, 'divisions'] as const,
     sessions: ['sessions'] as const,
-    sessionList: (params?: { active?: boolean }) => ['sessions', 'list', params ?? {}] as const,
+    sessionList: (params?: SessionListParams) => ['sessions', 'list', params ?? {}] as const,
     session: (id: number) => ['sessions', id] as const,
     sessionForfeits: (id: number) => ['sessions', id, 'forfeits'] as const,
     sessionStandings: (id: number) => ['sessions', id, 'standings'] as const,

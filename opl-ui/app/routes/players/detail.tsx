@@ -59,7 +59,7 @@ export const PlayerDetailPage: React.FC = () => {
     const addPlayerToDivision = useAddPlayerToDivision()
     const removePlayerFromDivision = useRemovePlayerFromDivision()
     const { data: matches } = useMatches({ player_id: playerId })
-    const { data: sessions } = useSessions()
+    const { data: sessions } = useSessions({ include_deleted: true })
     const getSessionName = (sessionId: number | null) =>
         sessions?.find((s) => s.session_id === sessionId)?.name
     const { data: allPlayers } = usePlayers()

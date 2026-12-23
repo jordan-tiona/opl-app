@@ -142,6 +142,12 @@ export interface Session {
     division_ids: number[]
 }
 
+export interface SessionListParams {
+    active?: boolean
+    /** Deleted sessions too, to describe the matches that were played in them */
+    include_deleted?: boolean
+}
+
 export type SessionInput = Omit<Session, 'session_id' | 'start_date' | 'end_date' | 'deleted'>
 export type SessionUpdateInput = SessionInput & { update_existing_matches?: boolean }
 

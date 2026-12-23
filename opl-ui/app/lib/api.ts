@@ -16,6 +16,7 @@ import type {
     DivisionUpdateInput,
     Session,
     SessionInput,
+    SessionListParams,
     SessionUpdateInput,
     PlayerScore,
     User,
@@ -409,11 +410,15 @@ export const api = {
     },
 
     sessions: {
-        list: (params?: { active?: boolean }): Promise<Session[]> => {
+        list: (params?: SessionListParams): Promise<Session[]> => {
             const searchParams = new URLSearchParams()
 
             if (params?.active !== undefined) {
                 searchParams.set('active', params.active.toString())
+            }
+
+            if (params?.include_deleted) {
+                searchParams.set('include_deleted', 'true')
             }
 
             const qs = searchParams.toString()

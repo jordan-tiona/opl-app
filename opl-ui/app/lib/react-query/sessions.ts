@@ -12,12 +12,13 @@ import {
     type Forfeit,
     type Session,
     type SessionInput,
+    type SessionListParams,
     type SessionUpdateInput,
 } from '~/lib'
 
 import { queryKeys } from './query-keys'
 
-export const useSessions = (params?: { active?: boolean }): UseQueryResult<Session[]> => {
+export const useSessions = (params?: SessionListParams): UseQueryResult<Session[]> => {
     return useQuery({
         queryKey: queryKeys.sessionList(params),
         queryFn: () => api.sessions.list(params),

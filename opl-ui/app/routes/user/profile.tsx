@@ -53,7 +53,7 @@ export const ProfilePage: React.FC = () => {
     })
     const { data: games } = useGames({ player_id: effectivePlayerId || undefined })
     const { data: payments } = usePlayerPayments(effectivePlayerId)
-    const { data: sessions } = useSessions()
+    const { data: sessions } = useSessions({ include_deleted: true })
     // Build rating history from games
     const ratingHistoryData = useMemo(() => {
         if (!games || !player) {

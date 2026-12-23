@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 import pytest
 
+from services.scoring import league_now
 from tests.conftest import games
 
 
@@ -78,6 +81,53 @@ def test_a_division_that_has_played_cannot_be_removed(league, divisions, complet
     assert sessions[0]['division_ids'] == [divisions[0]]
     league.session.refresh(match)
     assert match.deleted is False
+
+
+@pytest.mark.parametrize('what', ['session', 'division'])
+def test_deleting_a_session_or_division_keeps_its_record(league, what):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    now, week = league_now(), timedelta(weeks=1)
+    result = games(*[(alice, bob, 1)] * 3)
+
+    played = league.match(alice, bob, league.paid, scheduled_date=now - week)
+    league.admin_score(played, result)
+    not_played = league.match(alice, bob, league.paid, incompleted=True)
+    past_bye = league.match(alice, None, league.paid, scheduled_date=now - week)
+    waiting = league.match(alice, bob, league.paid)  # for dues
+    for player in (alice, bob):
+        league.submit(waiting, player, result)
+        league.pay(waiting, player)
+    kept = {m.match_id for m in (played, not_played, past_bye, waiting)}
+    league.match(alice, bob, league.paid)
+    league.match(alice, None, league.paid, scheduled_date=now + week)
+
+    ids = {'session': league.paid.session_id, 'division': league.division.division_id}
+    url = f'/{what}s/{ids[what]}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+    history = league.call('GET', f'/matches/?player_id={alice.player_id}', alice).json()
+    assert {m['match_id'] for m in history} == kept
+
+    # The money they already sent still counts
+    ratings = (alice.rating, bob.rating)
+    for player in (alice, bob):
+        assert league.confirm_payment(waiting, player).status_code == 200
+    assert waiting.completed is True
+    assert (alice.rating, bob.rating) != ratings
+
+
+def test_deleting_a_session_ends_it_but_its_matches_can_be_described(league):
+    url = f'/sessions/{league.free.session_id}/'
+    assert league.call('DELETE', url, league.admin).status_code == 200
+    assert league.free.active is False
+    assert league.free.ended_at is not None
+
+    def listed(query=''):
+        sessions = league.call('GET', f'/sessions/{query}', league.admin).json()
+        return {s['name'] for s in sessions}
+
+    assert listed() == {'With dues'}
+    assert listed('?include_deleted=true') == {'No dues', 'With dues'}
+    assert listed('?include_deleted=true&active=true') == {'With dues'}
 
 
 def test_session_dates_ignore_deleted_matches(league):
