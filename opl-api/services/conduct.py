@@ -186,11 +186,12 @@ def forfeit_session(
             continue
         if match.is_bye:
             # No more byes for them either
-            if not remaining_week(match, now):
+            this_match = strike is not None and strike.match_id == match.match_id
+            if not (this_match or remaining_week(match, now)):
                 continue
             if match.disputed_at is not None and match.forfeited_by_player_id is not None:
                 # Their opponent is out too, so the voided match is nobody's bye
-                _unmake_bye(match)
+                unmake_bye(match)
             else:
                 match.deleted = True
                 match.forfeited_by_player_id = player.player_id
@@ -257,7 +258,7 @@ def _make_bye(match: Match, forfeiter_id: int) -> int:
     return match.player1_id
 
 
-def _unmake_bye(match: Match) -> None:
+def unmake_bye(match: Match) -> None:
     """Turn a bye back into the match it was. One voided in a dispute goes back to being void."""
     match.player2_id = match.forfeited_by_player_id
     match.is_bye = False
@@ -299,7 +300,7 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
             match.deleted = False  # one of their own byes
             match.forfeited_by_player_id = None
         else:
-            _unmake_bye(match)
+            unmake_bye(match)
             # A voided match keeps its weights, and so does one that had already started. The
             # others missed any rating changes since.
             if not (match.incompleted or week_has_started(match.scheduled_date, forfeited)):

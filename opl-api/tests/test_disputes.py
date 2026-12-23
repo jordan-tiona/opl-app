@@ -625,6 +625,28 @@ def test_strikes_removed_after_a_session_ended_count_once_it_is_active_again(set
     assert resolve(league, match).status_code == 200
 
 
+@pytest.mark.parametrize('weeks_ago', [0, 1])
+def test_a_match_that_puts_both_players_out_is_nobodys_bye(setup, monkeypatch, weeks_ago):
+    league, alice, bob, match = setup
+    cara = league.player('Cara')
+    earlier = league.match(bob, cara, scheduled_date=match.scheduled_date - timedelta(weeks=2))
+    mismatch(league, earlier, bob, cara)
+    third_strike(league, earlier, cara, 60, 30)
+    assert resolve(league, earlier).json()['is_bye'] is True
+
+    for player in (alice, bob):
+        for days in (60, 30):
+            old_strike(league, player, days=days)
+    disagree_on_a_winner(league, match, alice, bob)
+    match.scheduled_date -= timedelta(weeks=weeks_ago)
+    league.session.add(match)
+    run_escalation(league, monkeypatch)
+    assert len(league.session.exec(select(Forfeit)).all()) == 3
+    assert (match.is_bye, match.incompleted) == (False, True)
+    # A bye from before he was out stays his
+    assert (earlier.is_bye, earlier.player1_id) == (True, bob.player_id)
+
+
 @pytest.mark.parametrize('voided_first', [True, False])
 def test_a_player_who_is_back_gets_the_bye_against_one_who_is_not(setup, voided_first):
     league, alice, bob, match = setup

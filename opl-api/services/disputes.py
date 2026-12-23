@@ -118,7 +118,9 @@ def settle_mismatch(
 
             # Written last, because a third strike can turn the match into a bye
             has_bye = session.get(Player, match.player1_id) if match.is_bye else None
-            league_session = session.get(LeagueSession, match.session_id)
+            league_session = (
+                session.get(LeagueSession, match.session_id) if match.session_id else None
+            )
             ended = league_session is not None and not league_session.active
             bye_note = (
                 f' It counts as a bye for {full_name(has_bye)}, because their opponent has '
