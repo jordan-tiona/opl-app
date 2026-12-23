@@ -146,13 +146,27 @@ def schedule_round_robin(
 
     first_monday = (body.start_date - timedelta(days=body.start_date.weekday())).date()
 
-    def is_earned_bye(m: Match) -> bool:
-        """Byes from before the new schedule stay, because they count in the standings."""
-        return (
-            m.is_bye
-            and week_has_started(m.scheduled_date)
-            and m.scheduled_date.date() < first_monday
+    has_played = session.exec(
+        select(Match.match_id).where(
+            Match.session_id == body.session_id,
+            Match.completed,
+            Match.deleted == False,  # noqa: E712
         )
+    ).first() is not None
+
+    def is_from_before(m: Match) -> bool:
+        """Weeks that started before the new schedule stay: byes count in the standings, and
+        this week's matches can still be played. If nobody has played yet, past weeks are from a
+        schedule with the wrong dates."""
+        return (
+            m.scheduled_date.date() < first_monday
+            and week_has_started(m.scheduled_date)
+            and (has_played or is_match_week(m.scheduled_date))
+        )
+
+    def is_settled(m: Match) -> bool:
+        """Voided, or marked as not played. A voided one can be a bye since its forfeit."""
+        return m.incompleted or (m.is_bye and m.disputed_at is not None)
 
     unplayed = session.exec(
         select(Match).where(
@@ -161,12 +175,10 @@ def schedule_round_robin(
             Match.deleted == False,  # noqa: E712
         )
     ).all()
-    # Voided matches, and ones marked as not played, are settled, so they stay too
-    old_matches = [m for m in unplayed if not (m.incompleted or is_earned_bye(m))]
+    old_matches = [m for m in unplayed if not (is_settled(m) or is_from_before(m))]
 
-    # A match players have already scored or paid for must not disappear. Byes only have scores if
-    # they were voided before a forfeit.
-    in_progress = get_started_matches(session, [m for m in old_matches if not m.is_bye])
+    # A match players have already scored or paid for must not disappear
+    in_progress = get_started_matches(session, old_matches)
     if in_progress:
         raise HTTPException(
             status_code=409,
@@ -188,7 +200,7 @@ def schedule_round_robin(
             Match.forfeited_by_player_id.is_not(None),
         )
     ).all():
-        if not is_earned_bye(m):
+        if not is_from_before(m):
             m.forfeited_by_player_id = None
             session.add(m)
 
