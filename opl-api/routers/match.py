@@ -20,6 +20,7 @@ from services.scoring import (
     match_week_bounds,
     refresh_upcoming_matches,
     set_match_weights,
+    week_has_started,
 )
 from services.standings import get_counted_byes, get_standings
 
@@ -138,13 +139,24 @@ def schedule_round_robin(
     if not divisions:
         raise HTTPException(status_code=400, detail="Choose the divisions for this session first")
 
-    old_matches = session.exec(
+    first_monday = (body.start_date - timedelta(days=body.start_date.weekday())).date()
+
+    def is_earned_bye(m: Match) -> bool:
+        """Byes from before the new schedule stay, because they count in the standings."""
+        return (
+            m.is_bye
+            and week_has_started(m.scheduled_date)
+            and m.scheduled_date.date() < first_monday
+        )
+
+    unplayed = session.exec(
         select(Match).where(
             Match.session_id == body.session_id,
             Match.completed == False,  # noqa: E712
             Match.deleted == False,  # noqa: E712
         )
     ).all()
+    old_matches = [m for m in unplayed if not is_earned_bye(m)]
 
     # A match players have already scored or paid for must not disappear
     in_progress = get_started_matches(session, old_matches)
@@ -169,8 +181,9 @@ def schedule_round_robin(
             Match.forfeited_by_player_id.is_not(None),
         )
     ).all():
-        m.forfeited_by_player_id = None
-        session.add(m)
+        if not is_earned_bye(m):
+            m.forfeited_by_player_id = None
+            session.add(m)
 
     all_matches = []
     for division in divisions:

@@ -555,8 +555,10 @@ def test_undoing_a_forfeit_does_not_bring_back_a_replaced_schedule(setup):
 
     take_back(league, strikes_of(league, alice)[0])
     assert league.session.exec(select(Forfeit)).one().reversed_at is not None
+    # This week's match is from before the new schedule, so it's still theirs to play
     current = league.session.exec(select(Match.match_id).where(Match.deleted == False))  # noqa: E712
-    assert set(current) == {m['match_id'] for m in scheduled.json()}
+    assert set(current) == {match.match_id, *(m['match_id'] for m in scheduled.json())}
+    assert match.is_bye is False
     assert own_bye.deleted is True
 
 
