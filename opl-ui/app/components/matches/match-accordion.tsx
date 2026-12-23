@@ -17,6 +17,7 @@ import {
     type Game,
     type GameInput,
     getMatchStatus,
+    isAwaitingDues,
     isPastDue,
     type Match,
     type Player,
@@ -281,7 +282,7 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                                         player2={player2}
                                         weights={[p1Weight!, p2Weight!]}
                                     />
-                                    {onMarkIncompleted && !match.incompleted && (
+                                    {onMarkIncompleted && !match.incompleted && !isAwaitingDues(match) && (
                                         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
                                             <Tooltip title="Mark as not played">
                                                 <IconButton
