@@ -21,18 +21,14 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Add needs_review_since for the 24-hour escalation window
-    op.add_column(
-        'match_score_submissions',
-        sa.Column('needs_review_since', sa.DateTime(), nullable=True),
-    )
-
-    # Enforce one submission per player per match
-    op.create_unique_constraint(
-        'uq_match_score_submissions_match_player',
-        'match_score_submissions',
-        ['match_id', 'submitted_by_player_id'],
-    )
+    # SQLite can only add a constraint by rebuilding the table, which batch mode does
+    with op.batch_alter_table('match_score_submissions') as batch_op:
+        # For the 24-hour escalation window
+        batch_op.add_column(sa.Column('needs_review_since', sa.DateTime(), nullable=True))
+        # Enforce one submission per player per match
+        batch_op.create_unique_constraint(
+            'uq_match_score_submissions_match_player', ['match_id', 'submitted_by_player_id']
+        )
 
     # needs_review is a new score_status value — no DB constraint change needed
     # (score_status is a plain VARCHAR), but update the server_default comment
@@ -40,9 +36,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_constraint(
-        'uq_match_score_submissions_match_player',
-        'match_score_submissions',
-        type_='unique',
-    )
-    op.drop_column('match_score_submissions', 'needs_review_since')
+    with op.batch_alter_table('match_score_submissions') as batch_op:
+        batch_op.drop_constraint('uq_match_score_submissions_match_player', type_='unique')
+        batch_op.drop_column('needs_review_since')
