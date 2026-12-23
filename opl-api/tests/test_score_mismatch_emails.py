@@ -1,4 +1,6 @@
-"""Players are emailed the first time their scores for a match don't match."""
+"""Players are emailed when their scores for a match don't match, but not for every change."""
+
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -39,10 +41,35 @@ def test_both_players_are_emailed_once(setup, outbox):
     assert 'against Alice Test' in emails['bob@example.com']
     assert f'/score/{match.match_id}"' in emails['bob@example.com']
 
-    # Resubmitting a score that still doesn't match sends nothing more.
-    league.submit(match, bob, games(*[(alice, bob, 4)] * 3))
+    # Resubmitting with the same winners sends nothing more.
+    league.submit(match, bob, games(*[(bob, alice, 4)] * 3))
     assert match.score_status == 'needs_review'
     assert len(outbox) == 2
+
+
+@pytest.mark.parametrize(
+    ('waited', 'left'),
+    [
+        (timedelta(minutes=5), 'about 23 hours left'),
+        (timedelta(hours=22, minutes=30), 'about 1 hour left'),
+        (timedelta(hours=23, minutes=50), 'less than an hour left'),
+        (timedelta(hours=24, minutes=30), 'less than an hour left'),
+    ],
+)
+def test_the_opponent_is_emailed_again_when_who_won_a_game_changes(setup, outbox, waited, left):
+    league, alice, bob, match = setup
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    league.submit(match, bob, games(*[(alice, bob, 2)] * 3))
+    outbox.clear()
+    match.mismatched_at = datetime.utcnow() - waited
+    league.session.add(match)
+    league.session.commit()
+
+    league.submit(match, bob, games((bob, alice, 1), *[(alice, bob, 1)] * 3))
+    [(address, html)] = outbox
+    assert address == 'alice@example.com'
+    assert 'Bob Test changed who won a game' in html
+    assert left in html
 
 
 def test_no_email_for_matching_or_first_scores(setup, outbox):

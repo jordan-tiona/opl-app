@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import os
 from datetime import date as date_type
 from datetime import datetime, timedelta
@@ -630,7 +631,9 @@ def submit_match_score(
         .where(MatchScoreSubmission.match_id == match_id)
         .where(MatchScoreSubmission.submitted_by_player_id == user.player_id)
     ).first()
+    previous_winners = None
     if existing_mine:
+        previous_winners = [g["winner_id"] for g in json.loads(existing_mine.games_json)]
         session.delete(existing_mine)
         session.flush()
 
@@ -674,9 +677,12 @@ def submit_match_score(
         new_sub.needs_review_since = review_time
         opp_sub.status = "needs_review"
         opp_sub.needs_review_since = review_time
-        # Only the first time, so resubmitting can't send a pile of emails
+        # After the first time, only when it changes who won a game. That can turn a difference
+        # that settles itself into strikes, and the deadline stays the same.
         if db_match.score_status != "needs_review":
             _email_score_mismatch(db_match, session, background_tasks)
+        elif previous_winners != [g.winner_id for g in games]:
+            _email_score_mismatch(db_match, session, background_tasks, changed_by=user.player_id)
         db_match.score_status = "needs_review"
         session.add(opp_sub)
         session.add(db_match)
@@ -711,16 +717,27 @@ def _games_match(games: list[GameInput], other: list[dict]) -> bool:
 
 
 def _email_score_mismatch(
-    db_match: Match, session: Session, background_tasks: BackgroundTasks
+    db_match: Match,
+    session: Session,
+    background_tasks: BackgroundTasks,
+    changed_by: int | None = None,
 ) -> None:
-    """Email both players, unless they turned emails off, that their scores don't match."""
+    """Email both players, unless they turned emails off, that their scores don't match.
+
+    With changed_by, that player changed their score since, so only their opponent is told.
+    """
     if not player_emails_enabled():
         return
+
+    hours_left = None
+    if changed_by is not None:
+        waited = datetime.utcnow() - db_match.mismatched_at
+        hours_left = max(0, 24 - math.ceil(waited / timedelta(hours=1)))
 
     player1 = session.get(Player, db_match.player1_id)
     player2 = session.get(Player, db_match.player2_id)
     for player, opponent in ((player1, player2), (player2, player1)):
-        if player.email_notifications and player.email:
+        if player.email_notifications and player.email and player.player_id != changed_by:
             background_tasks.add_task(
                 _try_send_score_mismatch,
                 player.email,
@@ -728,14 +745,22 @@ def _email_score_mismatch(
                 player.first_name,
                 f"{opponent.first_name} {opponent.last_name}",
                 db_match.match_id,
+                hours_left,
             )
 
 
 async def _try_send_score_mismatch(
-    player_email: str, player_id: int, player_name: str, opponent_name: str, match_id: int
+    player_email: str,
+    player_id: int,
+    player_name: str,
+    opponent_name: str,
+    match_id: int,
+    hours_left: int | None,
 ) -> None:
     try:
-        await send_score_mismatch(player_email, player_id, player_name, opponent_name, match_id)
+        await send_score_mismatch(
+            player_email, player_id, player_name, opponent_name, match_id, hours_left
+        )
     except Exception:  # one failed email must not stop the other player's
         logger.exception("Score mismatch email failed for match %s", match_id)
 
@@ -759,7 +784,7 @@ def _notify_score_mismatch(db_match: Match, session: Session) -> None:
             f"The scores submitted by {p1_name} and {p2_name} for Match #{db_match.match_id} "
             f"don't match.\n\n"
             f"Please open the scoring page to review the difference and resubmit. "
-            f"If it isn't sorted out within 24 hours:\n\n"
+            f"If it isn't sorted out within 24 hours of when they first didn't match:\n\n"
             f"- If you only disagree on how many balls were left in one game, the closer score is used.\n"
             f"- If you disagree on who won one game, the match is voided and you both get a strike.\n"
             f"- Anything else goes to the league admin."
