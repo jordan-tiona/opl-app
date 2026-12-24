@@ -256,6 +256,18 @@ test.describe('player on a phone', () => {
         await expect(page.getByRole('dialog', { name: 'Dues Receipt' })).toBeVisible()
     })
 
+    test('opens a chat from the inbox, and goes back to it', async ({ page }) => {
+        await page.goto('/messages')
+        await page.getByRole('button', { name: /new|Say hi|Week \d+/ }).first().click()
+        const chat = page.getByRole('dialog')
+
+        await expect(chat.getByRole('log')).toBeVisible()
+        await expect(page).toHaveURL(/match=\d+/)
+        await chat.getByRole('button', { name: 'Back' }).click()
+        await expect(chat).toBeHidden()
+        await expect(page.getByRole('heading', { name: 'Open Chats' })).toBeVisible()
+    })
+
     test('sends a message in a match chat', async ({ page, request }) => {
         const player = demoPlayer()
         const chats = await apiGet<MatchChatSummary[]>(request, player, '/match-messages/')
@@ -307,11 +319,22 @@ test.describe('player on a phone', () => {
         const warning = page.getByRole('dialog', { name: 'Open an external site?' })
 
         await expect(warning).toContainText('This link goes to pool-hall.example')
-        await expect(warning.getByRole('link', { name: 'Open site' })).toHaveAttribute('href', url)
+        await expect(warning.getByRole('link', { name: 'Open Site' })).toHaveAttribute('href', url)
         await warning.getByRole('button', { name: 'Cancel' }).click()
         await expect(warning).toBeHidden()
         await expect(dialog.getByRole('button', { name: url })).toBeVisible()
     })
+})
+
+test('a player on a desktop reads a chat next to the inbox', async ({ page }) => {
+    await signIn(page, demoPlayer())
+    await page.goto('/messages')
+    await expect(page.getByText('Pick a chat to read it.')).toBeVisible()
+    await page.getByRole('button', { name: /new|Say hi|Week \d+/ }).first().click()
+
+    await expect(page.getByRole('region', { name: 'Chat' }).getByRole('log')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.locator('main [aria-current]')).toHaveCount(1)
 })
 
 test.describe('admin', () => {
@@ -324,7 +347,7 @@ test.describe('admin', () => {
         ['/sessions', 'Sessions'],
         ['/matches', 'Matches'],
         ['/standings', 'Standings'],
-        ['/messages', 'Message Center'],
+        ['/messages', 'Messages'],
     ]) {
         test(`shows ${path}`, async ({ page }) => {
             await page.goto(path)

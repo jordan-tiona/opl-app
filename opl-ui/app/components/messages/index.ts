@@ -1,3 +1,6 @@
+export * from './announcements'
+export * from './compose-dialog'
+export * from './inbox'
+export * from './match-chat'
 export * from './match-chat-dialog'
-export * from './match-chat-list'
 export * from './message-text'

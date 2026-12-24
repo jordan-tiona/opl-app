@@ -1,6 +1,6 @@
 import { Box, Button, Stack, Typography } from '@mui/material'
 
-import { srOnly } from '~/components/common'
+import { WeightPair } from '~/components/common'
 import {
     formatMatchDate,
     formatWeekRange,
@@ -17,27 +17,6 @@ import { MatchRow } from './match-row'
 import { MatchActionButton, MatchStatus, MessageButton } from './match-status'
 import { useMatchState } from './use-match-state'
 import type { PlayerMatchData } from './use-player-matches'
-
-/** Balls to win a game, the player's first. */
-const Weight: React.FC<{ weights: [number, number] }> = ({ weights: [mine, theirs] }) => (
-    <Typography component="span" sx={{ flexShrink: 0, fontSize: '1.7rem', lineHeight: 1 }} variant="h4">
-        <Box component="span" sx={srOnly}>
-            Weight: you{' '}
-        </Box>
-        <Box component="span" sx={{ color: 'primary.main' }}>
-            {mine}
-        </Box>
-        <Box component="span" sx={{ px: 0.4, color: 'text.secondary', fontWeight: 500 }}>
-            :
-        </Box>
-        <Box component="span" sx={srOnly}>
-            them{' '}
-        </Box>
-        <Box component="span" sx={{ color: 'info.main' }}>
-            {theirs}
-        </Box>
-    </Typography>
-)
 
 /** The score, and whether that was a win. */
 const Outcome: React.FC<{ score?: string; text: string; won?: boolean }> = ({
@@ -150,7 +129,7 @@ export const PlayerMatchRow: React.FC<{
                         won={result[0] > result[1]}
                     />
                 ) : (
-                    !match.incompleted && <Weight weights={getWeights(match, playerId)} />
+                    !match.incompleted && <WeightPair weights={getWeights(match, playerId)} />
                 )
             }
             title={title}
