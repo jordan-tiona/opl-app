@@ -17,23 +17,17 @@ import type React from 'react'
 import { Link as RouterLink } from 'react-router'
 
 import { LeagueRules } from '~/components/common'
-import { DISPUTE_RULES, pageMeta } from '~/lib'
+import { BCA_RULES_URL, DISPUTE_RULES, pageMeta, WEIGHTS } from '~/lib'
 
 import type { Route } from './+types/about'
 
 export const meta: Route.MetaFunction = () => pageMeta('About CSOPL')
 
-const WEIGHTS = [
-    ['0–50', '8–8'],
-    ['51–100', '8–7'],
-    ['101–150', '9–7'],
-    ['151–200', '9–6'],
-    ['201–250', '10–6'],
-    ['251–300', '10–5'],
-    ['301–350', '11–5'],
-    ['351–400', '11–4'],
-    ['Over 400', '12–4'],
-]
+const WEIGHT_ROWS = WEIGHTS.map(({ upTo, higher, lower }, i) => {
+    const from = i === 0 ? 0 : WEIGHTS[i - 1].upTo + 1
+
+    return [upTo === Infinity ? `Over ${from - 1}` : `${from}–${upTo}`, `${higher}–${lower}`]
+})
 
 const POINTS = [
     ['3–0', '3 points', '0 points'],
@@ -79,15 +73,13 @@ const SmallTable: React.FC<{ head: string[]; rows: string[][] }> = ({ head, rows
     </TableContainer>
 )
 
-const BCA_RULES = 'https://www.billiards.com/blogs/articles/official-bca-one-pocket-rules'
-
 const FACTS: { label: string; value: React.ReactNode }[] = [
     {
         label: 'Match',
         value: (
             <>
                 Race to three,{' '}
-                <Link href={BCA_RULES} rel="noopener noreferrer" target="_blank">
+                <Link href={BCA_RULES_URL} rel="noopener noreferrer" target="_blank">
                     BCA one-pocket rules
                 </Link>
             </>
@@ -139,7 +131,7 @@ export const AboutPage: React.FC = () => {
                         finished further from out, and more in your first games. The gap between two
                         ratings sets the weight:
                     </Text>
-                    <SmallTable head={['Rating Difference', 'Match Weight']} rows={WEIGHTS} />
+                    <SmallTable head={['Rating Difference', 'Match Weight']} rows={WEIGHT_ROWS} />
                 </Section>
 
                 <Section title="Standings">

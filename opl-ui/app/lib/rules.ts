@@ -1,5 +1,9 @@
 import type { User } from './types'
 
+/** The rules of the game, which every match is played under */
+export const BCA_RULES_URL =
+    'https://www.billiards.com/blogs/articles/official-bca-one-pocket-rules'
+
 /** When the league rules last changed. Players who agreed before then are asked again. */
 export const RULES_UPDATED = '2026-12-22'
 

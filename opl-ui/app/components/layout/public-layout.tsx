@@ -3,7 +3,7 @@ import { useGoogleOAuth } from '@react-oauth/google'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from 'react-router'
 
-import { appHome, DEMO_MODE, takeReturnPath, useAuth, type User, useSnackbar } from '~/lib'
+import { appHome, DEMO_MODE, JOIN_OPEN, takeReturnPath, useAuth, type User, useSnackbar } from '~/lib'
 
 const isInAppBrowser = () => {
     if (typeof navigator === 'undefined') {return false}
@@ -14,7 +14,7 @@ const isInAppBrowser = () => {
 const footerLinks = [
     { label: 'About CSOPL', path: '/about' },
     { label: 'Help', path: '/help' },
-    { label: 'Join CSOPL', path: '/join' }, // Remove when registration closes (see routes.ts)
+    ...(JOIN_OPEN ? [{ label: 'Join CSOPL', path: '/join' }] : []),
 ]
 
 const InAppBrowserBanner: React.FC = () => {

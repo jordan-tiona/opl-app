@@ -1,5 +1,12 @@
 import { alpha, createTheme } from '@mui/material/styles'
 
+declare module '@mui/material/Button' {
+    interface ButtonPropsSizeOverrides {
+        /** The one thing to do on a page */
+        hero: true
+    }
+}
+
 declare module '@mui/material/styles' {
     interface TypeBackground {
         /** The sidebar and top bars */
@@ -19,7 +26,7 @@ const border = '#28324d'
 /** Around things you can press or type in, which need to stand out more than a card's edge */
 const edge = '#66759a'
 
-const condensed = '"Barlow Condensed", "Barlow", "Roboto", "Helvetica", "Arial", sans-serif'
+const condensed = '"Barlow Condensed", "Barlow Condensed Fallback", "Barlow", "Roboto", "Helvetica", "Arial", sans-serif'
 const heading = { fontFamily: condensed, fontWeight: 800, lineHeight: 1.1, textTransform: 'uppercase' } as const
 
 const neutralOutline = {
@@ -88,6 +95,21 @@ export const theme = createTheme({
                         {
                             props: { size: 'large' },
                             style: { minHeight: 56, borderRadius: 16, fontSize: '1.1rem' },
+                        },
+                        {
+                            props: { size: 'hero' },
+                            style: {
+                                minHeight: 76,
+                                padding: '0 24px',
+                                borderRadius: 20,
+                                fontFamily: condensed,
+                                fontSize: '1.6rem',
+                                fontWeight: 800,
+                                letterSpacing: '0.03em',
+                                lineHeight: 1.1,
+                                textAlign: 'center',
+                                textTransform: 'uppercase',
+                            },
                         },
                     ],
                 },
