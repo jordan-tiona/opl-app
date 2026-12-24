@@ -1,15 +1,7 @@
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    TextField,
-    Typography,
-} from '@mui/material'
-import { useEffect, useState } from 'react'
+import { Button, Stack, TextField, Typography } from '@mui/material'
+import { useState } from 'react'
 
+import { SheetDialog } from '~/components/common'
 import {
     describeSchedule,
     type Division,
@@ -40,7 +32,6 @@ const DivisionPlan: React.FC<{
 }
 
 interface ScheduleRoundRobinDialogProps {
-    open: boolean
     onClose: () => void
     sessionId: number
     /** The day of the session's first match, if it has a schedule */
@@ -51,31 +42,21 @@ interface ScheduleRoundRobinDialogProps {
     divisions: Division[]
 }
 
+/** Render it only while it's open. */
 export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> = ({
-    open,
     onClose,
     sessionId,
     sessionStart,
     sessionEnd,
     divisions,
-}: ScheduleRoundRobinDialogProps) => {
+}) => {
     const scheduleRoundRobin = useScheduleRoundRobin()
-    const { data: forfeits } = useSessionForfeits(open ? sessionId : 0)
+    const { data: forfeits } = useSessionForfeits(sessionId)
     const forfeited = new Set(forfeits?.map((f) => f.player_id))
     const { showSnackbar } = useSnackbar()
-    const suggestedStartDate = getSuggestedStartDate(sessionStart)
-    const [startDate, setStartDate] = useState(suggestedStartDate)
-    const suggestedWeeks = getSuggestedWeeks(sessionStart, sessionEnd)
-    const [weeks, setWeeks] = useState(suggestedWeeks)
+    const [startDate, setStartDate] = useState(() => getSuggestedStartDate(sessionStart))
+    const [weeks, setWeeks] = useState(() => getSuggestedWeeks(sessionStart, sessionEnd))
     const [race, setRace] = useState(3)
-
-    useEffect(() => {
-        if (open) {
-            setStartDate(suggestedStartDate)
-            setWeeks(suggestedWeeks)
-            setRace(3)
-        }
-    }, [open, suggestedStartDate, suggestedWeeks])
 
     const handleSubmit = async () => {
         try {
@@ -94,66 +75,58 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     }
 
     return (
-        <Dialog fullWidth maxWidth="sm" open={open} onClose={onClose}>
-            <DialogTitle>Schedule Round Robin</DialogTitle>
-            <DialogContent>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-                    <TextField
-                        fullWidth
-                        required
-                        label="Start Date"
-                        slotProps={{ inputLabel: { shrink: true } }}
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                    />
-                    <TextField
-                        fullWidth
-                        required
-                        label="Race to"
-                        slotProps={{ htmlInput: { min: 1 } }}
-                        type="number"
-                        value={race}
-                        onChange={(e) => setRace(Math.max(1, parseInt(e.target.value) || 1))}
-                    />
-                    <TextField
-                        fullWidth
-                        required
-                        helperText="One match a week. Byes count as weeks."
-                        label="Weeks"
-                        slotProps={{ htmlInput: { min: 1, max: MAX_WEEKS } }}
-                        type="number"
-                        value={weeks}
-                        onChange={(e) =>
-                            setWeeks(
-                                Math.min(MAX_WEEKS, Math.max(1, parseInt(e.target.value) || 1)),
-                            )
-                        }
-                    />
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                        {divisions
-                            .filter((d) => d.active)
-                            .map((d) => (
-                                <DivisionPlan
-                                    division={d}
-                                    forfeited={forfeited}
-                                    key={d.division_id}
-                                    weeks={weeks}
-                                />
-                            ))}
-                    </Box>
-                </Box>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button
-                    disabled={scheduleRoundRobin.isPending || !startDate}
-                    variant="contained"
-                    onClick={handleSubmit}
-                >
-                    {scheduleRoundRobin.isPending ? 'Scheduling...' : 'Generate Schedule'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+        <SheetDialog title="Schedule Round Robin" onClose={onClose}>
+            <TextField
+                fullWidth
+                required
+                label="Start Date"
+                slotProps={{ inputLabel: { shrink: true } }}
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+            />
+            <TextField
+                fullWidth
+                required
+                label="Race to"
+                slotProps={{ htmlInput: { min: 1 } }}
+                type="number"
+                value={race}
+                onChange={(e) => setRace(Math.max(1, parseInt(e.target.value) || 1))}
+            />
+            <TextField
+                fullWidth
+                required
+                helperText="One match a week. Byes count as weeks."
+                label="Weeks"
+                slotProps={{ htmlInput: { min: 1, max: MAX_WEEKS } }}
+                type="number"
+                value={weeks}
+                onChange={(e) =>
+                    setWeeks(Math.min(MAX_WEEKS, Math.max(1, parseInt(e.target.value) || 1)))
+                }
+            />
+            <Stack spacing={0.75} sx={{ py: 0.5 }}>
+                {divisions
+                    .filter((d) => d.active)
+                    .map((d) => (
+                        <DivisionPlan
+                            division={d}
+                            forfeited={forfeited}
+                            key={d.division_id}
+                            weeks={weeks}
+                        />
+                    ))}
+            </Stack>
+            <Button
+                disabled={scheduleRoundRobin.isPending || !startDate}
+                size="large"
+                variant="contained"
+                onClick={handleSubmit}
+            >
+                {scheduleRoundRobin.isPending ? 'Scheduling...' : 'Generate Schedule'}
+            </Button>
+            <Button onClick={onClose}>Cancel</Button>
+        </SheetDialog>
     )
 }

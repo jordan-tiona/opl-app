@@ -13,7 +13,7 @@ import {
 import { Link as RouterLink } from 'react-router'
 
 import { srOnly } from '~/components/common'
-import { useAuth } from '~/lib'
+import { backTo, useAuth } from '~/lib'
 import { useSessionForfeits } from '~/lib/react-query'
 import { medalColors } from '~/theme'
 
@@ -55,10 +55,13 @@ const Rank: React.FC<{ rank: number }> = ({ rank }) => (
 /** A division's standings, in the order given. The signed-in player's own row is marked. */
 export const StandingsTable: React.FC<{
     players: StandingsRow[]
-    /** Whether names open the player's page, which only admins can see */
-    linked?: boolean
+    /**
+     * Makes the names open the player's page, which only admins can see. It's what the back button
+     * there says.
+     */
+    backLabel?: string
     sessionId: number
-}> = ({ players, linked = false, sessionId }) => {
+}> = ({ players, backLabel, sessionId }) => {
     const { user } = useAuth()
     const { data: forfeits } = useSessionForfeits(sessionId)
     const forfeited = new Set(forfeits?.map((f) => f.player_id))
@@ -129,11 +132,11 @@ export const StandingsTable: React.FC<{
                                             overflowWrap: 'anywhere',
                                         }}
                                     >
-                                        {linked ? (
+                                        {backLabel ? (
                                             <Link
                                                 color="inherit"
                                                 component={RouterLink}
-                                                state={{ backLabel: 'Standings' }}
+                                                {...backTo(backLabel)}
                                                 sx={{
                                                     // Tapping anywhere next to it works too
                                                     '&::after': {

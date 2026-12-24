@@ -172,8 +172,8 @@ const CurrentStandings: React.FC = () => {
                             {session.name}
                         </Typography>
                         <DivisionStandings
+                            backLabel={user?.is_admin ? 'Standings' : undefined}
                             divisionId={division.division_id}
-                            linked={user?.is_admin}
                             sessionId={session.session_id}
                         />
                     </section>

@@ -1,107 +1,37 @@
-import {
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    Divider,
-    IconButton,
-    Typography,
-} from '@mui/material'
-import { useNavigate } from 'react-router'
+import { Typography } from '@mui/material'
 
-import { CalendarIcon, DeleteIcon, LaunchIcon, PeopleIcon } from '~/components/icons'
-import { backTo, type Division } from '~/lib'
+import { LinkCard } from '~/components/common'
+import type { Division } from '~/lib'
 import { useDivisionPlayers, useSessions } from '~/lib/react-query'
 
-const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+import { DAYS_OF_WEEK } from './day-field'
 
-interface DivisionCardProps {
-    division: Division
-    onDelete?: () => void
-}
-
-export const DivisionCard: React.FC<DivisionCardProps> = ({ division, onDelete }: DivisionCardProps) => {
-    const navigate = useNavigate()
-    const { data: divisionPlayers } = useDivisionPlayers(division.division_id)
+export const DivisionCard: React.FC<{ division: Division }> = ({ division }) => {
+    const { data: players } = useDivisionPlayers(division.division_id)
     const { data: sessions } = useSessions()
-
-    const activeSessions = sessions?.filter((s) => s.active && s.division_ids.includes(division.division_id)) ?? []
+    const playing = sessions?.filter(
+        (s) => s.active && s.division_ids.includes(division.division_id),
+    )
 
     return (
-        <Card>
-            <CardContent>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'flex-start',
-                    }}
-                >
-                    <Typography fontWeight={600} variant="h5">
-                        {division.name}
-                    </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                        {onDelete && (
-                            <IconButton
-                                color="error"
-                                size="small"
-                                onClick={(e) => { e.stopPropagation(); onDelete() }}
-                            >
-                                <DeleteIcon />
-                            </IconButton>
-                        )}
-                        <IconButton
-                            size="small"
-                            onClick={() => navigate(`/divisions/${division.division_id}`, backTo('Divisions'))}
-                        >
-                            <LaunchIcon />
-                        </IconButton>
-                    </Box>
-                </Box>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        mt: 2,
-                        color: 'text.secondary',
-                    }}
-                >
-                    <CalendarIcon fontSize="small" />
-                    <Typography variant="body2">
-                        {division.day_of_week !== null ? DAYS_OF_WEEK[division.day_of_week] : 'Flexible schedule'}
-                    </Typography>
-                </Box>
-
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, color: 'text.secondary' }}>
-                    <PeopleIcon fontSize="small" />
-                    <Typography variant="body2">
-                        {divisionPlayers?.length ?? 0} player{(divisionPlayers?.length ?? 0) !== 1 ? 's' : ''}
-                    </Typography>
-                </Box>
-
-                {activeSessions.length > 0 && (
-                    <>
-                        <Divider sx={{ my: 2 }} />
-                        <Typography color="text.secondary" sx={{ mb: 1 }} variant="body2">
-                            Active Sessions
-                        </Typography>
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                            {activeSessions.map((s) => (
-                                <Chip
-                                    clickable
-                                    color="primary"
-                                    key={s.session_id}
-                                    label={s.name}
-                                    size="small"
-                                    variant="filled"
-                                    onClick={() => navigate(`/sessions/${s.session_id}`, backTo('Divisions'))}
-                                />
-                            ))}
-                        </Box>
-                    </>
-                )}
-            </CardContent>
-        </Card>
+        <LinkCard
+            backLabel="Divisions"
+            title={division.name}
+            to={`/divisions/${division.division_id}`}
+        >
+            <Typography>
+                {division.day_of_week === null
+                    ? 'Flexible schedule'
+                    : `${DAYS_OF_WEEK[division.day_of_week]}s`}
+                {players && ` · ${players.length} ${players.length === 1 ? 'player' : 'players'}`}
+            </Typography>
+            {playing && (
+                <Typography color="text.secondary">
+                    {playing.length > 0
+                        ? `Playing in ${playing.map((s) => s.name).join(' and ')}`
+                        : 'Not in an active session'}
+                </Typography>
+            )}
+        </LinkCard>
     )
 }

@@ -4,34 +4,22 @@ import {
     Button,
     Card,
     CircularProgress,
-    IconButton,
     InputAdornment,
-    Link,
     MenuItem,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableRow,
     TextField,
     Typography,
 } from '@mui/material'
 import { useState } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router'
 
-import { DeleteConfirmDialog, srOnly } from '~/components/common'
-import { AddIcon, DeleteIcon, SearchIcon } from '~/components/icons'
-import { AddPlayerDialog } from '~/components/players'
-import { backTo, type Player, useAuth, useSnackbar } from '~/lib'
+import { DeleteConfirmDialog } from '~/components/common'
+import { AddIcon, SearchIcon } from '~/components/icons'
+import { AddPlayerDialog, PlayersTable } from '~/components/players'
+import { type Player, useAuth, useSnackbar } from '~/lib'
 import { useDeletePlayer, useDivisionPlayers, useDivisions, usePlayers } from '~/lib/react-query'
-
-/** On a phone, these are under the player's name instead */
-const wideOnly = { display: { xs: 'none', md: 'table-cell' } } as const
 
 const nameOf = (player: Player) => `${player.first_name} ${player.last_name}`
 
 export const PlayersPage: React.FC = () => {
-    const navigate = useNavigate()
     const { user } = useAuth()
     const { showSnackbar } = useSnackbar()
     const { data: players, error } = usePlayers()
@@ -140,98 +128,17 @@ export const PlayersPage: React.FC = () => {
                     <Typography color="text.secondary">No players found.</Typography>
                 </Card>
             ) : (
-                <Card>
-                    <Table
-                        sx={{
-                            '& td': { py: 1.25, fontSize: '1rem', overflowWrap: 'anywhere' },
-                            '& tr:last-child td': { borderBottom: 0 },
-                        }}
-                    >
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>Name</TableCell>
-                                <TableCell sx={wideOnly}>Email</TableCell>
-                                <TableCell sx={wideOnly}>Phone</TableCell>
-                                <TableCell align="right">Rating</TableCell>
-                                <TableCell align="right" sx={wideOnly}>
-                                    Games
-                                </TableCell>
-                                {user?.is_admin && (
-                                    <TableCell sx={{ ...wideOnly, width: 64 }}>
-                                        <span style={srOnly}>Delete</span>
-                                    </TableCell>
-                                )}
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {shown.map((player) => (
-                                <TableRow
-                                    key={player.player_id}
-                                    sx={{
-                                        cursor: 'pointer',
-                                        '&:hover': { bgcolor: 'background.raised' },
-                                    }}
-                                    // The name is the link. This is so a tap next to it works too.
-                                    onClick={(e) => {
-                                        if (!(e.target as Element).closest('a, button')) {
-                                            navigate(
-                                                `/players/${player.player_id}`,
-                                                backTo('Players'),
-                                            )
-                                        }
-                                    }}
-                                >
-                                    <TableCell>
-                                        <Link
-                                            {...backTo('Players')}
-                                            color="inherit"
-                                            component={RouterLink}
-                                            fontWeight={600}
-                                            to={`/players/${player.player_id}`}
-                                            underline="hover"
-                                        >
-                                            {nameOf(player)}
-                                        </Link>
-                                        <Typography
-                                            color="text.secondary"
-                                            sx={{ display: { md: 'none' } }}
-                                            variant="body2"
-                                        >
-                                            {player.email}
-                                            {player.email && player.phone && <br />}
-                                            {player.phone}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell sx={wideOnly}>{player.email}</TableCell>
-                                    <TableCell sx={{ ...wideOnly, whiteSpace: 'nowrap' }}>
-                                        {player.phone}
-                                    </TableCell>
-                                    <TableCell align="right" sx={{ fontWeight: 700 }}>
-                                        {player.rating}
-                                    </TableCell>
-                                    <TableCell align="right" sx={wideOnly}>
-                                        {player.games_played}
-                                    </TableCell>
-                                    {user?.is_admin && (
-                                        <TableCell align="right" sx={wideOnly}>
-                                            <IconButton
-                                                aria-label={`Delete ${nameOf(player)}`}
-                                                color="error"
-                                                sx={{ my: -1 }}
-                                                onClick={() => setDeleting(player)}
-                                            >
-                                                <DeleteIcon fontSize="small" />
-                                            </IconButton>
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </Card>
+                <PlayersTable
+                    removeOnDesktopOnly
+                    showContact
+                    backLabel="Players"
+                    players={shown}
+                    removeLabel="Delete"
+                    onRemove={user?.is_admin ? setDeleting : undefined}
+                />
             )}
 
-            <AddPlayerDialog open={adding} onClose={() => setAdding(false)} />
+            {adding && <AddPlayerDialog onClose={() => setAdding(false)} />}
 
             {deleting && (
                 <DeleteConfirmDialog

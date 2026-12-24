@@ -3,7 +3,6 @@ import {
     Box,
     Button,
     Card,
-    CardContent,
     CircularProgress,
     Typography,
 } from '@mui/material'
@@ -50,20 +49,21 @@ export const DivisionMatches: React.FC<DivisionMatchesProps> = ({
                     alignItems: 'center',
                     flexWrap: 'wrap',
                     gap: 1,
-                    mb: 3,
+                    mb: 2,
                 }}
             >
                 <Box>
-                    <Typography variant="h6">Recent Matches</Typography>
+                    <Typography component="h2" variant="h5">
+                        Recent Matches
+                    </Typography>
                     {subtitle && (
-                        <Typography color="text.secondary" variant="body2">
-                            {subtitle}
-                        </Typography>
+                        <Typography color="text.secondary">{subtitle}</Typography>
                     )}
                 </Box>
                 <Button
                     component={RouterLink}
                     endIcon={<ArrowForwardIcon />}
+                    sx={{ minHeight: 44 }}
                     to={matchesPageUrl(isDeleted ? null : divisionId, session)}
                     variant="outlined"
                 >
@@ -78,12 +78,8 @@ export const DivisionMatches: React.FC<DivisionMatchesProps> = ({
             ) : error ? (
                 <Alert severity="error">Failed to load matches: {error.message}</Alert>
             ) : recent.length === 0 ? (
-                <Card>
-                    <CardContent>
-                        <Typography align="center" color="text.secondary">
-                            No matches yet.
-                        </Typography>
-                    </CardContent>
+                <Card sx={{ p: 3 }}>
+                    <Typography color="text.secondary">No matches yet.</Typography>
                 </Card>
             ) : (
                 <MatchList

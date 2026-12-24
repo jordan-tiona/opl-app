@@ -177,6 +177,35 @@ export const getPastSessions = (sessions: Session[], now = new Date()): Session[
 export const isValidDues = (dues: unknown): boolean =>
     dues !== '' && Number.isInteger(Number(dues)) && Number(dues) >= 0
 
+const formatLongDay = (date: string): string =>
+    new Date(date.includes('T') ? date : `${date}T00:00:00`).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    })
+
+/** From a session's first match to its last, e.g. "Oct 19, 2026 – Feb 15, 2027" */
+export const formatSessionDates = ({
+    start_date,
+    end_date,
+}: Pick<Session, 'start_date' | 'end_date'>): string =>
+    start_date && end_date
+        ? `${formatLongDay(start_date)} – ${formatLongDay(end_date)}`
+        : 'No matches scheduled yet'
+
+/** e.g. "7:00 PM", from "19:00" */
+export const formatTimeOfDay = (time: string): string =>
+    new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+    })
+
+/** Whether saving a form would change anything. */
+export const hasEdits = <T extends object>(saved: T, edits: { [K in keyof T]?: unknown }): boolean =>
+    (Object.keys(edits) as (keyof T)[]).some(
+        (key) => JSON.stringify(edits[key]) !== JSON.stringify(saved[key]),
+    )
+
 /** The API sends some UTC times without an offset, which browsers would read as local time. */
 export const parseUtc = (timestamp: string): Date =>
     new Date(/Z$|[+-]\d\d:\d\d$/.test(timestamp) ? timestamp : `${timestamp}Z`)
