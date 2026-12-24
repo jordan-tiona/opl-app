@@ -479,6 +479,30 @@ test.describe('admin', () => {
         expect(changes).toEqual([])
     })
 
+    test('renames a session, keeping the change on the other tab until it is saved', async ({
+        page,
+        request,
+    }) => {
+        const [{ session_id, name }] = await apiGet<Session[]>(request, admin(), '/sessions/')
+        const save = page.getByRole('button', { name: 'Save Changes' })
+        const schedule = page.getByRole('button', { name: 'Schedule Round Robin' })
+
+        await page.goto(`/sessions/${session_id}`)
+        await expect(save).toBeDisabled()
+        await page.getByLabel('Name').fill(`${name} B`)
+        await expect(schedule).toBeDisabled()
+        await page.getByRole('tab', { name: 'Matches' }).click()
+        await page.getByRole('tab', { name: 'Details' }).click()
+        await save.click()
+        await expect(page.getByRole('heading', { name: `${name} B`, level: 1 })).toBeVisible()
+        await expect(save).toBeDisabled()
+        await expect(schedule).toBeEnabled()
+
+        await page.getByLabel('Name').fill(name)
+        await save.click()
+        await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
+    })
+
     test("shows a division's recent matches and links to the rest", async ({ page, request }) => {
         const [divisions, players] = await Promise.all([
             apiGet<Division[]>(request, admin(), '/divisions/'),

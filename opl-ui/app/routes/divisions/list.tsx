@@ -1,85 +1,66 @@
-import { Alert, Box, Button, CircularProgress, Grid, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useState } from 'react'
 
-import { DeleteConfirmDialog } from '~/components/common'
 import { AddDivisionDialog, DivisionCard } from '~/components/divisions'
 import { AddIcon } from '~/components/icons'
-import { useAuth } from '~/lib'
-import { useDeleteDivision, useDivisions } from '~/lib/react-query'
+import { useDivisions } from '~/lib/react-query'
+
+/** As many next to each other as fit */
+const gridSx = {
+    display: 'grid',
+    gap: 2,
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
+} as const
 
 export const DivisionsPage: React.FC = () => {
-    const { user } = useAuth()
-    const { data: divisions, isLoading, error } = useDivisions()
-    const deleteDivision = useDeleteDivision()
-
-    const [dialogOpen, setDialogOpen] = useState(false)
-    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null)
+    const { data: divisions, error } = useDivisions()
+    const [adding, setAdding] = useState(false)
 
     if (error) {
         return <Alert severity="error">Failed to load divisions: {error.message}</Alert>
     }
 
-    const deleteTarget = divisions?.find((d) => d.division_id === deleteTargetId)
-
     return (
-        <Box>
+        <Box sx={{ maxWidth: 1360 }}>
             <Box
                 sx={{
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    mb: 3,
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    mb: 2.5,
                 }}
             >
-                <Typography variant="h3">Divisions</Typography>
+                <Typography component="h1" variant="h4">
+                    Divisions
+                </Typography>
                 <Button
                     startIcon={<AddIcon />}
+                    sx={{ minHeight: 44 }}
                     variant="contained"
-                    onClick={() => setDialogOpen(true)}
+                    onClick={() => setAdding(true)}
                 >
                     New Division
                 </Button>
             </Box>
 
-            {isLoading ? (
+            {!divisions ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                     <CircularProgress />
                 </Box>
+            ) : divisions.length === 0 ? (
+                <Typography color="text.secondary">
+                    No divisions. Create one to get started.
+                </Typography>
             ) : (
-                <Grid container spacing={3}>
-                    {divisions?.map((division) => (
-                        <Grid key={division.division_id} size={{ xs: 12, sm: 6, md: 4 }}>
-                            <DivisionCard
-                                division={division}
-                                onDelete={user?.is_admin ? () => setDeleteTargetId(division.division_id) : undefined}
-                            />
-                        </Grid>
+                <Box sx={gridSx}>
+                    {divisions.map((division) => (
+                        <DivisionCard division={division} key={division.division_id} />
                     ))}
-                    {(divisions?.length ?? 0) === 0 && (
-                        <Grid size={{ xs: 12 }}>
-                            <Typography align="center" color="text.secondary" sx={{ py: 4 }}>
-                                No divisions. Create one to get started.
-                            </Typography>
-                        </Grid>
-                    )}
-                </Grid>
+                </Box>
             )}
 
-            <AddDivisionDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
-
-            <DeleteConfirmDialog
-                description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? Its unplayed matches will be deleted too. Played matches stay in players' history.` : ''}
-                isPending={deleteDivision.isPending}
-                open={deleteTargetId !== null}
-                title="Delete Division"
-                onClose={() => setDeleteTargetId(null)}
-                onConfirm={async () => {
-                    if (deleteTargetId !== null) {
-                        await deleteDivision.mutateAsync(deleteTargetId)
-                        setDeleteTargetId(null)
-                    }
-                }}
-            />
+            {adding && <AddDivisionDialog onClose={() => setAdding(false)} />}
         </Box>
     )
 }

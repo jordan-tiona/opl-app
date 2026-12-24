@@ -39,8 +39,8 @@ export const StandingsLoading: React.FC = () => (
 export const DivisionStandings: React.FC<{
     sessionId: number
     divisionId: number
-    linked?: boolean
-}> = ({ sessionId, divisionId, linked }) => {
+    backLabel?: string
+}> = ({ sessionId, divisionId, backLabel }) => {
     const { data: players, error: playersError } = useDivisionPlayers(divisionId)
     const { data: scores, error: scoresError } = useScores(sessionId, divisionId)
     const error = playersError ?? scoresError
@@ -59,7 +59,7 @@ export const DivisionStandings: React.FC<{
 
     return (
         <StandingsTable
-            linked={linked}
+            backLabel={backLabel}
             players={buildStandings(players, scores)}
             sessionId={sessionId}
         />
