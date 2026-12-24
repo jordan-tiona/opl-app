@@ -1,5 +1,6 @@
 # A separate preview of the redesign, built from the `redesign` branch. It uses the demo API.
-# Nothing deploys this automatically. From the repo root:
+# .github/workflows/deploy-preview.yml deploys it on every push to `redesign`. To do it by hand,
+# from the repo root:
 #   flyctl deploy -c fly.preview-ui.toml --remote-only --depot=false --ha=false
 app = 'csopl-preview-ui'
 primary_region = 'sjc'
