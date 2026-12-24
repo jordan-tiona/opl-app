@@ -1,6 +1,7 @@
-import { Box, Button, Chip, Divider, Stack, Typography } from '@mui/material'
+import { Box, Button, Typography } from '@mui/material'
 
-import { type Match, type Player, useAuth, useSnackbar } from '~/lib'
+import { CheckIcon } from '~/components/icons'
+import { formatPaymentMethod, type Match, type Player, useAuth, useSnackbar } from '~/lib'
 import { useConfirmPayment, useMatchPayments } from '~/lib/react-query'
 
 interface PaymentStatusProps {
@@ -33,57 +34,65 @@ export const PaymentStatus: React.FC<PaymentStatusProps> = ({ match, players }) 
         const payment = payments.find((p) => p.player_id === playerId)
 
         if (!payment || payment.status === 'unpaid') {
-            return <Chip color="default" label="Unpaid" size="small" />
+            return <Typography color="text.secondary">Not paid yet</Typography>
         }
 
         if (payment.status === 'confirmed') {
-            return <Chip color="success" label="Confirmed" size="small" />
+            return (
+                <Box sx={{ display: 'flex', gap: 0.75, color: 'success.main', fontWeight: 600 }}>
+                    <CheckIcon fontSize="small" />
+                    Confirmed
+                </Box>
+            )
         }
 
         return (
             <>
-                <Chip
-                    color="warning"
-                    label={`Pending (${payment.payment_method ?? 'unknown'})`}
-                    size="small"
-                />
+                <Typography color="text.secondary">
+                    Sent by {formatPaymentMethod(payment.payment_method)}
+                </Typography>
                 <Button
                     disabled={confirmPayment.isPending}
-                    size="small"
-                    variant="contained"
+                    sx={{ minHeight: 44 }}
+                    variant="outlined"
                     onClick={() => handleConfirm(playerId)}
                 >
-                    Confirm Payment
+                    Confirm
                 </Button>
             </>
         )
     }
 
     return (
-        <>
-            <Divider sx={{ my: 2 }} />
-            <Typography fontWeight={600} sx={{ mb: 1 }} variant="subtitle2">
-                Payment Status
+        <div>
+            <Typography component="h3" sx={{ mb: 0.5 }} variant="h6">
+                Dues
             </Typography>
-            <Stack spacing={1}>
-                {[match.player1_id, match.player2_id]
-                    .filter((id) => id !== null)
-                    .map((id) => {
-                        const player = players.find((p) => p.player_id === id)
+            {[match.player1_id, match.player2_id]
+                .filter((id) => id !== null)
+                .map((id) => {
+                    const player = players.find((p) => p.player_id === id)
 
-                        return (
-                            <Box
-                                key={id}
-                                sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}
-                            >
-                                <Typography sx={{ minWidth: 160 }} variant="body2">
-                                    {player ? `${player.first_name} ${player.last_name}` : `Player #${id}`}
-                                </Typography>
-                                {renderStatus(id)}
-                            </Box>
-                        )
-                    })}
-            </Stack>
-        </>
+                    return (
+                        <Box
+                            key={id}
+                            sx={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                columnGap: 1.5,
+                                minHeight: 52,
+                            }}
+                        >
+                            <Typography fontWeight={600} sx={{ minWidth: 160 }}>
+                                {player
+                                    ? `${player.first_name} ${player.last_name}`
+                                    : `Player #${id}`}
+                            </Typography>
+                            {renderStatus(id)}
+                        </Box>
+                    )
+                })}
+        </div>
     )
 }

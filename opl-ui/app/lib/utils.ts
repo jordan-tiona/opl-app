@@ -181,6 +181,16 @@ export const isValidDues = (dues: unknown): boolean =>
 export const parseUtc = (timestamp: string): Date =>
     new Date(/Z$|[+-]\d\d:\d\d$/.test(timestamp) ? timestamp : `${timestamp}Z`)
 
+const PAYMENT_METHODS: Record<string, string> = {
+    cashapp: 'Cash App',
+    venmo: 'Venmo',
+    zelle: 'Zelle',
+}
+
+/** How dues were sent, e.g. "Cash App" */
+export const formatPaymentMethod = (method: string | null): string =>
+    PAYMENT_METHODS[method ?? ''] ?? 'an unknown method'
+
 /** e.g. "3rd" */
 export const ordinal = (n: number): string => {
     // 11th to 13th don't follow their last digit

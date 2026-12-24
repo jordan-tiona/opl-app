@@ -1,4 +1,4 @@
-import { Button, Divider, Typography } from '@mui/material'
+import { Box, Button, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { isUnsettled, isVoidedByRule, type Match, type Player, useAuth } from '~/lib'
@@ -41,17 +41,18 @@ export const SubmittedScores: React.FC<SubmittedScoresProps> = ({
             : `Only ${entered[0]?.first_name} has entered a score.`
 
     return (
-        <>
-            <Typography fontWeight={600} variant="subtitle1">
+        <Box sx={{ mb: 3 }}>
+            <Typography component="h3" variant="h6">
                 Submitted Scores
             </Typography>
-            <Typography color="text.secondary" variant="body2">
-                {summary}
-            </Typography>
-            <Button size="small" sx={{ mt: 1 }} variant="contained" onClick={() => setOpen(true)}>
+            <Typography color="text.secondary">{summary}</Typography>
+            <Button
+                sx={{ mt: 1.5, minHeight: 48 }}
+                variant="contained"
+                onClick={() => setOpen(true)}
+            >
                 {isVoidedByRule(match) ? 'Review' : 'Settle Score'}
             </Button>
-            <Divider sx={{ my: 2 }} />
             {open && (
                 <DisputeDialog
                     match={match}
@@ -62,6 +63,6 @@ export const SubmittedScores: React.FC<SubmittedScoresProps> = ({
                     onClose={() => setOpen(false)}
                 />
             )}
-        </>
+        </Box>
     )
 }

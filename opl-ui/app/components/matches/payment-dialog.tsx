@@ -19,6 +19,7 @@ import { CheckCircleIcon } from '~/components/icons'
 import {
     DEMO_MODE,
     formatMatchWeek,
+    formatPaymentMethod,
     type Match,
     parseUtc,
     type Payment,
@@ -64,8 +65,6 @@ interface PaymentDialogProps {
     opponentName?: string
 }
 
-const METHOD_NAMES: Record<string, string> = { cashapp: 'Cash App', venmo: 'Venmo', zelle: 'Zelle' }
-
 const formatWhen = (timestamp: string | null) =>
     timestamp
         ? parseUtc(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -80,7 +79,7 @@ const Receipt: React.FC<{ payment: Payment; match: Match; opponentName?: string 
     const rows: [string, string | null][] = [
         ['Match', `${formatMatchWeek(match.scheduled_date)}${opponentName ? ` vs. ${opponentName}` : ''}`],
         ['Amount', `$${payment.amount}`],
-        ['Paid with', payment.payment_method ? (METHOD_NAMES[payment.payment_method] ?? payment.payment_method) : null],
+        ['Paid with', payment.payment_method ? formatPaymentMethod(payment.payment_method) : null],
         ['Reported', formatWhen(payment.player_confirmed_at)],
         ['Confirmed', formatWhen(payment.admin_confirmed_at)],
     ]
@@ -218,7 +217,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                     <Typography color="text.secondary">
                         You reported paying with{' '}
                         <strong>
-                            {METHOD_NAMES[myPayment.payment_method ?? ''] ?? myPayment.payment_method}
+                            {formatPaymentMethod(myPayment.payment_method)}
                         </strong>
                         . The admin will confirm it once it arrives.
                     </Typography>

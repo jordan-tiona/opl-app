@@ -6,14 +6,12 @@ import {
     CardContent,
     CircularProgress,
     Typography,
-    useMediaQuery,
-    useTheme,
 } from '@mui/material'
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link as RouterLink } from 'react-router'
 
 import { ArrowForwardIcon } from '~/components/icons'
-import { MatchAccordion, MatchCard } from '~/components/matches'
+import { MatchList } from '~/components/matches'
 import { matchesPageUrl, recentMatches, type Session } from '~/lib'
 import { useDivisions, useMarkIncompletedMatch, useMatches, useAllPlayers } from '~/lib/react-query'
 
@@ -31,8 +29,6 @@ export const DivisionMatches: React.FC<DivisionMatchesProps> = ({
     session,
     subtitle,
 }) => {
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const {
         data: matches,
         isLoading,
@@ -43,13 +39,7 @@ export const DivisionMatches: React.FC<DivisionMatchesProps> = ({
     // The matches page can't filter by a division that has been deleted
     const isDeleted = !!divisions && !divisions.some((d) => d.division_id === divisionId)
     const markIncompleted = useMarkIncompletedMatch()
-    const [expanded, setExpanded] = useState<number | null>(null)
-    const toggle = useCallback(
-        (matchId: number) => setExpanded((prev) => (prev === matchId ? null : matchId)),
-        [],
-    )
     const recent = useMemo(() => recentMatches(matches ?? []), [matches])
-    const MatchRow = isMobile ? MatchCard : MatchAccordion
 
     return (
         <Box>
@@ -96,16 +86,11 @@ export const DivisionMatches: React.FC<DivisionMatchesProps> = ({
                     </CardContent>
                 </Card>
             ) : (
-                recent.map((match) => (
-                    <MatchRow
-                        expanded={expanded === match.match_id}
-                        key={match.match_id}
-                        match={match}
-                        players={players ?? []}
-                        onMarkIncompleted={(id) => markIncompleted.mutate(id)}
-                        onToggle={toggle}
-                    />
-                ))
+                <MatchList
+                    matches={recent}
+                    players={players ?? []}
+                    onMarkIncompleted={(id) => markIncompleted.mutate(id)}
+                />
             )}
         </Box>
     )

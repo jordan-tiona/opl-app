@@ -3,103 +3,89 @@ import {
     Box,
     Button,
     Card,
-    CardActionArea,
-    CardContent,
-    Chip,
     CircularProgress,
-    FormControl,
     IconButton,
     InputAdornment,
-    InputLabel,
+    Link,
     MenuItem,
-    Paper,
-    Select,
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
     TableRow,
     TextField,
     Typography,
-    useMediaQuery,
-    useTheme,
 } from '@mui/material'
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useState } from 'react'
+import { Link as RouterLink, useNavigate } from 'react-router'
 
-
-import { DeleteConfirmDialog } from '~/components/common'
+import { DeleteConfirmDialog, srOnly } from '~/components/common'
 import { AddIcon, DeleteIcon, SearchIcon } from '~/components/icons'
 import { AddPlayerDialog } from '~/components/players'
-import { backTo, useAuth } from '~/lib'
+import { backTo, type Player, useAuth, useSnackbar } from '~/lib'
 import { useDeletePlayer, useDivisionPlayers, useDivisions, usePlayers } from '~/lib/react-query'
+
+/** On a phone, these are under the player's name instead */
+const wideOnly = { display: { xs: 'none', md: 'table-cell' } } as const
+
+const nameOf = (player: Player) => `${player.first_name} ${player.last_name}`
 
 export const PlayersPage: React.FC = () => {
     const navigate = useNavigate()
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const { user } = useAuth()
-    const { data: players, isLoading, error } = usePlayers()
+    const { showSnackbar } = useSnackbar()
+    const { data: players, error } = usePlayers()
     const { data: divisions } = useDivisions()
     const deletePlayer = useDeletePlayer()
-
     const [search, setSearch] = useState('')
-    const [divisionFilter, setDivisionFilter] = useState<number | ''>('')
-    const [dialogOpen, setDialogOpen] = useState(false)
-    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null)
+    const [divisionId, setDivisionId] = useState<number | null>(null)
+    const [adding, setAdding] = useState(false)
+    const [deleting, setDeleting] = useState<Player | null>(null)
+    const { data: divisionPlayers } = useDivisionPlayers(divisionId ?? 0)
 
-    const { data: divisionPlayersList } = useDivisionPlayers(
-        typeof divisionFilter === 'number' ? divisionFilter : 0,
-    )
+    const shown = players
+        ?.filter(
+            (player) =>
+                nameOf(player).toLowerCase().includes(search.trim().toLowerCase()) &&
+                (divisionId === null ||
+                    !divisionPlayers ||
+                    divisionPlayers.some((p) => p.player_id === player.player_id)),
+        )
+        .sort((a, b) => a.last_name.localeCompare(b.last_name))
 
-    const divisionPlayerIds = useMemo(
-        () =>
-            divisionFilter !== '' && divisionPlayersList
-                ? new Set(divisionPlayersList.map((p) => p.player_id))
-                : null,
-        [divisionFilter, divisionPlayersList],
-    )
+    const handleDelete = async () => {
+        try {
+            await deletePlayer.mutateAsync(deleting!.player_id)
+        } catch (err) {
+            showSnackbar(err instanceof Error ? err.message : 'Failed to delete the player', 'error')
+        }
 
-    const filteredPlayers = players
-        ?.filter((player) => {
-            const fullName = `${player.first_name} ${player.last_name}`.toLowerCase()
-
-            if (!fullName.includes(search.toLowerCase())) {
-                return false
-            }
-
-            if (divisionPlayerIds && !divisionPlayerIds.has(player.player_id)) {
-                return false
-            }
-
-            return true
-        })
-        .sort((a, b) => {
-            return a.last_name.localeCompare(b.last_name)
-        })
+        setDeleting(null)
+    }
 
     if (error) {
         return <Alert severity="error">Failed to load players: {error.message}</Alert>
     }
 
-    const deleteTarget = players?.find((p) => p.player_id === deleteTargetId)
-
     return (
-        <Box>
+        <Box sx={{ maxWidth: 1360 }}>
             <Box
                 sx={{
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    mb: 3,
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    mb: 2.5,
                 }}
             >
-                <Typography variant="h3">Players</Typography>
+                <Typography component="h1" variant="h4">
+                    Players
+                </Typography>
                 <Button
                     startIcon={<AddIcon />}
+                    sx={{ minHeight: 44 }}
                     variant="contained"
-                    onClick={() => setDialogOpen(true)}
+                    onClick={() => setAdding(true)}
                 >
                     Add Player
                 </Button>
@@ -107,15 +93,14 @@ export const PlayersPage: React.FC = () => {
 
             <Box
                 sx={{
-                    display: 'flex',
-                    flexDirection: isMobile ? 'column' : 'row',
-                    gap: 2,
-                    mb: 3,
+                    display: 'grid',
+                    gap: 1.5,
+                    gridTemplateColumns: { xs: '1fr', sm: '1fr 220px' },
+                    mb: 2.5,
                 }}
             >
                 <TextField
-                    fullWidth
-                    placeholder="Search players..."
+                    label="Search players"
                     slotProps={{
                         input: {
                             startAdornment: (
@@ -124,139 +109,118 @@ export const PlayersPage: React.FC = () => {
                                 </InputAdornment>
                             ),
                         },
+                        inputLabel: { shrink: true },
                     }}
+                    type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                 />
-                <FormControl sx={{ minWidth: 200 }}>
-                    <InputLabel>Division</InputLabel>
-                    <Select
-                        label="Division"
-                        value={divisionFilter}
-                        onChange={(e) => setDivisionFilter(e.target.value as number | '')}
-                    >
-                        <MenuItem value="">All</MenuItem>
-                        {divisions?.map((d) => (
-                            <MenuItem key={d.division_id} value={d.division_id}>
-                                {d.name}
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </FormControl>
+                <TextField
+                    select
+                    label="Division"
+                    slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+                    value={divisionId ?? ''}
+                    onChange={(e) => setDivisionId(Number(e.target.value) || null)}
+                >
+                    <MenuItem value="">All</MenuItem>
+                    {divisions?.map((d) => (
+                        <MenuItem key={d.division_id} value={d.division_id}>
+                            {d.name}
+                        </MenuItem>
+                    ))}
+                </TextField>
             </Box>
 
-            {isLoading ? (
+            {!shown ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                     <CircularProgress />
                 </Box>
-            ) : filteredPlayers?.length === 0 ? (
-                <Card>
-                    <CardContent>
-                        <Typography align="center" color="text.secondary">
-                            No players found
-                        </Typography>
-                    </CardContent>
+            ) : shown.length === 0 ? (
+                <Card sx={{ p: 3 }}>
+                    <Typography color="text.secondary">No players found.</Typography>
                 </Card>
-            ) : isMobile ? (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    {filteredPlayers?.map((player) => (
-                        <Card key={player.player_id}>
-                            <CardActionArea
-                                onClick={() => navigate(`/players/${player.player_id}`, backTo('Players'))}
-                            >
-                                <CardContent>
-                                    <Box
-                                        sx={{
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            mb: 1,
-                                        }}
-                                    >
-                                        <Typography variant="h6">
-                                            {player.first_name} {player.last_name}
-                                        </Typography>
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                            <Chip
-                                                color="primary"
-                                                label={`Rating: ${player.rating}`}
-                                                size="small"
-                                            />
-                                            {user?.is_admin && (
-                                                <IconButton
-                                                    color="error"
-                                                    size="small"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation()
-                                                        setDeleteTargetId(player.player_id)
-                                                    }}
-                                                >
-                                                    <DeleteIcon fontSize="small" />
-                                                </IconButton>
-                                            )}
-                                        </Box>
-                                    </Box>
-                                    {player.email && (
-                                        <Typography color="text.secondary" variant="body2">
-                                            {player.email}
-                                        </Typography>
-                                    )}
-                                    {player.phone && (
-                                        <Typography color="text.secondary" variant="body2">
-                                            {player.phone}
-                                        </Typography>
-                                    )}
-                                    <Typography
-                                        color="text.secondary"
-                                        sx={{ mt: 0.5 }}
-                                        variant="body2"
-                                    >
-                                        Games played: {player.games_played}
-                                    </Typography>
-                                </CardContent>
-                            </CardActionArea>
-                        </Card>
-                    ))}
-                </Box>
             ) : (
-                <TableContainer component={Paper}>
-                    <Table>
+                <Card>
+                    <Table
+                        sx={{
+                            '& td': { py: 1.25, fontSize: '1rem', overflowWrap: 'anywhere' },
+                            '& tr:last-child td': { borderBottom: 0 },
+                        }}
+                    >
                         <TableHead>
                             <TableRow>
                                 <TableCell>Name</TableCell>
-                                <TableCell>Email</TableCell>
-                                <TableCell>Phone</TableCell>
+                                <TableCell sx={wideOnly}>Email</TableCell>
+                                <TableCell sx={wideOnly}>Phone</TableCell>
                                 <TableCell align="right">Rating</TableCell>
-                                <TableCell align="right">Games Played</TableCell>
-                                {user?.is_admin && <TableCell align="right">Actions</TableCell>}
+                                <TableCell align="right" sx={wideOnly}>
+                                    Games
+                                </TableCell>
+                                {user?.is_admin && (
+                                    <TableCell sx={{ ...wideOnly, width: 64 }}>
+                                        <span style={srOnly}>Delete</span>
+                                    </TableCell>
+                                )}
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {filteredPlayers?.map((player) => (
+                            {shown.map((player) => (
                                 <TableRow
-                                    hover
                                     key={player.player_id}
-                                    sx={{ cursor: 'pointer' }}
-                                    onClick={() => navigate(`/players/${player.player_id}`, backTo('Players'))}
+                                    sx={{
+                                        cursor: 'pointer',
+                                        '&:hover': { bgcolor: 'background.raised' },
+                                    }}
+                                    // The name is the link. This is so a tap next to it works too.
+                                    onClick={(e) => {
+                                        if (!(e.target as Element).closest('a, button')) {
+                                            navigate(
+                                                `/players/${player.player_id}`,
+                                                backTo('Players'),
+                                            )
+                                        }
+                                    }}
                                 >
                                     <TableCell>
-                                        {player.first_name} {player.last_name}
+                                        <Link
+                                            {...backTo('Players')}
+                                            color="inherit"
+                                            component={RouterLink}
+                                            fontWeight={600}
+                                            to={`/players/${player.player_id}`}
+                                            underline="hover"
+                                        >
+                                            {nameOf(player)}
+                                        </Link>
+                                        <Typography
+                                            color="text.secondary"
+                                            sx={{ display: { md: 'none' } }}
+                                            variant="body2"
+                                        >
+                                            {player.email}
+                                            {player.email && player.phone && <br />}
+                                            {player.phone}
+                                        </Typography>
                                     </TableCell>
-                                    <TableCell>{player.email}</TableCell>
-                                    <TableCell>{player.phone}</TableCell>
-                                    <TableCell align="right">{player.rating}</TableCell>
-                                    <TableCell align="right">{player.games_played}</TableCell>
+                                    <TableCell sx={wideOnly}>{player.email}</TableCell>
+                                    <TableCell sx={{ ...wideOnly, whiteSpace: 'nowrap' }}>
+                                        {player.phone}
+                                    </TableCell>
+                                    <TableCell align="right" sx={{ fontWeight: 700 }}>
+                                        {player.rating}
+                                    </TableCell>
+                                    <TableCell align="right" sx={wideOnly}>
+                                        {player.games_played}
+                                    </TableCell>
                                     {user?.is_admin && (
-                                        <TableCell align="right">
+                                        <TableCell align="right" sx={wideOnly}>
                                             <IconButton
+                                                aria-label={`Delete ${nameOf(player)}`}
                                                 color="error"
-                                                size="small"
-                                                onClick={(e) => {
-                                                    e.stopPropagation()
-                                                    setDeleteTargetId(player.player_id)
-                                                }}
+                                                sx={{ my: -1 }}
+                                                onClick={() => setDeleting(player)}
                                             >
-                                                <DeleteIcon />
+                                                <DeleteIcon fontSize="small" />
                                             </IconButton>
                                         </TableCell>
                                     )}
@@ -264,24 +228,21 @@ export const PlayersPage: React.FC = () => {
                             ))}
                         </TableBody>
                     </Table>
-                </TableContainer>
+                </Card>
             )}
 
-            <AddPlayerDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+            <AddPlayerDialog open={adding} onClose={() => setAdding(false)} />
 
-            <DeleteConfirmDialog
-                description={deleteTarget ? `Are you sure you want to delete ${deleteTarget.first_name} ${deleteTarget.last_name}? Their match history will be preserved, and their remaining matches become byes for their opponents. This can't be undone.` : ''}
-                isPending={deletePlayer.isPending}
-                open={deleteTargetId !== null}
-                title="Delete Player"
-                onClose={() => setDeleteTargetId(null)}
-                onConfirm={async () => {
-                    if (deleteTargetId !== null) {
-                        await deletePlayer.mutateAsync(deleteTargetId)
-                        setDeleteTargetId(null)
-                    }
-                }}
-            />
+            {deleting && (
+                <DeleteConfirmDialog
+                    open
+                    description={`${nameOf(deleting)}'s match history is kept, and their remaining matches become byes for their opponents. This can't be undone.`}
+                    isPending={deletePlayer.isPending}
+                    title={`Delete ${nameOf(deleting)}?`}
+                    onClose={() => setDeleting(null)}
+                    onConfirm={handleDelete}
+                />
+            )}
         </Box>
     )
 }

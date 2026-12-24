@@ -95,26 +95,24 @@ body {
     z-index: 1400;
 }
 
-/* Custom input styling to match MUI TextField (small size) */
+/* The dates in the match filters, to look like the fields next to them */
+.date-range-picker {
+    display: block;
+}
+
 .date-range-picker-input {
     background-color: transparent;
     border: 1px solid var(--mui-palette-secondary-dark);
     border-radius: 12px;
     color: var(--mui-palette-text-primary);
     font-family: 'Barlow', 'Roboto', 'Helvetica', 'Arial', sans-serif;
-    font-size: 0.875rem;
+    font-size: 1rem;
     box-sizing: border-box;
-    height: 40px;
-    padding: 8.5px 14px;
-    width: 250px;
-    cursor: pointer;
-    transition: border-color 0.2s;
-    outline: none;
-}
-
-.date-range-picker-input--full {
+    height: 56px;
+    padding: 0 14px;
     width: 100%;
-    box-sizing: border-box;
+    cursor: pointer;
+    outline: none;
 }
 
 .date-range-picker-input:hover {
@@ -124,5 +122,5 @@ body {
 .date-range-picker-input:focus {
     border-color: var(--mui-palette-primary-main);
     border-width: 2px;
-    padding: 7.5px 13px;
+    padding: 0 13px;
 }
