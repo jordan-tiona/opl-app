@@ -1,30 +1,47 @@
-import { Box, keyframes, useTheme } from '@mui/material'
+import { Box, useMediaQuery, useTheme } from '@mui/material'
+import { useEffect, useRef } from 'react'
 
-/** A full rack, from the back row to the ball nearest the breaker */
-const RACK = [0, 1, 2, 3, 4].flatMap((row) =>
-    Array.from({ length: 5 - row }, (_, i) => ({
-        x: 260 + (i - (4 - row) / 2) * 35,
-        y: 150 + row * 30.5,
-    })),
-)
+import { CUE_BALL, OTHER_BALLS, SUNK_BALL } from './break-shot'
 
-const POCKET = { x: 54, y: 54 }
-const [sunk, ...racked] = RACK
+const BALLS = [...OTHER_BALLS, SUNK_BALL, CUE_BALL]
 
-const roll = keyframes({
-    from: { transform: `translate(${sunk.x - POCKET.x}px, ${sunk.y - POCKET.y}px)` },
-    to: { transform: 'none' },
-})
-
-/** The foot end of a table, as the breaker sees it. One ball rolls into their pocket, once. */
+/** The foot end of a table, as the breaker sees it. The rack is broken once, when the page opens. */
 export const HeroTable: React.FC = () => {
-    const { palette, typography } = useTheme()
-    const mine = palette.primary.main
-    const theirs = palette.info.main
+    const { palette } = useTheme()
+    const ballsRef = useRef<SVGGElement>(null)
+    const stayStill = useMediaQuery('(prefers-reduced-motion: reduce)', { noSsr: true })
+
+    useEffect(() => {
+        if (stayStill || !ballsRef.current) {
+            return
+        }
+
+        const animations = [...ballsRef.current.children].map((ball, i) => {
+            const [[, startX, startY]] = BALLS[i]
+
+            return ball.animate(
+                BALLS[i].map(([offset, x, y]) => ({
+                    offset,
+                    transform: `translate(${x - startX}px, ${y - startY}px)`,
+                })),
+                { delay: 500, duration: 3000, easing: 'cubic-bezier(.33, 1, .68, 1)', fill: 'forwards' },
+            )
+        })
+
+        return () => animations.forEach((animation) => animation.cancel())
+    }, [stayStill])
+
+    const ballColor = (path: (typeof BALLS)[number]) => {
+        if (path === SUNK_BALL) {
+            return palette.primary.main
+        }
+
+        return path === CUE_BALL ? '#fff' : '#c3ccde'
+    }
 
     return (
         <Box
-            aria-label="The foot end of a pool table with the balls racked. One corner pocket needs 9 balls and the other needs 7."
+            aria-label="The foot end of a pool table, with the balls racked for the break"
             component="svg"
             role="img"
             sx={{
@@ -47,34 +64,16 @@ export const HeroTable: React.FC = () => {
                 )}
             </g>
             <g fill={palette.background.default} strokeWidth="10">
-                <circle cx={POCKET.x} cy={POCKET.y} r="41" stroke={mine} />
-                <circle cx="466" cy="54" r="41" stroke={theirs} />
+                <circle cx="54" cy="54" r="41" stroke={palette.primary.main} />
+                <circle cx="466" cy="54" r="41" stroke={palette.info.main} />
             </g>
-            <g fontFamily={typography.h1.fontFamily} fontSize="31" fontWeight="800" letterSpacing=".5">
-                <text fill={mine} x="70" y="132">
-                    NEEDS 9
-                </text>
-                <text fill={theirs} textAnchor="end" x="450" y="132">
-                    NEEDS 7
-                </text>
+            <g ref={ballsRef}>
+                {BALLS.map((path) => {
+                    const [[, x, y]] = path
+
+                    return <circle cx={x} cy={y} fill={ballColor(path)} key={`${x}-${y}`} r="16" />
+                })}
             </g>
-            <g fill="#d5dcea">
-                {racked.map(({ x, y }) => (
-                    <circle cx={x} cy={y} key={`${x}-${y}`} r="16" />
-                ))}
-            </g>
-            <Box
-                component="circle"
-                cx={POCKET.x}
-                cy={POCKET.y}
-                fill={mine}
-                r="19"
-                sx={{
-                    '@media (prefers-reduced-motion: no-preference)': {
-                        animation: `${roll} 1.1s cubic-bezier(.2, .7, .3, 1) .5s backwards`,
-                    },
-                }}
-            />
         </Box>
     )
 }

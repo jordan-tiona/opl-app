@@ -23,7 +23,7 @@ test('the route config has signed-in pages, and some for admins only', () => {
 
 test.describe('signed out', () => {
     const pages = [
-        ['/', 'Finally, a one-pocket league in Colorado Springs'],
+        ['/', 'Colorado Springs One-Pocket League'],
         ['/about', 'About CSOPL'],
         ['/help', 'How to Use the App'],
         ['/join', 'Join the league'],
@@ -42,7 +42,7 @@ test.describe('signed out', () => {
         test(`is sent from ${path} to sign in`, async ({ page }) => {
             await page.goto(path)
             await expect(
-                page.getByRole('heading', { name: 'Finally, a one-pocket league in Colorado Springs' }),
+                page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
             ).toBeVisible()
             expect(new URL(page.url()).pathname).toBe('/')
         })
@@ -157,7 +157,7 @@ test.describe('player on a phone', () => {
         await page.getByRole('button', { name: 'Account and more' }).click()
         await page.getByRole('dialog').getByRole('button', { name: 'Sign Out' }).click()
         await expect(
-            page.getByRole('heading', { name: 'Finally, a one-pocket league in Colorado Springs' }),
+            page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
         ).toBeVisible()
     })
 
