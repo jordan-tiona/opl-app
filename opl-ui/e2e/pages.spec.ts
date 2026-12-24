@@ -240,6 +240,51 @@ test.describe('admin', () => {
         }
     })
 
+    test('saves a division after a refused name is corrected', async ({
+        page,
+        pageErrors,
+        request,
+    }) => {
+        const [players, divisions] = await Promise.all([
+            apiGet<Player[]>(request, admin(), '/players/'),
+            apiGet<Division[]>(request, admin(), '/divisions/'),
+        ])
+        const { player_id: id, last_name: lastName } = players[0]
+        const own = () => apiGet<Division[]>(request, admin(), `/players/${id}/divisions/`)
+        const before = (await own()).map((d) => d.division_id)
+        const division = divisions.find((d) => !before.includes(d.division_id))!
+        const chip = page.locator('.MuiChip-root').filter({ hasText: division.name })
+        const save = page.getByRole('button', { name: 'Save' })
+        const edit = page.getByRole('button', { name: 'Edit player' })
+
+        await page.goto(`/players/${id}`)
+        await edit.click()
+        await page.getByLabel('Last Name').fill('St.John')
+        await page.getByRole('button', { name: 'Add to a division' }).click()
+        await page.locator('main').getByRole('combobox').click()
+        await page.getByRole('option', { name: division.name, exact: true }).click()
+        await save.click()
+        await expect(page.getByText(/Names can't include web addresses/)).toBeVisible()
+        await expect(chip).toHaveCount(1)
+        expect(await own()).toHaveLength(before.length)
+        // The browser logs the refusal
+        expect(pageErrors.splice(0)).toEqual([expect.stringContaining('400')])
+
+        await page.getByLabel('Last Name').fill(lastName)
+        await save.click()
+        await expect(edit).toBeVisible()
+        await expect(chip).toHaveCount(1)
+        expect(await own()).toHaveLength(before.length + 1)
+
+        // Back to how it was, for the other tests
+        await edit.click()
+        await chip.locator('svg').click()
+        await save.click()
+        await expect(edit).toBeVisible()
+        await expect(chip).toHaveCount(0)
+        expect(await own()).toHaveLength(before.length)
+    })
+
     test("shows a division's recent matches and links to the rest", async ({ page, request }) => {
         const [divisions, players] = await Promise.all([
             apiGet<Division[]>(request, admin(), '/divisions/'),

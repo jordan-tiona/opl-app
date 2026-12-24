@@ -123,13 +123,23 @@ export const PlayerDetailPage: React.FC = () => {
         }))
     }
 
+    const isSaving = updatePlayer.isPending || addPlayerToDivision.isPending || removePlayerFromDivision.isPending
+
     const handleSave = async () => {
         try {
-            await Promise.all([
-                updatePlayer.mutateAsync({ id: playerId, data: formData }),
-                ...divisionEdits.added.map((divisionId) => addPlayerToDivision.mutateAsync({ divisionId, playerId })),
-                ...divisionEdits.removed.map((divisionId) => removePlayerFromDivision.mutateAsync({ divisionId, playerId })),
-            ])
+            await updatePlayer.mutateAsync({ id: playerId, data: formData })
+
+            // One at a time, forgetting each once it's saved, so that saving again after an error
+            // only sends the rest
+            for (const divisionId of divisionEdits.added) {
+                await addPlayerToDivision.mutateAsync({ divisionId, playerId })
+                setDivisionEdits((prev) => ({ ...prev, added: prev.added.filter((id) => id !== divisionId) }))
+            }
+
+            for (const divisionId of divisionEdits.removed) {
+                await removePlayerFromDivision.mutateAsync({ divisionId, playerId })
+                setDivisionEdits((prev) => ({ ...prev, removed: prev.removed.filter((id) => id !== divisionId) }))
+            }
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to save the player', 'error')
 
@@ -208,7 +218,7 @@ export const PlayerDetailPage: React.FC = () => {
                         <Typography variant="h6">Player Information</Typography>
                         {!isEditing && (
                             <Box sx={{ display: 'flex', gap: 0.5 }}>
-                                <IconButton onClick={() => setIsEditing(true)}>
+                                <IconButton aria-label="Edit player" onClick={() => setIsEditing(true)}>
                                     <EditIcon />
                                 </IconButton>
                                 {user?.is_admin && (
@@ -304,12 +314,12 @@ export const PlayerDetailPage: React.FC = () => {
                             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
                                 <Button onClick={handleCancel}>Cancel</Button>
                                 <Button
-                                    disabled={updatePlayer.isPending}
+                                    disabled={isSaving}
                                     startIcon={<SaveIcon />}
                                     variant="contained"
                                     onClick={handleSave}
                                 >
-                                    {updatePlayer.isPending ? 'Saving...' : 'Save'}
+                                    {isSaving ? 'Saving...' : 'Save'}
                                 </Button>
                             </Box>
                         </Box>
@@ -374,7 +384,7 @@ export const PlayerDetailPage: React.FC = () => {
                                 <Typography color="text.secondary" variant="body2">No divisions</Typography>
                             )}
                             {isEditing && !addingDivision && (
-                                <IconButton color="primary" size="small" onClick={() => setAddingDivision(true)}>
+                                <IconButton aria-label="Add to a division" color="primary" size="small" onClick={() => setAddingDivision(true)}>
                                     <AddIcon />
                                 </IconButton>
                             )}
