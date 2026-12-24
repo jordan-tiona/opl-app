@@ -39,6 +39,7 @@ def test_plain_text_stays_on_one_line():
         'Davis Jr.',
         'St. John',
         'José',
+        'Jose\u0301 M. Cruz',
         'Mike "Fats"',
         '李伟',
     ],
@@ -49,7 +50,21 @@ def test_real_names_are_fine(name):
 
 @pytest.mark.parametrize(
     'name',
-    ['evil.example', 'WWW.x', 'https://a', 'bit.ly/x', 'a@b', LINK, IMAGE, HTML, 'пример.рф'],
+    [
+        'evil.example',
+        'WWW.x',
+        'https://a',
+        'bit.ly/x',
+        'a@b',
+        LINK,
+        IMAGE,
+        HTML,
+        'пример.рф',
+        'cafe\u0301.com',
+        'evil\u200d.com',
+        'evil.\u200bcom',
+        'evil\uff0ecom',
+    ],
 )
 def test_links_are_not_names(name):
     assert looks_like_a_link(name) is True

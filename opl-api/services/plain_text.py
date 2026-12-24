@@ -1,6 +1,7 @@
 """Keeping text that players type from turning into links, images or formatting."""
 
 import re
+import unicodedata
 
 # A web address, or characters that only links and HTML need. A period needs two letters after it,
 # so that initials like J.R. are fine.
@@ -52,8 +53,17 @@ def break_links(text: str) -> str:
     return _EMAIL_OR_PERIOD.sub(lambda m: m[0] if '@' in m[0] else '.\u200c', text)
 
 
+def _visible(text: str) -> str:
+    """The text without separate accents and invisible characters, which can hide an address."""
+    return ''.join(
+        c
+        for c in unicodedata.normalize('NFKC', text)
+        if c.isspace() or unicodedata.category(c) not in ('Mn', 'Me', 'Cc', 'Cf')
+    )
+
+
 def looks_like_a_link(text: str) -> bool:
-    return bool(_LINK.search(text))
+    return bool(_LINK.search(_visible(text)))
 
 
 def plain(text: str) -> str:
