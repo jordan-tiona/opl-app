@@ -12,6 +12,10 @@ import { useState } from 'react'
 
 import { splitLinks } from '~/lib'
 
+/** The site answers with and without www. */
+const isOurSite = ({ host }: URL): boolean =>
+    ['csopl.com', 'www.csopl.com', window.location.host].includes(host)
+
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' }
 
 interface ExternalLinkDialogProps {
@@ -60,7 +64,7 @@ export const MessageText: React.FC<{ text: string }> = ({ text }) => {
                     return part
                 }
 
-                if (url.origin === window.location.origin) {
+                if (isOurSite(url)) {
                     return (
                         <Link {...NEW_TAB} color="inherit" href={url.href} key={i}>
                             {part}

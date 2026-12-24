@@ -27,7 +27,18 @@ describe('MessageText', () => {
     it("doesn't warn about our own site", () => {
         const url = `${window.location.origin}/standings`
 
-        renderWithProviders(<MessageText text={`See ${url}`} />)
+        renderWithProviders(<MessageText text={`See ${url} or csopl.com/help or www.csopl.com`} />)
         expect(screen.getByRole('link', { name: url })).toHaveAttribute('href', url)
+        expect(screen.getByRole('link', { name: 'csopl.com/help' })).toHaveAttribute(
+            'href',
+            'https://csopl.com/help',
+        )
+        expect(screen.getByRole('link', { name: 'www.csopl.com' })).toBeInTheDocument()
+    })
+
+    it('warns about addresses that only look like ours', () => {
+        renderWithProviders(<MessageText text="csopl.com.evil.example/a evil-csopl.com" />)
+        expect(screen.queryByRole('link')).not.toBeInTheDocument()
+        expect(screen.getAllByRole('button')).toHaveLength(2)
     })
 })
