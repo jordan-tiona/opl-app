@@ -252,10 +252,21 @@ def report_payment(
     ))
 
 
-def add_chat(session: Session, match: Match, first_sender_id: int, texts: list[str], unread: int = 0):
-    """A chat where the players take turns. The last `unread` messages haven't been seen."""
+def add_chat(
+    session: Session,
+    match: Match,
+    first_sender_id: int,
+    texts: list[str],
+    unread: int = 0,
+    end: datetime | None = None,
+):
+    """A chat where the players take turns, up to `end`, or now if there isn't one.
+
+    The last `unread` messages haven't been seen.
+    """
     other_id = match.player2_id if first_sender_id == match.player1_id else match.player1_id
-    start = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=len(texts) + 1)
+    end = end or datetime.now(UTC).replace(tzinfo=None)
+    start = end - timedelta(hours=len(texts) + 1)
     for i, text in enumerate(texts):
         sent = start + timedelta(hours=i, minutes=random.randint(0, 40))
         session.add(MatchMessage(
@@ -383,6 +394,24 @@ def play_session():
                 "Wednesday works, any time after 6",
                 "Great, how about 6:30?",
             ], unread=1)
+
+        # Closed, because their weeks are over. Written on the Monday evening, in UTC.
+        monday_evening = timedelta(days=1, hours=2)
+        my_earlier, _ = in_week(last_week - timedelta(weeks=1))
+        if my_last:
+            add_chat(session, my_last, test_player.player_id, [
+                "Hey, are you around Thursday for our match?",
+                "Thursday's good. 7 ok?",
+                "7 works, see you there",
+            ], end=last_week + monday_evening)
+        if my_earlier:
+            opponent_id = my_earlier.player1_id + my_earlier.player2_id - test_player.player_id
+            add_chat(session, my_earlier, opponent_id, [
+                "Can we play early this week? I'm out of town from Friday",
+                "Sure, how about tomorrow after work?",
+                "Perfect. I'll grab us a table for 5:30",
+                "Sounds good",
+            ], end=my_earlier.scheduled_date + monday_evening)
 
         session.flush()
         refresh_upcoming_matches(session, players)
