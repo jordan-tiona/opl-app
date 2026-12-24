@@ -4,10 +4,9 @@ import { MemoryRouter } from 'react-router'
 import type { Player, User } from '~/lib'
 
 let user: User
-const logout = jest.fn()
 const update = jest.fn<(change: { id: number; data: Partial<Player> }) => Promise<void>>()
 
-jest.unstable_mockModule('~/lib/auth', () => ({ useAuth: () => ({ user, logout }) }))
+jest.unstable_mockModule('~/lib/auth', () => ({ useAuth: () => ({ user }) }))
 jest.unstable_mockModule('~/lib/react-query', () => ({
     useAllPlayers: () => ({}),
     useMatchChats: () => ({}),
@@ -34,7 +33,6 @@ const renderPage = () =>
 
 beforeEach(() => {
     user = createMockUser()
-    logout.mockReset()
     update.mockReset()
     update.mockResolvedValue()
 })
@@ -55,11 +53,9 @@ it('saves only what changed', async () => {
     expect(await screen.findByText('Changes saved')).toBeInTheDocument()
 })
 
-it('lets someone without a player sign out', async () => {
+it("says so when there's no player for the account", () => {
     user = createMockUser({ player_id: null })
     renderPage()
 
     expect(screen.getByText('No player profile linked to your account.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Sign Out' }))
-    expect(logout).toHaveBeenCalled()
 })

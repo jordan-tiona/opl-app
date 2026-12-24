@@ -9,6 +9,7 @@ import {
     type IconComponent,
     MatchesIcon,
     PeopleIcon,
+    PersonIcon,
     PhoneIcon,
     StandingsIcon,
     TrophyIcon,
@@ -30,6 +31,7 @@ const matches: NavItem = { label: 'Matches', path: '/matches', icon: MatchesIcon
 const home: NavItem = { label: 'Home', path: '/profile', icon: HomeIcon }
 const standings: NavItem = { label: 'Standings', path: '/standings', icon: StandingsIcon }
 const messages: NavItem = { label: 'Messages', path: '/messages', icon: ChatIcon }
+const account: NavItem = { label: 'Your Account', path: '/account', icon: PersonIcon }
 const help: NavItem = { label: 'Help', path: '/help', icon: HelpIcon }
 const contact: NavItem = { label: 'Contact Us', path: '/contact', icon: PhoneIcon }
 const leagueSite: NavItem = { label: 'League Site', path: '/', icon: WebsiteIcon }
@@ -51,8 +53,9 @@ export const adminNavigation: Navigation = {
 
 export const playerNavigation: Navigation = {
     sidebar: [home, standings, messages, help, contact, leagueSite],
-    tabs: [home, standings, messages],
-    more: [help, contact, leagueSite],
+    tabs: [home, messages],
+    // On a desktop, their name in the sidebar opens their account
+    more: [standings, account, help, contact, leagueSite],
 }
 
 export const isCurrent = ({ path }: NavItem, pathname: string): boolean => {

@@ -4,10 +4,9 @@ import { Link as RouterLink, useLocation } from 'react-router'
 import { LogoutIcon } from '~/components/icons'
 import { useAuth } from '~/lib'
 
-import { adminNavigation, isCurrent } from './navigation'
+import { adminNavigation, isCurrent, playerNavigation } from './navigation'
 
-/** A row that opens a page, in this menu and on a player's account page */
-export const menuRowSx = {
+const rowSx = {
     display: 'flex',
     justifyContent: 'flex-start',
     gap: 2,
@@ -28,13 +27,11 @@ interface MoreSheetProps {
     onClose: () => void
 }
 
-/**
- * What an admin's tabs have no room for on a phone: the other pages, and signing out. Players
- * have those on their account page.
- */
+/** What the tabs have no room for on a phone: the other pages, and signing out. */
 export const MoreSheet: React.FC<MoreSheetProps> = ({ open, onClose }: MoreSheetProps) => {
     const { pathname } = useLocation()
     const { user, logout } = useAuth()
+    const { more } = user?.is_admin ? adminNavigation : playerNavigation
 
     return (
         <Drawer
@@ -62,12 +59,12 @@ export const MoreSheet: React.FC<MoreSheetProps> = ({ open, onClose }: MoreSheet
                 {user?.name ?? user?.email}
             </Typography>
             <Box component="nav">
-                {adminNavigation.more.map((item) => (
+                {more.map((item) => (
                     <ButtonBase
                         aria-current={isCurrent(item, pathname) ? 'page' : undefined}
                         component={RouterLink}
                         key={item.path}
-                        sx={menuRowSx}
+                        sx={rowSx}
                         to={item.path}
                         onClick={onClose}
                     >
@@ -76,7 +73,7 @@ export const MoreSheet: React.FC<MoreSheetProps> = ({ open, onClose }: MoreSheet
                     </ButtonBase>
                 ))}
             </Box>
-            <ButtonBase sx={menuRowSx} onClick={logout}>
+            <ButtonBase sx={rowSx} onClick={logout}>
                 <LogoutIcon />
                 Sign Out
             </ButtonBase>

@@ -166,35 +166,54 @@ test.describe('player on a phone', () => {
         await expectStaysOnScreen(page, page.getByRole('navigation', { name: 'Main' }))
     })
 
-    test('gets around with the tabs, and to the rest from their picture', async ({ page }) => {
+    test('gets around with the tabs, and to the rest from More', async ({ page }) => {
         await page.goto('/profile')
         const tabs = page.getByRole('navigation', { name: 'Main' })
 
-        await tabs.getByRole('link', { name: 'Standings' }).click()
-        await expect(page).toHaveURL(/standings/)
-        await expect(tabs.getByRole('link', { name: 'Standings' })).toHaveAttribute(
+        await tabs.getByRole('link', { name: 'Messages' }).click()
+        await expect(page).toHaveURL(/messages/)
+        await expect(tabs.getByRole('link', { name: 'Messages' })).toHaveAttribute(
             'aria-current',
             'page',
         )
 
-        const account = page.getByRole('link', { name: 'Your account' })
-        const morePages = page.getByRole('navigation', { name: 'More pages' })
+        const more = tabs.getByRole('button', { name: 'More' })
+        const menu = page.getByRole('dialog')
 
-        await account.click()
-        await morePages.getByRole('link', { name: 'Contact Us' }).click()
-        await expect(page).toHaveURL(/contact/)
+        for (const [name, url] of [
+            ['Standings', /standings/],
+            ['Your Account', /account/],
+            ['Contact Us', /contact/],
+        ] as const) {
+            await more.click()
+            await menu.getByRole('link', { name }).click()
+            await expect(page).toHaveURL(url)
+            await expect(menu).toBeHidden()
+            await expect(more).toHaveAttribute('aria-current', 'true')
+        }
 
         // Help is outside the app's own layout, so it needs a way back
-        await account.click()
-        await morePages.getByRole('link', { name: 'Help' }).click()
+        await more.click()
+        await menu.getByRole('link', { name: 'Help' }).click()
         await page.getByRole('banner').getByRole('link', { name: 'Go to App' }).click()
         await expect(page).toHaveURL(/profile/)
 
-        await account.click()
-        await morePages.getByRole('button', { name: 'Sign Out' }).click()
+        await more.click()
+        await menu.getByRole('button', { name: 'Sign Out' }).click()
         await expect(
             page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
         ).toBeVisible()
+    })
+
+    test('stays where it was when More closes', async ({ page }) => {
+        await page.goto('/profile')
+        await expect(page.getByRole('heading', { name: 'Coming Up' })).toBeVisible()
+        await page.evaluate(() => window.scrollTo(0, 100))
+        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+        await expect(page.getByRole('dialog')).toBeHidden()
+        await expect(page.getByRole('button', { name: 'More' })).toBeFocused()
+        expect(await page.evaluate(() => window.scrollY)).toBe(100)
     })
 
     test('keeps score on the whole screen, and can leave it for later', async ({ page, request }) => {
