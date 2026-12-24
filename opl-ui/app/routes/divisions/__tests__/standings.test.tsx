@@ -69,7 +69,7 @@ describe('StandingsPage with past sessions', () => {
         renderPage()
         expect(await screen.findByText('Division of 2')).toBeInTheDocument()
         expect(screen.getByText('Ada Gone')).toBeInTheDocument()
-        expect(screen.getByText('2-1, 1 bye')).toBeInTheDocument()
+        expect(screen.getByRole('cell', { name: '2–1, 1 bye' })).toBeInTheDocument()
         // Today's rating says nothing about how a past session went
         expect(screen.queryByText('Rating')).not.toBeInTheDocument()
     })
@@ -99,7 +99,7 @@ describe('StandingsPage with past sessions', () => {
 
         sessions = [now]
         renderPage()
-        expect(await screen.findByText('No session is being played right now')).toBeInTheDocument()
+        expect(await screen.findByText('No session is being played right now.')).toBeInTheDocument()
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     })
 })

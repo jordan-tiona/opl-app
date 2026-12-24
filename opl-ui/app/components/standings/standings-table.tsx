@@ -1,22 +1,19 @@
 import {
     Box,
     Card,
-    CardContent,
     Chip,
     Link,
-    Paper,
-    Stack,
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
     TableRow,
     Typography,
 } from '@mui/material'
 import { Link as RouterLink } from 'react-router'
 
-import { TrophyIcon } from '~/components/icons'
+import { srOnly } from '~/components/common'
+import { useAuth } from '~/lib'
 import { useSessionForfeits } from '~/lib/react-query'
 import { medalColors } from '~/theme'
 
@@ -30,212 +27,185 @@ export interface StandingsRow {
     stats: { wins: number; losses: number; points: number; byes: number }
 }
 
-/** e.g. "5-3", or "5-3, 1 bye" */
+/** On a phone, these are under the player's name instead */
+const wideOnly = { display: { xs: 'none', md: 'table-cell' } } as const
+
+/** e.g. "5–3", or "5–3, 1 bye" */
 const formatRecord = ({ wins, losses, byes }: StandingsRow['stats']): string =>
-    `${wins}-${losses}` + (byes ? `, ${byes} ${byes === 1 ? 'bye' : 'byes'}` : '')
+    `${wins}–${losses}${byes ? `, ${byes} ${byes === 1 ? 'bye' : 'byes'}` : ''}`
 
-const RankChip: React.FC<{ rank: number }> = ({ rank }) => {
-    if (rank <= 3) {
-        return (
-            <Chip
-                icon={rank === 1 ? <TrophyIcon /> : undefined}
-                label={rank}
-                size="small"
-                sx={{ ...medalColors[rank - 1], '& .MuiChip-icon': { color: 'inherit' } }}
-            />
-        )
-    }
-
-    return <Typography color="text.secondary">#{rank}</Typography>
-}
-
-/** Admins can open a player's page from their name. On a phone, the whole card is the link. */
-const PlayerName: React.FC<{
-    player: StandingsRow
-    linked: boolean
-    bold: boolean
-    stretch?: boolean
-}> = ({ player, linked, bold, stretch }) => {
-    const name = `${player.first_name} ${player.last_name}`
-
-    if (!linked) {
-        return (
-            <Typography fontWeight={bold ? 600 : 400} noWrap={stretch}>
-                {name}
-            </Typography>
-        )
-    }
-
-    return (
-        <Link
-            color="inherit"
-            component={RouterLink}
-            fontWeight={bold ? 600 : 400}
-            noWrap={stretch}
-            state={{ backLabel: 'Standings' }}
-            sx={
-                stretch
-                    ? {
-                          display: 'block',
-                          '&::after': { content: '""', position: 'absolute', inset: 0 },
-                      }
-                    : undefined
-            }
-            to={`/players/${player.player_id}`}
-            underline="hover"
-        >
-            {name}
-        </Link>
-    )
-}
-
-/** Out of the session for a third strike, so not eligible for the tournament */
-const ForfeitedChip: React.FC = () => (
-    <Chip
-        color="error"
-        label="Forfeited"
-        size="small"
-        sx={{ ml: 1, verticalAlign: 'middle' }}
-        title="Forfeited the rest of the session, and isn't eligible for the tournament"
-        variant="outlined"
-    />
+const Rank: React.FC<{ rank: number }> = ({ rank }) => (
+    <Box
+        component="span"
+        sx={{
+            display: 'inline-grid',
+            placeItems: 'center',
+            width: 30,
+            height: 30,
+            borderRadius: '50%',
+            fontWeight: 700,
+            // Only the first three have one
+            ...(medalColors[rank - 1] ?? { color: 'text.secondary' }),
+        }}
+    >
+        {rank}
+    </Box>
 )
 
-const StandingsCards: React.FC<{
-    players: StandingsRow[]
-    linked: boolean
-    forfeited: Set<number>
-}> = ({ players, linked, forfeited }) => (
-    <Stack spacing={1.5}>
-        {players.map((player, index) => {
-            const rank = index + 1
-
-            return (
-                <Card
-                    key={player.player_id}
-                    sx={{ bgcolor: rank <= 3 ? 'action.hover' : 'inherit', position: 'relative' }}
-                    variant="outlined"
-                >
-                    <CardContent sx={{ py: 1.5, px: 2, '&:last-child': { pb: 1.5 } }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <RankChip rank={rank} />
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <PlayerName
-                                    stretch
-                                    bold={rank <= 3}
-                                    linked={linked}
-                                    player={player}
-                                />
-                                {forfeited.has(player.player_id) && <ForfeitedChip />}
-                            </Box>
-                            <Typography color="secondary.main" fontWeight={600}>
-                                {player.stats.points} pts
-                            </Typography>
-                        </Box>
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                gap: 2,
-                                mt: 0.5,
-                                ml: 5.5,
-                            }}
-                        >
-                            <Typography color="text.secondary" variant="body2">
-                                {formatRecord(player.stats)}
-                            </Typography>
-                            {player.rating !== undefined && (
-                                <>
-                                    <Typography color="text.secondary" variant="body2">
-                                        Rating: {player.rating}
-                                    </Typography>
-                                    <Typography color="text.secondary" variant="body2">
-                                        Games: {player.games_played}
-                                    </Typography>
-                                </>
-                            )}
-                        </Box>
-                    </CardContent>
-                </Card>
-            )
-        })}
-    </Stack>
-)
-
-/** A division's standings in the order given: cards on a phone, a table otherwise. */
+/** A division's standings, in the order given. The signed-in player's own row is marked. */
 export const StandingsTable: React.FC<{
     players: StandingsRow[]
-    isMobile: boolean
+    /** Whether names open the player's page, which only admins can see */
     linked?: boolean
     sessionId: number
-}> = ({ players, isMobile, linked = false, sessionId }) => {
+}> = ({ players, linked = false, sessionId }) => {
+    const { user } = useAuth()
     const { data: forfeits } = useSessionForfeits(sessionId)
     const forfeited = new Set(forfeits?.map((f) => f.player_id))
     const showRating = players.some((p) => p.rating !== undefined)
 
-    if (isMobile) {
-        return <StandingsCards forfeited={forfeited} linked={linked} players={players} />
-    }
-
     return (
-        <TableContainer component={Paper}>
-            <Table>
+        <Card>
+            <Table
+                sx={{
+                    '& th, & td': { px: { xs: 1, md: 1.5 }, fontVariantNumeric: 'tabular-nums' },
+                    '& td': { py: 1.25, fontSize: '1rem' },
+                    '& th:first-of-type, & td:first-of-type': { pl: 1.75, pr: 0.5, width: 52 },
+                    '& th:last-child, & td:last-child': { pr: { xs: 1.75, md: 2.25 } },
+                    '& tr:last-child td': { borderBottom: 0 },
+                }}
+            >
                 <TableHead>
                     <TableRow>
-                        <TableCell align="center" sx={{ width: 80 }}>
-                            Rank
+                        <TableCell>
+                            <span style={srOnly}>Rank</span>
                         </TableCell>
                         <TableCell>Player</TableCell>
-                        <TableCell align="right">Points</TableCell>
-                        <TableCell align="right">Record</TableCell>
+                        <TableCell align="right" sx={wideOnly}>
+                            Record
+                        </TableCell>
                         {showRating && (
                             <>
-                                <TableCell align="right">Rating</TableCell>
-                                <TableCell align="right">Games</TableCell>
+                                <TableCell align="right" sx={wideOnly}>
+                                    Rating
+                                </TableCell>
+                                <TableCell align="right" sx={wideOnly}>
+                                    Games
+                                </TableCell>
                             </>
                         )}
+                        <TableCell align="right">Points</TableCell>
                     </TableRow>
                 </TableHead>
                 <TableBody>
                     {players.map((player, index) => {
-                        const rank = index + 1
+                        const name = `${player.first_name} ${player.last_name}`
+                        const isYou = player.player_id === user?.player_id
 
                         return (
                             <TableRow
                                 key={player.player_id}
-                                sx={{ bgcolor: rank <= 3 ? 'action.hover' : 'inherit' }}
+                                sx={{
+                                    bgcolor: isYou ? 'background.raised' : undefined,
+                                    '& td:first-of-type': {
+                                        boxShadow: (t) =>
+                                            isYou
+                                                ? `inset 5px 0 ${t.palette.primary.main}`
+                                                : undefined,
+                                    },
+                                }}
                             >
-                                <TableCell align="center">
-                                    <RankChip rank={rank} />
-                                </TableCell>
                                 <TableCell>
-                                    <PlayerName bold={rank <= 3} linked={linked} player={player} />
-                                    {forfeited.has(player.player_id) && <ForfeitedChip />}
+                                    <Rank rank={index + 1} />
                                 </TableCell>
-                                <TableCell align="right">
-                                    <Typography color="secondary.main" fontWeight={600}>
-                                        {player.stats.points}
-                                    </Typography>
-                                </TableCell>
-                                <TableCell align="right">
-                                    <Typography variant="body2">
+                                <TableCell sx={{ position: 'relative' }}>
+                                    <Box
+                                        sx={{
+                                            display: 'flex',
+                                            flexWrap: 'wrap',
+                                            alignItems: 'center',
+                                            columnGap: 1,
+                                            fontWeight: 600,
+                                            overflowWrap: 'anywhere',
+                                        }}
+                                    >
+                                        {linked ? (
+                                            <Link
+                                                color="inherit"
+                                                component={RouterLink}
+                                                state={{ backLabel: 'Standings' }}
+                                                sx={{
+                                                    // Tapping anywhere next to it works too
+                                                    '&::after': {
+                                                        content: '""',
+                                                        position: 'absolute',
+                                                        inset: 0,
+                                                    },
+                                                }}
+                                                to={`/players/${player.player_id}`}
+                                                underline="hover"
+                                            >
+                                                {name}
+                                            </Link>
+                                        ) : (
+                                            name
+                                        )}
+                                        {isYou && (
+                                            <Typography
+                                                color="primary"
+                                                component="span"
+                                                fontWeight={700}
+                                                variant="body2"
+                                            >
+                                                You
+                                            </Typography>
+                                        )}
+                                        {forfeited.has(player.player_id) && (
+                                            // Out for a third strike, so not in the tournament
+                                            <Chip
+                                                color="error"
+                                                label="Forfeited"
+                                                size="small"
+                                                title="Forfeited the rest of the session, and isn't eligible for the tournament"
+                                                variant="outlined"
+                                            />
+                                        )}
+                                    </Box>
+                                    <Typography
+                                        color="text.secondary"
+                                        sx={{ display: { md: 'none' } }}
+                                        variant="body2"
+                                    >
                                         {formatRecord(player.stats)}
+                                        {player.rating !== undefined && ` · Rating ${player.rating}`}
                                     </Typography>
+                                </TableCell>
+                                <TableCell align="right" sx={wideOnly}>
+                                    {formatRecord(player.stats)}
                                 </TableCell>
                                 {showRating && (
                                     <>
-                                        <TableCell align="right">
-                                            <Typography fontWeight={600}>
-                                                {player.rating}
-                                            </Typography>
+                                        <TableCell align="right" sx={wideOnly}>
+                                            {player.rating}
                                         </TableCell>
-                                        <TableCell align="right">{player.games_played}</TableCell>
+                                        <TableCell
+                                            align="right"
+                                            sx={{ ...wideOnly, color: 'text.secondary' }}
+                                        >
+                                            {player.games_played}
+                                        </TableCell>
                                     </>
                                 )}
+                                <TableCell align="right">
+                                    <Typography component="span" sx={{ lineHeight: 1 }} variant="h5">
+                                        {player.stats.points}
+                                    </Typography>
+                                </TableCell>
                             </TableRow>
                         )
                     })}
                 </TableBody>
             </Table>
-        </TableContainer>
+        </Card>
     )
 }

@@ -1,89 +1,20 @@
-import {
-    Alert,
-    Box,
-    Chip,
-    CircularProgress,
-    MenuItem,
-    Paper,
-    TextField,
-    Typography,
-    useMediaQuery,
-    useTheme,
-} from '@mui/material'
+import { Alert, Box, Chip, MenuItem, TextField, Typography } from '@mui/material'
 import { useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { PastStandings, StandingsTable, type StandingsRow } from '~/components/standings'
-import { getCurrentSession, getPastSessions, type Player, type PlayerScore, useAuth } from '~/lib'
 import {
-    useDivisionPlayers,
-    useDivisions,
-    usePlayerDivisions,
-    usePlayers,
-    useScores,
-    useSessions,
-} from '~/lib/react-query'
-
-/** Puts the division in standings order. Players who haven't played yet go last, by rating. */
-const buildSortedStandings = (players: Player[], scores: PlayerScore[]): StandingsRow[] => {
-    const playersById = new Map(players.map((p) => [p.player_id, p]))
-    const played = scores.flatMap(({ player_id, score, wins, losses, byes }) => {
-        const player = playersById.get(player_id)
-
-        return player ? [{ ...player, stats: { wins, losses, points: score, byes } }] : []
-    })
-    const playedIds = new Set(scores.map((s) => s.player_id))
-    const notPlayed = players
-        .filter((p) => !playedIds.has(p.player_id))
-        .sort((a, b) => b.rating - a.rating)
-        .map((p) => ({ ...p, stats: { wins: 0, losses: 0, points: 0, byes: 0 } }))
-
-    return [...played, ...notPlayed]
-}
-
-const SessionStandings: React.FC<{
-    sessionId: number
-    sessionName: string
-    divisionId: number
-    isMobile: boolean
-    sectionRef: (el: HTMLDivElement | null) => void
-}> = ({ sessionId, sessionName, divisionId, isMobile, sectionRef }) => {
-    const { data: divisionPlayers } = useDivisionPlayers(divisionId)
-    const { data: scores, isLoading } = useScores(sessionId, divisionId)
-
-    const sorted = useMemo(() => {
-        if (!divisionPlayers || !scores) {
-            return []
-        }
-
-        return buildSortedStandings(divisionPlayers, scores)
-    }, [divisionPlayers, scores])
-
-    return (
-        <Box ref={sectionRef} sx={{ mb: 4 }}>
-            <Typography gutterBottom variant="h5">
-                {sessionName}
-            </Typography>
-            {isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                    <CircularProgress />
-                </Box>
-            ) : sorted.length === 0 ? (
-                <Paper sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography color="text.secondary">No players in this division</Typography>
-                </Paper>
-            ) : (
-                <StandingsTable linked isMobile={isMobile} players={sorted} sessionId={sessionId} />
-            )}
-        </Box>
-    )
-}
+    DivisionStandings,
+    NoStandings,
+    PastStandings,
+    standingsGridSx,
+    StandingsLoading,
+} from '~/components/standings'
+import { getCurrentSession, getPastSessions, useAuth } from '~/lib'
+import { useDivisions, usePlayerDivisions, useSessions } from '~/lib/react-query'
 
 export const StandingsPage: React.FC = () => {
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const [searchParams, setSearchParams] = useSearchParams()
-    const { data: sessions, isLoading } = useSessions()
+    const { data: sessions, error } = useSessions()
     const pastSessions = useMemo(() => getPastSessions(sessions ?? []), [sessions])
     const hasCurrent = !!sessions?.some((s) => s.active)
     // In the URL, so reloading keeps it and a past session can be linked to. Between sessions,
@@ -93,8 +24,8 @@ export const StandingsPage: React.FC = () => {
         (hasCurrent ? undefined : pastSessions[0])
 
     return (
-        <Box>
-            <Typography gutterBottom variant="h3">
+        <>
+            <Typography component="h1" sx={{ mb: 2 }} variant="h4">
                 Standings
             </Typography>
 
@@ -102,8 +33,7 @@ export const StandingsPage: React.FC = () => {
                 <TextField
                     select
                     label="Session"
-                    size="small"
-                    sx={{ mt: 1, mb: 3, width: { xs: '100%', sm: 280 } }}
+                    sx={{ mb: 3, width: { xs: '100%', sm: 320 } }}
                     value={past?.session_id ?? 'current'}
                     onChange={(e) =>
                         setSearchParams(
@@ -121,78 +51,41 @@ export const StandingsPage: React.FC = () => {
                 </TextField>
             )}
 
-            {isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                    <CircularProgress />
-                </Box>
+            {error ? (
+                <Alert severity="error">Failed to load standings: {error.message}</Alert>
+            ) : !sessions ? (
+                <StandingsLoading />
             ) : past ? (
-                <PastStandings isMobile={isMobile} session={past} />
+                <PastStandings session={past} />
             ) : (
                 <CurrentStandings />
             )}
-        </Box>
+        </>
     )
 }
 
+/** The sessions being played now: every division for an admin, or the player's own. */
 const CurrentStandings: React.FC = () => {
     const { user } = useAuth()
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
-    const { data: players, isLoading: playersLoading, error } = usePlayers()
-    const { data: divisions, isLoading: divisionsLoading } = useDivisions()
-    const { data: sessions, isLoading: sessionsLoading } = useSessions({ active: true })
-    const { data: playerDivisions, isLoading: playerDivisionsLoading } = usePlayerDivisions(
+    const { data: divisions, error } = useDivisions()
+    const { data: sessions } = useSessions({ active: true })
+    const { data: ownDivisions, isLoading: ownLoading } = usePlayerDivisions(
         user?.player_id ?? 0,
         true,
     )
-    const sectionRefs = useRef<Map<number, HTMLDivElement>>(new Map())
+    const sectionRefs = useRef(new Map<string, HTMLElement>())
     const navRef = useRef<HTMLDivElement>(null)
-
-    // For non-admin: find the session they're playing in, and their division in it
-    const playerActiveSession = getCurrentSession(
-        sessions?.filter((s) =>
-            playerDivisions?.some((d) => s.division_ids.includes(d.division_id)),
-        ) ?? [],
-    )
-    const targetDivisionId = user?.is_admin
-        ? null
-        : (playerDivisions?.find((d) => playerActiveSession?.division_ids.includes(d.division_id))
-              ?.division_id ?? null)
-
-    const { data: targetDivisionPlayers } = useDivisionPlayers(targetDivisionId ?? 0)
-
-    const { data: scores, isLoading: scoresLoading } = useScores(
-        playerActiveSession?.session_id ?? 0,
-        targetDivisionId ?? undefined,
-    )
-
-    const isLoading =
-        playersLoading ||
-        divisionsLoading ||
-        sessionsLoading ||
-        playerDivisionsLoading ||
-        scoresLoading
-
-    const playerStandings = useMemo(() => {
-        if (!players || !scores || user?.is_admin) {
-            return []
-        }
-
-        const divPlayers = targetDivisionPlayers ?? []
-
-        return buildSortedStandings(divPlayers, scores)
-    }, [players, scores, targetDivisionPlayers, user?.is_admin])
 
     if (error) {
         return <Alert severity="error">Failed to load standings: {error.message}</Alert>
     }
 
-    const activeSessions = sessions ?? []
-    const divisionMap = new Map(divisions?.map((d) => [d.division_id, d.name]) ?? [])
+    if (!divisions || !sessions || ownLoading) {
+        return <StandingsLoading />
+    }
 
-    // Build session+division combos for admin view
-    const adminCombos = activeSessions.flatMap((session) =>
-        (divisions ?? [])
+    const all = sessions.flatMap((session) =>
+        divisions
             .filter((division) => session.division_ids.includes(division.division_id))
             .map((division) => ({
                 session,
@@ -200,106 +93,92 @@ const CurrentStandings: React.FC = () => {
                 key: `${session.session_id}-${division.division_id}`,
             })),
     )
-    const showSessionNav = user?.is_admin && adminCombos.length > 1
+    const isOwn = (divisionId: number) => ownDivisions?.some((d) => d.division_id === divisionId)
+    const ownSession = getCurrentSession(sessions.filter((s) => s.division_ids.some(isOwn)))
+    const shown = user?.is_admin
+        ? all
+        : all
+              .filter((c) => c.session === ownSession && isOwn(c.division.division_id))
+              .slice(0, 1)
 
-    // The division chips stay on screen, so land the division just below them rather than
-    // underneath
-    const scrollToCombo = (key: string) => {
-        const section = sectionRefs.current.get(key as unknown as number)
+    if (shown.length === 0) {
+        return <NoStandings>No session is being played right now.</NoStandings>
+    }
 
-        if (!section) {
-            return
+    // The buttons stay on screen, so land the division just below them rather than underneath
+    const scrollTo = (key: string) => {
+        const section = sectionRefs.current.get(key)
+
+        if (section) {
+            const covered = navRef.current?.offsetHeight ?? 0
+            const top = window.scrollY + section.getBoundingClientRect().top - covered - 8
+
+            window.scrollTo({ top, behavior: 'smooth' })
         }
-
-        const covered = navRef.current?.offsetHeight ?? 0
-        const top = window.scrollY + section.getBoundingClientRect().top - covered - 8
-
-        window.scrollTo({ top, behavior: 'smooth' })
     }
 
     return (
         <>
-            {showSessionNav && (
+            {shown.length > 1 && (
                 <Box
+                    aria-label="Divisions"
+                    component="nav"
                     ref={navRef}
                     sx={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: 1,
-                        mb: 3,
                         position: 'sticky',
                         top: 0,
                         zIndex: 10,
-                        bgcolor: 'background.default',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                        mb: 2,
                         py: 1,
+                        bgcolor: 'background.default',
                     }}
                 >
-                    {adminCombos.map(({ session, division, key }) => (
+                    {shown.map(({ session, division, key }) => (
                         <Chip
                             clickable
-                            color="primary"
                             key={key}
-                            label={`${division.name} - ${session.name}`}
+                            label={
+                                sessions.length > 1
+                                    ? `${division.name} · ${session.name}`
+                                    : division.name
+                            }
+                            sx={{ height: 40, px: 0.5, borderRadius: 3, fontSize: '0.95rem' }}
                             variant="outlined"
-                            onClick={() => scrollToCombo(key)}
+                            onClick={() => scrollTo(key)}
                         />
                     ))}
                 </Box>
             )}
 
-            {playersLoading || divisionsLoading || sessionsLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                    <CircularProgress />
-                </Box>
-            ) : user?.is_admin && adminCombos.length === 0 ? (
-                <Paper sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography color="text.secondary">
-                        No session is being played right now
-                    </Typography>
-                </Paper>
-            ) : user?.is_admin && divisions && players ? (
-                adminCombos.map(({ session, division, key }) => (
-                    <SessionStandings
-                        divisionId={division.division_id}
-                        isMobile={isMobile}
+            <Box sx={standingsGridSx}>
+                {shown.map(({ session, division, key }) => (
+                    <section
                         key={key}
-                        sectionRef={(el) => {
+                        ref={(el) => {
                             if (el) {
-                                sectionRefs.current.set(key as unknown as number, el)
+                                sectionRefs.current.set(key, el)
                             } else {
-                                sectionRefs.current.delete(key as unknown as number)
+                                sectionRefs.current.delete(key)
                             }
                         }}
-                        sessionId={session.session_id}
-                        sessionName={`${division.name} - ${session.name}`}
-                    />
-                ))
-            ) : isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                    <CircularProgress />
-                </Box>
-            ) : playerStandings.length === 0 ? (
-                <Paper sx={{ p: 4, textAlign: 'center' }}>
-                    <Typography color="text.secondary">
-                        {playerActiveSession
-                            ? 'No players found'
-                            : 'No session is being played right now'}
-                    </Typography>
-                </Paper>
-            ) : (
-                <>
-                    {playerActiveSession && targetDivisionId && (
-                        <Typography gutterBottom color="text.secondary" variant="h5">
-                            {divisionMap.get(targetDivisionId) ?? ''} - {playerActiveSession.name}
+                    >
+                        <Typography component="h2" variant="h5">
+                            {division.name}
                         </Typography>
-                    )}
-                    <StandingsTable
-                        isMobile={isMobile}
-                        players={playerStandings}
-                        sessionId={playerActiveSession?.session_id ?? 0}
-                    />
-                </>
-            )}
+                        <Typography color="text.secondary" sx={{ mb: 1.25 }}>
+                            {session.name}
+                        </Typography>
+                        <DivisionStandings
+                            divisionId={division.division_id}
+                            linked={user?.is_admin}
+                            sessionId={session.session_id}
+                        />
+                    </section>
+                ))}
+            </Box>
         </>
     )
 }
