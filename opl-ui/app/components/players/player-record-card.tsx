@@ -2,7 +2,6 @@ import {
     Box,
     Button,
     Card,
-    CardContent,
     Chip,
     CircularProgress,
     Stack,
@@ -31,16 +30,15 @@ export const PlayerRecordCard: React.FC<{ playerId: number }> = ({ playerId }) =
     }
 
     return (
-        <Card sx={{ mb: 3 }}>
-            <CardContent>
-                <Typography gutterBottom variant="h6">
+        <Card component="section" sx={{ p: { xs: 2, md: 2.75 }, borderRadius: 5.5 }}>
+                <Typography gutterBottom component="h2" variant="h5">
                     Disputes and Strikes
                 </Typography>
                 {!record ? (
                     <CircularProgress size={24} />
                 ) : (
                     <>
-                        <Typography color="text.secondary" variant="body2">
+                        <Typography color="text.secondary">
                             {describeRecord(record)}. Strikes last six months.
                         </Typography>
                         <Stack spacing={1.5} sx={{ mt: record.strikes.length ? 2 : 0 }}>
@@ -71,7 +69,8 @@ export const PlayerRecordCard: React.FC<{ playerId: number }> = ({ playerId }) =
                                             <Button
                                                 color="error"
                                                 disabled={removeStrike.isPending}
-                                                size="small"
+                                                sx={{ minHeight: 44 }}
+                                                variant="outlined"
                                                 onClick={() => handleRemove(strike.strike_id)}
                                             >
                                                 Remove
@@ -83,7 +82,6 @@ export const PlayerRecordCard: React.FC<{ playerId: number }> = ({ playerId }) =
                         </Stack>
                     </>
                 )}
-            </CardContent>
         </Card>
     )
 }

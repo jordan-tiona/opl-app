@@ -1,11 +1,7 @@
 import { Box, Typography } from '@mui/material'
 
+import { RatingChange } from '~/components/common'
 import { describeGame, type Game, getWeights, type Match } from '~/lib'
-
-const signed = (change: number) => (change > 0 ? `+${change}` : `${change}`.replace('-', '−'))
-
-const changeColor = (change: number) =>
-    change > 0 ? 'success.main' : change < 0 ? 'error.main' : 'text.secondary'
 
 /** Each game of a match from the player's side, and what the match did to their rating. */
 export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: number }> = ({
@@ -41,9 +37,7 @@ export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: numbe
                         <Typography fontWeight={600} sx={{ flexGrow: 1 }}>
                             {text}
                         </Typography>
-                        <Typography color={changeColor(change)} fontWeight={600}>
-                            {signed(change)}
-                        </Typography>
+                        <RatingChange change={change} />
                     </Box>
                 ))}
             </Box>
@@ -62,9 +56,7 @@ export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: numbe
                     <Typography color="text.secondary">
                         Your rating went from {before} to {before + total}
                     </Typography>
-                    <Typography color={changeColor(total)} fontWeight={700}>
-                        {signed(total)}
-                    </Typography>
+                    <RatingChange change={total} fontWeight={700} />
                 </Box>
             )}
         </>

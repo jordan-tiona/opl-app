@@ -1,12 +1,4 @@
-import {
-    Autocomplete,
-    Box,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Select,
-    TextField,
-} from '@mui/material'
+import { Autocomplete, Box, MenuItem, TextField } from '@mui/material'
 import { useMemo } from 'react'
 import DatePicker from 'react-datepicker'
 
@@ -27,7 +19,6 @@ interface MatchFiltersProps {
     completionFilter: CompletionFilter
     onCompletionFilterChange: (filter: CompletionFilter) => void
     players: Player[]
-    vertical?: boolean
 }
 
 export const MatchFilters: React.FC<MatchFiltersProps> = ({
@@ -42,7 +33,6 @@ export const MatchFilters: React.FC<MatchFiltersProps> = ({
     completionFilter,
     onCompletionFilterChange,
     players,
-    vertical = false,
 }: MatchFiltersProps) => {
     const { data: sessions } = useSessions()
     const { data: divisions } = useDivisions()
@@ -62,29 +52,23 @@ export const MatchFilters: React.FC<MatchFiltersProps> = ({
     return (
         <Box
             sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: 2,
-                mb: 3,
-                ...(vertical && { flexDirection: 'column', alignItems: 'stretch' }),
+                display: 'grid',
+                gap: 1.5,
+                gridTemplateColumns: {
+                    xs: 'minmax(0, 1fr)',
+                    md: 'repeat(auto-fit, minmax(190px, 1fr))',
+                },
+                mb: { md: 2.5 },
             }}
         >
             <DatePicker
                 selectsRange
-                customInput={
-                    <input
-                        className={
-                            vertical
-                                ? 'date-range-picker-input date-range-picker-input--full'
-                                : 'date-range-picker-input'
-                        }
-                    />
-                }
+                customInput={<input aria-label="Dates" className="date-range-picker-input" />}
                 dateFormat="MMM d, yyyy"
                 endDate={dateRange.end ? new Date(dateRange.end + 'T00:00:00') : null}
-                placeholderText="Date range"
+                placeholderText="Any dates"
                 startDate={dateRange.start ? new Date(dateRange.start + 'T00:00:00') : null}
+                wrapperClassName="date-range-picker"
                 onChange={([start, end]) => {
                     onDateRangeChange({
                         start: start ? toLocalDateString(start) : '',
@@ -94,7 +78,6 @@ export const MatchFilters: React.FC<MatchFiltersProps> = ({
             />
 
             <Autocomplete
-                fullWidth
                 filterOptions={(options, { inputValue }) => {
                     const term = inputValue.toLowerCase()
 
@@ -104,66 +87,57 @@ export const MatchFilters: React.FC<MatchFiltersProps> = ({
                             String(p.player_id).includes(term),
                     )
                 }}
+                getOptionKey={(option) => option.player_id}
                 getOptionLabel={(option) =>
                     `${option.first_name} ${option.last_name} (#${option.player_id})`
                 }
                 isOptionEqualToValue={(option, value) => option.player_id === value.player_id}
                 options={sortedPlayers}
                 renderInput={(params) => <TextField {...params} label="Player" />}
-                size="small"
-                sx={{ width: vertical ? '100%' : 220 }}
                 value={selectedPlayer}
                 onChange={(_, value) => onPlayerChange(value)}
             />
 
-            <FormControl fullWidth={vertical} size="small" sx={{ minWidth: vertical ? undefined : 130 }}>
-                <InputLabel>Session</InputLabel>
-                <Select
-                    label="Session"
-                    value={sessionId !== null ? String(sessionId) : ''}
-                    onChange={(e) =>
-                        onSessionIdChange(e.target.value === '' ? null : Number(e.target.value))
-                    }
-                >
-                    <MenuItem value="">All</MenuItem>
-                    {sessions?.map((s) => (
-                        <MenuItem key={s.session_id} value={String(s.session_id)}>
-                            {s.name}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </FormControl>
+            <TextField
+                select
+                label="Session"
+                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+                value={sessionId ?? ''}
+                onChange={(e) => onSessionIdChange(Number(e.target.value) || null)}
+            >
+                <MenuItem value="">All</MenuItem>
+                {sessions?.map((s) => (
+                    <MenuItem key={s.session_id} value={s.session_id}>
+                        {s.name}
+                    </MenuItem>
+                ))}
+            </TextField>
 
-            <FormControl fullWidth={vertical} size="small" sx={{ minWidth: vertical ? undefined : 150 }}>
-                <InputLabel>Division</InputLabel>
-                <Select
-                    label="Division"
-                    value={divisionId !== null ? String(divisionId) : ''}
-                    onChange={(e) =>
-                        onDivisionIdChange(e.target.value === '' ? null : Number(e.target.value))
-                    }
-                >
-                    <MenuItem value="">All</MenuItem>
-                    {divisions?.map((d) => (
-                        <MenuItem key={d.division_id} value={String(d.division_id)}>
-                            {d.name}
-                        </MenuItem>
-                    ))}
-                </Select>
-            </FormControl>
+            <TextField
+                select
+                label="Division"
+                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+                value={divisionId ?? ''}
+                onChange={(e) => onDivisionIdChange(Number(e.target.value) || null)}
+            >
+                <MenuItem value="">All</MenuItem>
+                {divisions?.map((d) => (
+                    <MenuItem key={d.division_id} value={d.division_id}>
+                        {d.name}
+                    </MenuItem>
+                ))}
+            </TextField>
 
-            <FormControl fullWidth={vertical} size="small" sx={{ minWidth: vertical ? undefined : 140 }}>
-                <InputLabel>Status</InputLabel>
-                <Select
-                    label="Status"
-                    value={completionFilter}
-                    onChange={(e) => onCompletionFilterChange(e.target.value as CompletionFilter)}
-                >
-                    <MenuItem value="all">All</MenuItem>
-                    <MenuItem value="completed">Completed</MenuItem>
-                    <MenuItem value="scheduled">Scheduled</MenuItem>
-                </Select>
-            </FormControl>
+            <TextField
+                select
+                label="Status"
+                value={completionFilter}
+                onChange={(e) => onCompletionFilterChange(e.target.value as CompletionFilter)}
+            >
+                <MenuItem value="all">All</MenuItem>
+                <MenuItem value="completed">Completed</MenuItem>
+                <MenuItem value="scheduled">Scheduled</MenuItem>
+            </TextField>
         </Box>
     )
 }

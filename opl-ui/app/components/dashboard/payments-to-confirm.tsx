@@ -1,15 +1,9 @@
 import { Box, Button, Typography } from '@mui/material'
 
-import { formatWeekRange, parseUtc, type PendingPayment, type Player, useSnackbar } from '~/lib'
+import { formatPaymentMethod, formatWeekRange, parseUtc, type PendingPayment, type Player, useSnackbar } from '~/lib'
 import { useConfirmPayment } from '~/lib/react-query'
 
 import { Panel, PanelEmpty } from './panel'
-
-const METHOD_NAMES: Record<string, string> = {
-    cashapp: 'Cash App',
-    venmo: 'Venmo',
-    zelle: 'Zelle',
-}
 
 interface PaymentsToConfirmProps {
     /** Undefined while they load */
@@ -31,7 +25,7 @@ export const PaymentsToConfirm: React.FC<PaymentsToConfirmProps> = ({ payments, 
     }
 
     const describe = (payment: PendingPayment) => {
-        const method = METHOD_NAMES[payment.payment_method ?? ''] ?? 'an unknown method'
+        const method = formatPaymentMethod(payment.payment_method)
         const sent =
             payment.player_confirmed_at &&
             parseUtc(payment.player_confirmed_at).toLocaleDateString('en-US', {

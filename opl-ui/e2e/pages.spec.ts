@@ -666,6 +666,24 @@ test.describe('admin on a phone', () => {
         expect(box!.y).toBeGreaterThanOrEqual(nav!.y + nav!.height)
     })
 
+    test('filters the matches, and opens one', async ({ page }) => {
+        await page.goto('/matches')
+        await page.getByRole('button', { name: 'Filters' }).click()
+        const filters = page.getByRole('dialog', { name: 'Filters' })
+
+        await filters.getByRole('combobox', { name: 'Status' }).click()
+        await page.getByRole('option', { name: 'Scheduled' }).click()
+        await filters.getByRole('button', { name: /^Show \d+ Match/ }).click()
+        await expect(page.getByRole('button', { name: 'Filters (1)' })).toBeVisible()
+
+        const match = page.getByRole('button', { name: / vs .*Scheduled/ }).first()
+
+        await match.click()
+        await expect(match).toHaveAttribute('aria-expanded', 'true')
+        await expect(page.getByRole('link', { name: 'Print Score Sheet' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Add Game' })).toBeVisible()
+    })
+
     test('opens the pages without a tab from More', async ({ page }) => {
         await page.goto('/dashboard')
         await page.getByRole('button', { name: 'More' }).click()
