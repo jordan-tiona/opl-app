@@ -86,6 +86,25 @@ it("opens on this week's match, ready to score", () => {
     expect(card('vs Dana Ruiz').getAllByText('balls to win')).toHaveLength(2)
 })
 
+it("shows both ratings, the player's first", () => {
+    matches = [
+        createMatch({
+            match_id: 1,
+            player1_id: 2,
+            player2_id: 1,
+            player1_rating: 655,
+            player2_rating: 612,
+            scheduled_date: inWeeks(0),
+        }),
+    ]
+    renderHome()
+
+    expect(card('vs Dana Ruiz').getAllByText(/^Rating /).map((el) => el.textContent)).toEqual([
+        'Rating 612',
+        'Rating 655',
+    ])
+})
+
 it('has no week number without a start date', () => {
     startDate = null
     renderHome()
