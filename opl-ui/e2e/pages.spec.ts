@@ -92,8 +92,16 @@ test.describe('player opening an admin page', () => {
 /** Whether part of the navigation is still on screen after scrolling to the bottom. */
 const expectStaysOnScreen = async (page: Page, navigation: Locator) => {
     await expect(navigation).toBeInViewport({ ratio: 0.95 })
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+    // Again until it moves, because there's nothing to scroll before the page has loaded
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                window.scrollTo(0, document.body.scrollHeight)
+
+                return window.scrollY
+            }),
+        )
+        .toBeGreaterThan(200)
     await expect(navigation).toBeInViewport({ ratio: 0.95 })
 }
 
