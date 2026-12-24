@@ -83,7 +83,7 @@ const SECTIONS = [
 ]
 
 const Section: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => (
-    <Box component="section" id={id} sx={{ scrollMarginTop: 80 }}>
+    <Box component="section" id={id} sx={{ scrollMarginTop: 16 }}>
         <Typography gutterBottom component="h2" variant="h5">
             {SECTIONS.find((s) => s.id === id)?.title}
         </Typography>
@@ -162,7 +162,7 @@ export const HelpPage: React.FC = () => {
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 <Section id="signing-in">
                     <Text>
-                        Tap <strong>Sign In</strong> and choose the Google account for the email you
+                        Tap <strong>Player Sign In</strong> and choose the Google account for the email you
                         signed up with. You'll stay signed in on that device for 30 days.
                     </Text>
                     <Text>

@@ -6,7 +6,7 @@ import {
 import { Box, Button, Card, CardContent, Container, Grid, Typography } from '@mui/material'
 import { useNavigate } from 'react-router'
 
-import { useAuth } from '~/lib'
+import { appHome, useAuth } from '~/lib'
 
 const features = [
     {
@@ -32,17 +32,12 @@ const features = [
 export const LandingPage: React.FC = () => {
     const navigate = useNavigate()
     const { user } = useAuth()
-    const heroLink = !user
-        ? { label: 'About the League', path: '/about' }
-        : user.is_admin
-          ? { label: 'Go to Dashboard', path: '/dashboard' }
-          : { label: 'Go to My Profile', path: '/profile' }
+    const heroLink = user ? appHome(user) : { label: 'About the League', path: '/about' }
 
     return (
         <Box>
             <Box
                 sx={{
-                    bgcolor: 'background.nav',
                     borderBottom: 1,
                     borderColor: 'divider',
                     textAlign: 'center',

@@ -71,10 +71,23 @@ const expectStaysOnScreen = async (page: Page, navigation: Locator) => {
 test.describe('signed out on a phone', () => {
     test.use(PHONE)
 
-    test('keeps the top bar on screen while scrolling', async ({ page }) => {
-        await page.goto('/about')
-        await expect(page.getByRole('heading', { name: 'About CSOPL' })).toBeVisible()
-        await expectStaysOnScreen(page, page.getByRole('button', { name: 'Open menu' }))
+    test('finds signing in at the top and the other pages at the bottom', async ({ page }) => {
+        await page.goto('/')
+        await expect(page.getByRole('banner').getByText('Player Sign In')).toBeInViewport()
+
+        const footer = page.getByRole('contentinfo')
+
+        for (const [link, heading] of [
+            ['About CSOPL', 'About CSOPL'],
+            ['Help', 'How to Use the App'],
+            ['Join CSOPL', 'Join CSOPL'],
+        ]) {
+            await footer.getByRole('link', { name: link }).click()
+            await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+        }
+
+        await page.getByRole('banner').getByRole('link', { name: 'CSOPL' }).click()
+        await expect(page).toHaveURL('/')
     })
 })
 
@@ -103,6 +116,12 @@ test.describe('player on a phone', () => {
         await page.getByRole('dialog').getByRole('link', { name: 'Contact Us' }).click()
         await expect(page).toHaveURL(/contact/)
         await expect(page.getByRole('dialog')).toBeHidden()
+
+        // Help is outside the app's own layout, so it needs a way back
+        await page.getByRole('button', { name: 'Account and more' }).click()
+        await page.getByRole('dialog').getByRole('link', { name: 'Help' }).click()
+        await page.getByRole('banner').getByRole('link', { name: 'Go to App' }).click()
+        await expect(page).toHaveURL(/profile/)
 
         await page.getByRole('button', { name: 'Account and more' }).click()
         await page.getByRole('dialog').getByRole('button', { name: 'Sign Out' }).click()
