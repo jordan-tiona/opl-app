@@ -412,7 +412,7 @@ export const SessionDetailPage: React.FC = () => {
                             <Typography sx={{ mb: 2 }} variant="h5">
                                 Final Standings
                             </Typography>
-                            <PastStandings isMobile={isMobile} session={session} />
+                            <PastStandings session={session} />
                         </>
                     ) : (
                         <>

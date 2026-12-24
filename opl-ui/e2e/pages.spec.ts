@@ -212,6 +212,18 @@ test.describe('player on a phone', () => {
         await expect(page.getByText('Rating History')).toBeVisible()
     })
 
+    test('finds themselves in the standings', async ({ page }) => {
+        const player = demoPlayer()
+
+        await page.goto('/standings')
+        const row = page.getByRole('row').filter({ hasText: 'You' })
+
+        await expect(row).toHaveCount(1)
+        await expect(row).toContainText(player.name!)
+        // Only admins can open a player's page
+        await expect(row.getByRole('link')).toHaveCount(0)
+    })
+
     test('changes their phone number and email settings', async ({ page }) => {
         await page.goto('/account')
         const save = page.getByRole('button', { name: 'Save Changes' })
