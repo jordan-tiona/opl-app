@@ -334,6 +334,8 @@ test.describe('player on a phone', () => {
         )
         const match = matches.find((m) => m.match_id === open!.match_id)!
 
+        // Too short for all the messages
+        await page.setViewportSize({ width: 390, height: 480 })
         await page.goto('/profile/matches')
         const opponent = open!.players.find((p) => p.player_id !== player.player_id)!
         const row = page
@@ -349,6 +351,11 @@ test.describe('player on a phone', () => {
         await dialog.getByRole('button', { name: 'Send' }).click()
         await expect(dialog.getByText(text)).toBeVisible()
         await expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+        // It opens at the newest message, but the notice doesn't scroll away with the old ones
+        expect(await dialog.getByRole('log').evaluate((log) => log.scrollTop)).toBeGreaterThan(0)
+        await expect(dialog.getByText('League admins can also read this chat.')).toBeInViewport({
+            ratio: 1,
+        })
 
         // Links to other sites come with a warning
         const url = `https://pool-hall.example/tables?t=${Date.now()}`

@@ -126,6 +126,17 @@ export const MatchChat: React.FC<MatchChatProps> = ({ matchId, titleId, start, e
                 )}
                 {end}
             </Box>
+            {/* Not in the messages, which open scrolled to the newest one */}
+            {isPlaying && (
+                <Typography
+                    align="center"
+                    color="text.secondary"
+                    sx={{ flexShrink: 0, px: 2, py: 1, bgcolor: 'background.raised' }}
+                    variant="body2"
+                >
+                    League admins can also read this chat.
+                </Typography>
+            )}
             <Box
                 aria-label={title ? `Messages with ${title}` : 'Messages'}
                 ref={logRef}
@@ -143,11 +154,6 @@ export const MatchChat: React.FC<MatchChatProps> = ({ matchId, titleId, start, e
                 // To scroll it with the keyboard
                 tabIndex={0}
             >
-                {isPlaying && (
-                    <Typography align="center" color="text.secondary" variant="body2">
-                        League admins can also read this chat.
-                    </Typography>
-                )}
                 {!chat && !error && <CircularProgress sx={{ m: 'auto' }} />}
                 {!chat && error && (
                     <Typography color="error" sx={{ m: 'auto' }}>
