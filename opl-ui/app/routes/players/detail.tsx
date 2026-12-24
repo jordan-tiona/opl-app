@@ -373,10 +373,10 @@ export const PlayerDetailPage: React.FC = () => {
                                     variant={d.active ? 'filled' : 'outlined'}
                                     onClick={!isEditing ? () => navigate(`/divisions/${d.division_id}`, backTo(`${player.first_name} ${player.last_name}`)) : undefined}
                                     {...(isEditing ? {
-                                        onDelete: () => setDivisionEdits((prev) => ({
-                                            added: prev.added.filter((id) => id !== d.division_id),
-                                            removed: prev.removed.includes(d.division_id) ? prev.removed : [...prev.removed, d.division_id],
-                                        })),
+                                        // Only a saved division has to be removed
+                                        onDelete: () => setDivisionEdits((prev) => prev.added.includes(d.division_id)
+                                            ? { ...prev, added: prev.added.filter((id) => id !== d.division_id) }
+                                            : { ...prev, removed: [...prev.removed, d.division_id] }),
                                     } : {})}
                                 />
                             ))}
@@ -398,10 +398,10 @@ export const PlayerDetailPage: React.FC = () => {
                                         onChange={(e) => {
                                             const id = e.target.value as number
 
-                                            setDivisionEdits((prev) => ({
-                                                added: prev.added.includes(id) ? prev.added : [...prev.added, id],
-                                                removed: prev.removed.filter((r) => r !== id),
-                                            }))
+                                            // One they were only about to be removed from is still saved
+                                            setDivisionEdits((prev) => prev.removed.includes(id)
+                                                ? { ...prev, removed: prev.removed.filter((r) => r !== id) }
+                                                : { ...prev, added: [...prev.added, id] })
                                             setSelectedDivisionId('')
                                             setAddingDivision(false)
                                         }}

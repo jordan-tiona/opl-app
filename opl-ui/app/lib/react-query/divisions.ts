@@ -16,6 +16,11 @@ import {
 
 import { queryKeys } from './query-keys'
 
+/** For a change that was already made, maybe by another admin: there's nothing left to do. */
+const ignoreStatus = (status: number) => (err: Error & { status?: number }): void => {
+    if (err.status !== status) {throw err}
+}
+
 export const useDivisions = (): UseQueryResult<Division[]> => {
     return useQuery({
         queryKey: queryKeys.divisions,
@@ -83,7 +88,8 @@ export const useAddPlayerToDivision = (): UseMutationResult<
     const queryClient = useQueryClient()
 
     return useMutation({
-        mutationFn: ({ divisionId, playerId }) => api.divisions.addPlayer(divisionId, playerId),
+        mutationFn: ({ divisionId, playerId }) =>
+            api.divisions.addPlayer(divisionId, playerId).catch(ignoreStatus(409)),
         onSuccess: (_, { divisionId, playerId }) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.divisionPlayers(divisionId) })
             queryClient.invalidateQueries({ queryKey: queryKeys.playerDivisions(playerId) })
@@ -99,7 +105,8 @@ export const useRemovePlayerFromDivision = (): UseMutationResult<
     const queryClient = useQueryClient()
 
     return useMutation({
-        mutationFn: ({ divisionId, playerId }) => api.divisions.removePlayer(divisionId, playerId),
+        mutationFn: ({ divisionId, playerId }) =>
+            api.divisions.removePlayer(divisionId, playerId).catch(ignoreStatus(404)),
         onSuccess: (_, { divisionId, playerId }) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.divisionPlayers(divisionId) })
             queryClient.invalidateQueries({ queryKey: queryKeys.playerDivisions(playerId) })

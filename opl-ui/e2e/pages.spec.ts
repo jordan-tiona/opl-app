@@ -285,6 +285,41 @@ test.describe('admin', () => {
         expect(await own()).toHaveLength(before.length)
     })
 
+    test('sends nothing for division changes that were taken back', async ({ page, request }) => {
+        const [players, divisions] = await Promise.all([
+            apiGet<Player[]>(request, admin(), '/players/'),
+            apiGet<Division[]>(request, admin(), '/divisions/'),
+        ])
+        const id = players[0].player_id
+        const own = await apiGet<Division[]>(request, admin(), `/players/${id}/divisions/`)
+        const other = divisions.find((d) => !own.some((o) => o.division_id === d.division_id))!
+        const chip = (name: string) => page.locator('.MuiChip-root').filter({ hasText: name })
+        const add = async (name: string) => {
+            await page.getByRole('button', { name: 'Add to a division' }).click()
+            await page.locator('main').getByRole('combobox').click()
+            await page.getByRole('option', { name, exact: true }).click()
+        }
+        const changes: string[] = []
+
+        page.on('request', (r) => {
+            if (/\/divisions\/.*\/players\//.test(r.url()) && /POST|DELETE/.test(r.method())) {
+                changes.push(`${r.method()} ${r.url()}`)
+            }
+        })
+        await page.goto(`/players/${id}`)
+        await page.getByRole('button', { name: 'Edit player' }).click()
+        await add(other.name)
+        await chip(other.name).locator('svg').click()
+        await expect(chip(other.name)).toHaveCount(0)
+        await chip(own[0].name).locator('svg').click()
+        await expect(chip(own[0].name)).toHaveCount(0)
+        await add(own[0].name)
+        await expect(chip(own[0].name)).toHaveCount(1)
+        await page.getByRole('button', { name: 'Save' }).click()
+        await expect(page.getByRole('button', { name: 'Edit player' })).toBeVisible()
+        expect(changes).toEqual([])
+    })
+
     test("shows a division's recent matches and links to the rest", async ({ page, request }) => {
         const [divisions, players] = await Promise.all([
             apiGet<Division[]>(request, admin(), '/divisions/'),
