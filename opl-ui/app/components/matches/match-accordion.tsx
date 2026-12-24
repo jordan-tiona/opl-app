@@ -298,7 +298,9 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                             ) : null}
 
                             <PaymentStatus match={match} players={players} />
-                            <MatchChatButton matchId={match.match_id} />
+                            <Box sx={{ mt: 2 }}>
+<MatchChatButton matchId={match.match_id} />
+</Box>
                         </>
                     )}
                 </AccordionDetails>

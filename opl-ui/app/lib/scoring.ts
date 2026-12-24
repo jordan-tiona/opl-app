@@ -79,12 +79,14 @@ export const describeGame = (
     game: Pick<GameInput, 'winner_id' | 'balls_remaining'>,
     playerId: number,
     [mine, theirs]: [number, number],
-): { won: boolean; text: string } => {
+): { won: boolean; score: string; text: string } => {
     const won = game.winner_id === playerId
     // The winner reached their weight, and the loser was this many balls short
     const balls = won ? [mine, theirs - game.balls_remaining] : [mine - game.balls_remaining, theirs]
 
-    return { won, text: `${won ? 'Won' : 'Lost'} ${balls.join(' to ').replaceAll('-', '−')}` }
+    const score = balls.join(' to ').replaceAll('-', '−')
+
+    return { won, score, text: `${won ? 'Won' : 'Lost'} ${score}` }
 }
 
 const HOUR_MS = 60 * 60 * 1000

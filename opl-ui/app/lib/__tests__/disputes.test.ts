@@ -1,6 +1,7 @@
 import { createMatch } from '~/test/fixtures'
 
 import {
+    describeDifference,
     describeRecord,
     differingGames,
     isUnsettled,
@@ -89,5 +90,29 @@ describe('which disputes need the admin', () => {
         expect(isUnsettled(createMatch({ incompleted: true, dispute_outcome: 'admin' }))).toBe(
             false,
         )
+    })
+})
+
+describe('describeDifference', () => {
+    const played = [game(1, 2), game(2, 3)]
+
+    it('says nothing when they agree', () => {
+        expect(describeDifference(played, played)).toBeNull()
+    })
+
+    it('puts who won before anything else', () => {
+        expect(describeDifference(played, [game(2, 2), game(2, 5), game(1, 1)])).toBe(
+            'who won 1 game',
+        )
+    })
+
+    it('says when only the balls are different', () => {
+        expect(describeDifference(played, [game(1, 1), game(2, 4)])).toBe(
+            'the balls left in 2 games',
+        )
+    })
+
+    it('says when one entered more games', () => {
+        expect(describeDifference(played, [game(1, 2)])).toBe('how many games they played')
     })
 })

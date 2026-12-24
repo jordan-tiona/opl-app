@@ -138,8 +138,16 @@ describe('describeGame', () => {
     const game = { winner_id: 10, balls_remaining: 4 }
 
     it("puts the player's own balls first", () => {
-        expect(describeGame(game, 10, [9, 7])).toEqual({ won: true, text: 'Won 9 to 3' })
-        expect(describeGame(game, 20, [7, 9])).toEqual({ won: false, text: 'Lost 3 to 9' })
+        expect(describeGame(game, 10, [9, 7])).toEqual({
+            won: true,
+            score: '9 to 3',
+            text: 'Won 9 to 3',
+        })
+        expect(describeGame(game, 20, [7, 9])).toEqual({
+            won: false,
+            score: '3 to 9',
+            text: 'Lost 3 to 9',
+        })
     })
 
     it('counts balls owed from fouls', () => {

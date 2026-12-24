@@ -547,17 +547,17 @@ test.describe('admin settling a dispute', () => {
         )
 
         await page.goto('/dashboard')
-        await page
-            .locator('.MuiAccordion-root')
-            .filter({ hasText: `${p1.first_name} ${p1.last_name}` })
-            .filter({ hasText: `${p2.first_name} ${p2.last_name}` })
-            .first()
-            .click()
-        await page.getByRole('button', { name: 'Settle Score' }).click()
+        const names = [p1, p2].map((p) => `${p.first_name} ${p.last_name}`).join(' vs ')
+        const item = page.getByRole('article', { name: names })
 
-        const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
+        await expect(item.getByText('Players disagree')).toBeVisible()
+        // The case only lists the games they disagree on, under a row of headings
+        await expect(item.getByRole('row')).toHaveCount(3)
+        await item.getByRole('button', { name: 'Settle Score' }).click()
 
-        await expect(dialog.getByText(/2 games differ/)).toBeVisible()
+        const dialog = page.getByRole('dialog', { name: names })
+
+        await expect(dialog.getByText('differs')).toHaveCount(2)
         await expect(dialog.getByText(/1 dispute · 0 fixed mismatches/).first()).toBeVisible()
         await dialog.getByRole('radio', { name: `Use ${p1.first_name}'s score` }).check()
         await dialog.getByRole('checkbox', { name: `Give ${p2.first_name} a strike` }).check()
@@ -606,13 +606,13 @@ test.describe('admin settling a match with a removed player', () => {
 
         await page.goto('/dashboard')
         const item = page
-            .locator('.MuiAccordion-root')
-            .filter({ hasText: `${left.first_name} ${left.last_name}` })
-            .filter({ hasText: `${opponent.first_name} ${opponent.last_name}` })
-            .filter({ hasText: 'Awaiting Dues' })
+            .getByRole('article', {
+                name: [left, opponent].map((p) => `${p.first_name} ${p.last_name}`).join(' vs '),
+            })
+            .filter({ hasText: 'Player removed' })
             .first()
 
-        await item.click()
+        await item.getByRole('button', { name: 'Finish Match' }).click()
         await expect(item.getByRole('button', { name: 'Add Game' })).toBeVisible()
     })
 })
@@ -685,19 +685,18 @@ test.describe('admin reviewing a match the rules voided', () => {
         )
 
         await page.goto('/dashboard')
-        await page
-            .locator('.MuiAccordion-root')
-            .filter({ hasText: `${p1.first_name} ${p1.last_name}` })
-            .filter({ hasText: 'Voided' })
-            .first()
-            .click()
-        await page.getByRole('button', { name: 'Review' }).click()
+        const names = [p1, p2].map((p) => `${p.first_name} ${p.last_name}`).join(' vs ')
 
-        const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
+        await page
+            .getByRole('article', { name: names })
+            .getByRole('button', { name: 'Review' })
+            .click()
+
+        const dialog = page.getByRole('dialog', { name: names })
 
         await expect(dialog.getByText(/Voided by the rules/)).toBeVisible()
         await expect(dialog.getByText('Has a strike from this match')).toHaveCount(2)
-        await dialog.getByRole('button', { name: 'Remove' }).first().click()
+        await dialog.getByRole('button', { name: `Remove ${p1.first_name}'s strike` }).click()
         await expect(page.getByText('Strike removed')).toBeVisible()
         await expect(dialog.getByText('Has a strike from this match')).toHaveCount(1)
 
