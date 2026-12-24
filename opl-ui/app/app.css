@@ -1,6 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap');
 @import 'react-datepicker/dist/react-datepicker.css';
 
+/* Stands in for Barlow Condensed until it loads, at the same width, so headings don't jump or
+   run off a phone */
+@font-face {
+    font-family: 'Barlow Condensed Fallback';
+    src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
+    font-weight: 600 800;
+    size-adjust: 64%;
+}
+
 html,
 body {
     margin: 0;

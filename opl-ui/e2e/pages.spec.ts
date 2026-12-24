@@ -23,10 +23,10 @@ test('the route config has signed-in pages, and some for admins only', () => {
 
 test.describe('signed out', () => {
     const pages = [
-        ['/', 'Colorado Springs One Pocket League'],
+        ['/', 'Finally, a one-pocket league in Colorado Springs'],
         ['/about', 'About CSOPL'],
         ['/help', 'How to Use the App'],
-        ['/join', 'Join CSOPL'],
+        ['/join', 'Join the league'],
     ]
 
     for (const [path, heading] of pages) {
@@ -42,7 +42,7 @@ test.describe('signed out', () => {
         test(`is sent from ${path} to sign in`, async ({ page }) => {
             await page.goto(path)
             await expect(
-                page.getByRole('heading', { name: 'Colorado Springs One Pocket League' }),
+                page.getByRole('heading', { name: 'Finally, a one-pocket league in Colorado Springs' }),
             ).toBeVisible()
             expect(new URL(page.url()).pathname).toBe('/')
         })
@@ -80,7 +80,7 @@ test.describe('signed out on a phone', () => {
         for (const [link, heading] of [
             ['About CSOPL', 'About CSOPL'],
             ['Help', 'How to Use the App'],
-            ['Join CSOPL', 'Join CSOPL'],
+            ['Join CSOPL', 'Join the league'],
         ]) {
             await footer.getByRole('link', { name: link }).click()
             await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
@@ -88,6 +88,37 @@ test.describe('signed out on a phone', () => {
 
         await page.getByRole('banner').getByRole('link', { name: 'CSOPL' }).click()
         await expect(page).toHaveURL('/')
+    })
+
+    test('can join from the bar while the other join button is off screen', async ({ page }) => {
+        await page.goto('/')
+        const join = page.getByRole('link', { name: 'Join the league' })
+
+        // Only the one at the top, until it's scrolled away
+        await expect(join).toHaveCount(1)
+        await page.getByRole('heading', { name: 'How a match week goes' }).scrollIntoViewIfNeeded()
+        await expect(join).toHaveCount(2)
+        await join.last().click()
+
+        await expect(page.getByLabel('Name')).toBeInViewport()
+        await expect(join).toHaveCount(1)
+
+        await page.getByRole('button', { name: 'Join the League' }).click()
+        await expect(page.getByText('Enter your name')).toBeVisible()
+        await expect(page.getByLabel('Name')).toBeFocused()
+    })
+
+    test('shows the weight for a rating gap', async ({ page }) => {
+        await page.goto('/')
+        const slider = page.getByRole('slider', { name: 'Slide to change the rating gap' })
+
+        await slider.press('End')
+        await expect(slider).toHaveAttribute(
+            'aria-valuetext',
+            'over 400 points apart: higher rated needs 12 balls, lower rated needs 4',
+        )
+        await slider.press('Home')
+        await expect(page.getByText('8', { exact: true })).toHaveCount(2)
     })
 })
 
@@ -126,7 +157,7 @@ test.describe('player on a phone', () => {
         await page.getByRole('button', { name: 'Account and more' }).click()
         await page.getByRole('dialog').getByRole('button', { name: 'Sign Out' }).click()
         await expect(
-            page.getByRole('heading', { name: 'Colorado Springs One Pocket League' }),
+            page.getByRole('heading', { name: 'Finally, a one-pocket league in Colorado Springs' }),
         ).toBeVisible()
     })
 

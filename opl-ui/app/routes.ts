@@ -6,8 +6,7 @@ export default [
         index('routes/public/landing.tsx'),
         route('about', 'routes/public/about.tsx'),
         route('help', 'routes/public/help.tsx'),
-        route('join', 'routes/public/join.tsx'), // swap to join-closed.tsx to stop taking sign-ups
-        route('login', 'routes/public/login.tsx'),
+        route('join', 'routes/public/join.tsx'),        route('login', 'routes/public/login.tsx'),
         route('unsubscribe', 'routes/public/unsubscribe.tsx'),
     ]),
 
