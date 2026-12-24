@@ -68,7 +68,7 @@ const STEPS = [
     },
     {
         title: 'Play, then enter the score',
-        text: "You both enter it. When the two scores match, it's confirmed.",
+        text: 'One of you sends it, and the other checks and accepts it.',
     },
     {
         title: 'Pay your $10',

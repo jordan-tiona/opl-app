@@ -27,14 +27,15 @@ def test_first_submission_waits_for_the_opponent(setup):
     assert match.completed is False
 
 
-def test_opponents_score_stays_hidden_until_both_submit(setup):
+def test_only_the_opponent_can_see_a_score_waiting_for_them(setup):
     league, alice, bob, match = setup
     url = f'/matches/{match.match_id}/score/'
     league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
 
     seen = league.call('GET', url, bob).json()
-    assert seen['opponent_submitted'] is True
-    assert seen['opponent_submission'] is None
+    assert seen['my_submission'] is None
+    assert seen['opponent_submission']['submitted_by_player_id'] == alice.player_id
+    assert league.call('GET', url, league.player('Cara')).json()['opponent_submission'] is None
 
     league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
     assert league.call('GET', url, bob).json()['opponent_submission'] is not None
@@ -199,6 +200,86 @@ def test_mismatch_escalates_after_24_hours(setup, monkeypatch, hours, status):
 
     with Session(engine) as fresh:
         assert fresh.get(Match, match.match_id).score_status == status
+
+
+# --- Accepting the opponent's score ---
+
+
+def agree(league, match, submission, who):
+    url = f'/matches/{match.match_id}/score/{submission["submission_id"]}/accept/'
+    return league.call('POST', url, who)
+
+
+def test_accepting_the_opponents_score_confirms_it(setup):
+    league, alice, bob, match = setup
+    result = games((bob, alice, 2), *[(alice, bob, 1)] * 3)
+    hers = league.submit(match, alice, result).json()['my_submission']
+    response = agree(league, match, hers, bob)
+
+    assert response.status_code == 200
+    seen = response.json()
+    assert seen['my_submission']['status'] == seen['opponent_submission']['status'] == 'confirmed'
+    assert seen['my_submission']['games_json'] == hers['games_json']
+    assert match.completed is True
+    assert match.winner_id == alice.player_id
+    assert (alice.games_played, bob.games_played) == (4, 4)
+    assert agree(league, match, hers, bob).status_code == 400
+    assert alice.games_played == 4
+
+
+def test_an_accepted_score_still_waits_for_dues(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob, league.paid)
+    hers = league.submit(match, alice, games(*[(alice, bob, 1)] * 3)).json()['my_submission']
+    agree(league, match, hers, bob)
+    assert (match.score_status, match.completed) == ('confirmed', False)
+
+
+def test_a_score_can_be_accepted_after_the_week_ends(setup, monkeypatch):
+    league, alice, bob, _ = setup
+    match = league.match(alice, bob, scheduled_date=datetime(2026, 3, 3, 19, 0))
+    result = games(*[(alice, bob, 1)] * 3)
+    freeze(monkeypatch, datetime(2026, 3, 8, 22, 0))  # Sunday
+    hers = league.submit(match, alice, result).json()['my_submission']
+
+    freeze(monkeypatch, datetime(2026, 3, 9, 8, 0))  # Monday
+    assert league.submit(match, bob, result).status_code == 400
+    assert agree(league, match, hers, bob).status_code == 200
+    assert match.completed is True
+
+
+def test_cannot_accept_a_score_that_was_changed_since(setup):
+    league, alice, bob, match = setup
+    old = league.submit(match, alice, games(*[(alice, bob, 1)] * 3)).json()['my_submission']
+    # Without a newer score in the table, SQLite would use the old one's ID again
+    league.submit(league.match(alice, bob), alice, games(*[(alice, bob, 1)] * 3))
+    new = league.submit(match, alice, games(*[(alice, bob, 2)] * 3)).json()['my_submission']
+
+    assert agree(league, match, old, bob).status_code == 409
+    assert match.score_status == 'pending'
+    assert agree(league, match, new, bob).status_code == 200
+
+
+def test_only_the_opponent_can_accept_a_score(setup):
+    league, alice, bob, match = setup
+    hers = league.submit(match, alice, games(*[(alice, bob, 1)] * 3)).json()['my_submission']
+
+    assert agree(league, match, hers, alice).status_code == 404
+    assert agree(league, match, hers, league.player('Cara')).status_code == 403
+    assert agree(league, match, hers, league.admin).status_code == 403
+    assert agree(league, match, hers, None).status_code in (401, 403)
+    assert match.score_status == 'pending'
+
+
+def test_accepting_settles_scores_that_did_not_match(setup):
+    league, alice, bob, match = setup
+    hers = league.submit(match, alice, games(*[(alice, bob, 1)] * 3)).json()['my_submission']
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    assert agree(league, match, hers, bob).status_code == 200
+
+    assert match.completed is True
+    assert match.winner_id == alice.player_id
+    assert len(league.session.exec(select(MatchScoreSubmission)).all()) == 2
 
 
 # --- An admin settling a dispute ---

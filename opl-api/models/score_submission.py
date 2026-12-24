@@ -20,7 +20,6 @@ class MatchScoreSubmission(SQLModel, table=True):
 
 class ScoreSubmissionResponse(SQLModel):
     my_submission: Optional[MatchScoreSubmission] = None
-    # True if opponent has submitted, even before we reveal their games
     opponent_submitted: bool = False
-    # Only populated once both players have submitted (needs_review / confirmed / disputed)
+    # Theirs to check and accept, before this player sends one, or to compare once both have
     opponent_submission: Optional[MatchScoreSubmission] = None

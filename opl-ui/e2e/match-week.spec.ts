@@ -17,8 +17,8 @@ import {
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 
-// One match from start to finish: both players enter the score, both pay, and the admin
-// confirms the payments. Each step needs the one before it.
+// One match from start to finish: one player sends the score, the other accepts it, both pay,
+// and the admin confirms the payments. Each step needs the one before it.
 test.describe.configure({ mode: 'serial' })
 test.use(PHONE)
 
@@ -89,27 +89,34 @@ const payDues = async (page: Page, against: string) => {
     await expect(dialog.getByText(/You reported paying with/)).toBeVisible()
 }
 
-test('the first player enters the score and waits', async ({ page }) => {
+test('one player sends the score and waits', async ({ page }) => {
     await signIn(page, player)
     await enterScore(page, 'you')
     await expect(
-        page.getByText(`Score sent. Waiting for ${opponentName} to send theirs.`),
+        page.getByText(`Score sent. Waiting for ${opponentName} to accept it.`),
     ).toBeVisible()
 
     await page.goto('/profile')
     const card = page.getByRole('region', { name: `vs ${opponentName}` })
 
-    await expect(card.getByText(`Score sent. Waiting on ${opponentName.split(' ')[0]}.`)).toBeVisible()
+    await expect(
+        card.getByText(`Score sent. Waiting for ${opponentName.split(' ')[0]} to accept it.`),
+    ).toBeVisible()
     await expect(card.getByText('games won')).toHaveCount(2)
 })
 
-test('the opponent enters the same score, which confirms it', async ({ page }) => {
-    await signIn(page, opponent)
-    await page.goto(`/score/${match.match_id}`)
+test('the opponent checks the score and accepts it, which confirms it', async ({ page }) => {
     const firstName = playerName.split(' ')[0]
 
-    await expect(page.getByText(`${firstName} sent a score. Now enter yours.`)).toBeVisible()
-    await enterScore(page, firstName)
+    await signIn(page, opponent)
+    await page.goto('/profile')
+    const card = page.getByRole('region', { name: `vs ${playerName}` })
+
+    await expect(card.getByText(`${firstName} sent a score for you to accept.`)).toBeVisible()
+    await card.getByRole('link', { name: 'Check the Score' }).click()
+    await expect(page.getByRole('heading', { name: `Check ${firstName}'s score` })).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: `${firstName} won` })).toHaveCount(3)
+    await page.getByRole('button', { name: 'Accept Score' }).click()
     await expect(page.getByText('Score confirmed. You can now pay your dues.')).toBeVisible()
 })
 

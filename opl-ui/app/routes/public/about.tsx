@@ -173,8 +173,9 @@ export const AboutPage: React.FC = () => {
 
             <Section id="scores">
                 <ReadingText>
-                    Both players enter the score in the app, game by game, before the week is
-                    over. If they don't agree, you sort it out between you (see Score Disputes
+                    One player sends the score in the app, game by game, before the week is over.
+                    The other checks it and accepts it, or enters their own if something's wrong.
+                    If the two don't match, you sort it out between you (see Score Disputes
                     below). Once the score is confirmed, each player pays dues by Cash App, Venmo
                     or Zelle. The match counts for standings and ratings once both players' dues
                     are confirmed.

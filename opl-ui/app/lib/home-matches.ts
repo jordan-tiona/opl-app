@@ -1,8 +1,8 @@
 import type { Match, Payment } from './types'
-import { getMatchWeek, isAwaitingDues } from './utils'
+import { getMatchWeek, isAwaitingAccept, isAwaitingDues } from './utils'
 
 export interface HomeMatches {
-    /** From earlier weeks, still waiting for this player to pay or fix a score. Oldest first. */
+    /** From earlier weeks, with dues to pay or a score that isn't agreed on yet. Oldest first. */
     needsYou: Match[]
     /** Usually one, but a session can have more, or a bye */
     thisWeek: Match[]
@@ -23,10 +23,12 @@ export const groupHomeMatches = (
     myPayments: Payment[],
     now = new Date(),
 ): HomeMatches => {
-    const isWaitingForMe = (m: Match) =>
+    // The match doesn't say who sent a score that's waiting, so both players see it
+    const isUnfinished = (m: Match) =>
         !m.incompleted &&
         !m.completed &&
         (m.score_status === 'needs_review' ||
+            isAwaitingAccept(m) ||
             (isAwaitingDues(m) &&
                 !myPayments.some((p) => p.match_id === m.match_id && p.status !== 'unpaid')))
 
@@ -37,10 +39,10 @@ export const groupHomeMatches = (
     const next = thisWeek.every((m) => m.is_bye) ? (future.find((m) => !m.is_bye) ?? null) : null
 
     return {
-        needsYou: past.filter(isWaitingForMe),
+        needsYou: past.filter(isUnfinished),
         thisWeek,
         next,
-        played: past.filter((m) => !m.is_bye && !isWaitingForMe(m)).reverse(),
+        played: past.filter((m) => !m.is_bye && !isUnfinished(m)).reverse(),
         comingUp: future.filter((m) => m !== next),
     }
 }

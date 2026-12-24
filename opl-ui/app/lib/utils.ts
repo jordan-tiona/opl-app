@@ -121,11 +121,16 @@ export const isAwaitingDues = (match: Match): boolean =>
 export const isScoreContested = (match: Match): boolean =>
     !match.completed && (match.score_status === 'needs_review' || match.score_status === 'disputed')
 
+/** One player sent a score that the other hasn't accepted yet. They still can after the week. */
+export const isAwaitingAccept = (match: Match): boolean =>
+    !match.completed && !match.incompleted && match.score_status === 'pending'
+
 /** The week ended without the match being played. */
 export const isPastDue = (match: Match, now = new Date()): boolean =>
     !match.completed &&
     !match.incompleted &&
     !match.is_bye &&
+    !isAwaitingAccept(match) &&
     !isAwaitingDues(match) &&
     !isScoreContested(match) &&
     now > getMatchWeek(match.scheduled_date)[1]
@@ -148,6 +153,8 @@ export const getMatchStatus = (match: Match, now = new Date()): MatchStatus => {
     if (match.score_status === 'disputed') {return { label: 'Disputed', color: 'error' }}
 
     if (match.score_status === 'needs_review') {return { label: "Scores Don't Match", color: 'warning' }}
+
+    if (isAwaitingAccept(match)) {return { label: 'Score Not Accepted', color: 'info' }}
 
     if (isAwaitingDues(match)) {return { label: 'Awaiting Dues', color: 'info' }}
 

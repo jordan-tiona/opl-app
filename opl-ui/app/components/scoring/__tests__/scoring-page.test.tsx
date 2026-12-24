@@ -2,14 +2,16 @@ import { jest } from '@jest/globals'
 import { fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-import type { MatchScoreSubmission, ScoreSubmissionResponse } from '~/lib'
+import type { Match, MatchScoreSubmission, ScoreSubmissionResponse } from '~/lib'
 
 const mutateAsync = jest.fn<(input: unknown) => Promise<unknown>>()
+const acceptAsync = jest.fn<(input: unknown) => Promise<unknown>>()
 let submission: ScoreSubmissionResponse
 
 jest.unstable_mockModule('~/lib/react-query', () => ({
     useMatchScoreSubmission: () => ({ data: submission, isLoading: false }),
     useSubmitMatchScore: () => ({ mutateAsync, isPending: false }),
+    useAcceptScore: () => ({ mutateAsync: acceptAsync, isPending: false }),
     // The sidebar's, loaded with the layout
     useMatchChats: () => ({ data: [] }),
     useMessages: () => ({ data: [] }),
@@ -29,6 +31,7 @@ const match = createMatch({
     player1_weight: 8,
     player2_weight: 7,
     race: 2,
+    scheduled_date: new Date().toISOString(),
 })
 
 const sent = (overrides: Partial<MatchScoreSubmission>): MatchScoreSubmission => ({
@@ -45,12 +48,29 @@ const sent = (overrides: Partial<MatchScoreSubmission>): MatchScoreSubmission =>
     ...overrides,
 })
 
-const renderPage = () =>
-    renderWithProviders(
-        <MemoryRouter>
-            <ScoringPage match={match} me={me} opponent={opponent} />
-        </MemoryRouter>,
-    )
+const page = (overrides: Partial<Match> = {}) => (
+    <MemoryRouter>
+        <ScoringPage match={{ ...match, ...overrides }} me={me} opponent={opponent} />
+    </MemoryRouter>
+)
+const renderPage = (overrides?: Partial<Match>) => renderWithProviders(page(overrides))
+
+/** Dana won 2–1 */
+const receive = () => {
+    submission = {
+        my_submission: null,
+        opponent_submitted: true,
+        opponent_submission: sent({
+            submission_id: 9,
+            submitted_by_player_id: 20,
+            games_json: JSON.stringify([
+                { winner_id: 10, loser_id: 20, balls_remaining: 4 },
+                { winner_id: 20, loser_id: 10, balls_remaining: 6 },
+                { winner_id: 20, loser_id: 10, balls_remaining: 1 },
+            ]),
+        }),
+    }
+}
 
 const addBalls = (who: 'you' | 'Dana', count: number) => {
     for (let i = 0; i < count; i++) {
@@ -73,6 +93,8 @@ describe('ScoringPage', () => {
         localStorage.clear()
         mutateAsync.mockReset()
         mutateAsync.mockResolvedValue({})
+        acceptAsync.mockReset()
+        acceptAsync.mockResolvedValue({})
         submission = { my_submission: null, opponent_submitted: false, opponent_submission: null }
     })
 
@@ -195,13 +217,73 @@ describe('ScoringPage', () => {
         expect(screen.getByRole('button', { name: 'Send Score' })).toBeEnabled()
     })
 
-    it('says when the opponent has sent theirs, until the first ball', () => {
-        submission.opponent_submitted = true
+    it("shows the opponent's score game by game, to accept it", async () => {
+        receive()
         renderPage()
 
-        expect(screen.getByText('Dana sent a score. Now enter yours.')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: "Check Dana's score" })).toBeInTheDocument()
+        expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+            '1You wonYou 8 · Dana 3',
+            '2Dana wonYou 2 · Dana 7',
+            '3Dana wonYou 7 · Dana 7',
+        ])
+        expect(screen.queryByRole('button', { name: /^Fix/ })).not.toBeInTheDocument()
+        click('Accept Score')
+        expect(acceptAsync).toHaveBeenCalledWith({ matchId: 5, submissionId: 9 })
+        expect(await screen.findByText('Score confirmed')).toBeInTheDocument()
+    })
+
+    it('says why a score could not be accepted', async () => {
+        receive()
+        acceptAsync.mockRejectedValue(new Error('Your opponent changed their score.'))
+        renderPage()
+        click('Accept Score')
+
+        expect(await screen.findByText('Your opponent changed their score.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Accept Score' })).toBeInTheDocument()
+    })
+
+    it("lets the player enter their own instead, and go back to the opponent's", () => {
+        receive()
+        renderPage()
+        click('Enter My Own')
+
+        expect(screen.getByText('Dana sent a score. Tap Games to see it.')).toBeInTheDocument()
         addBalls('you', 1)
-        expect(screen.queryByText('Dana sent a score. Now enter yours.')).not.toBeInTheDocument()
+        expect(screen.queryByText(/Tap Games to see it/)).not.toBeInTheDocument()
+        click('Games')
+        click("See Dana's Score")
+        expect(screen.getByRole('button', { name: 'Accept Score' })).toBeInTheDocument()
+        click('Enter My Own')
+        expect(screen.getByRole('region', { name: 'You' })).toHaveTextContent('1/ 8')
+    })
+
+    it("doesn't replace a score being kept when the opponent's arrives", () => {
+        const { rerender } = renderPage()
+
+        addBalls('you', 3)
+        receive()
+        rerender(page())
+
+        expect(screen.getByRole('region', { name: 'You' })).toHaveTextContent('3/ 8')
+        click('Games')
+        expect(screen.getByRole('button', { name: "See Dana's Score" })).toBeInTheDocument()
+    })
+
+    it('can only be accepted once the week is over', () => {
+        receive()
+        renderPage({ scheduled_date: '2026-03-03T19:00:00' })
+
+        expect(screen.getByRole('button', { name: 'Accept Score' })).toBeEnabled()
+        expect(screen.queryByRole('button', { name: 'Enter My Own' })).not.toBeInTheDocument()
+    })
+
+    it("can't be changed anymore once the week is over", () => {
+        submission.my_submission = sent({ status: 'pending' })
+        renderPage({ scheduled_date: '2026-03-03T19:00:00' })
+
+        expect(screen.getByText(/Waiting for Dana Ruiz to accept it/)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Change My Score' })).not.toBeInTheDocument()
     })
 
     it('waits for the opponent after submitting', () => {
