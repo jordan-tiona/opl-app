@@ -568,11 +568,17 @@ def get_match_score(
     my_sub = next((s for s in submissions if s.submitted_by_player_id == user.player_id), None)
     opp_sub = next((s for s in submissions if s.submitted_by_player_id != user.player_id), None)
 
-    # Only reveal the opponent's games once both have submitted
-    both_submitted = my_sub is not None and opp_sub is not None
-    reveal_opponent = both_submitted and (
-        my_sub.status in ("confirmed", "needs_review", "disputed")
-    )
+    if my_sub is not None:
+        # Kept back if an admin used the opponent's score, until the match is complete
+        reveal_opponent = my_sub.status in ("confirmed", "needs_review", "disputed")
+    else:
+        # So this player can check the score and accept it. Only for the match's own players.
+        db_match = session.get(Match, match_id)
+        reveal_opponent = (
+            opp_sub is not None
+            and opp_sub.status == "pending"
+            and user.player_id in (db_match.player1_id, db_match.player2_id)
+        )
 
     return ScoreSubmissionResponse(
         my_submission=my_sub,
@@ -694,15 +700,8 @@ def _complete_if_dues_settled(db_match: Match, session: Session) -> None:
         _complete_match_from_submission(db_match.match_id, db_match, session)
 
 
-@router.post("/{match_id}/score/", response_model=ScoreSubmissionResponse)
-def submit_match_score(
-    match_id: int,
-    games: list[GameInput],
-    background_tasks: BackgroundTasks,
-    session: Session = Depends(get_session),
-    user: User = Depends(get_current_user),
-):
-    # Lock the match row to serialise concurrent submissions
+def _lock_match_to_score(session: Session, match_id: int, user: User) -> Match:
+    """The match, locked so that two players can't score it at once, if this player still can."""
     db_match = session.exec(
         select(Match).where(Match.match_id == match_id).with_for_update()
     ).first()
@@ -720,6 +719,69 @@ def submit_match_score(
         raise HTTPException(status_code=400, detail=f"Score is already {db_match.score_status}")
     if db_match.incompleted:
         raise HTTPException(status_code=400, detail="This match was marked as not played")
+    return db_match
+
+
+@router.post("/{match_id}/score/{submission_id}/accept/", response_model=ScoreSubmissionResponse)
+def accept_opponents_score(
+    match_id: int,
+    submission_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Agree to the score the opponent sent, instead of entering the same one.
+
+    This also works after the match week, when a new score can't be sent anymore.
+    """
+    db_match = _lock_match_to_score(session, match_id, user)
+    submissions = session.exec(
+        select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
+    ).all()
+    mine = next((s for s in submissions if s.submitted_by_player_id == user.player_id), None)
+    theirs = next((s for s in submissions if s.submitted_by_player_id != user.player_id), None)
+
+    if theirs is None:
+        raise HTTPException(status_code=404, detail="Your opponent hasn't sent a score yet")
+    # Sending a score again gives it a new ID, so this is never one the player hasn't seen.
+    # (Local SQLite can reuse the ID of the newest one. Postgres can't.)
+    if theirs.submission_id != submission_id:
+        raise HTTPException(
+            status_code=409, detail="Your opponent changed their score. Please check it again."
+        )
+
+    # Saved as this player's own score too, as if they had entered the same games
+    if mine:
+        session.delete(mine)
+        session.flush()
+    mine = MatchScoreSubmission(
+        match_id=match_id,
+        submitted_by_player_id=user.player_id,
+        games_json=theirs.games_json,
+        status="confirmed",
+    )
+    theirs.status = "confirmed"
+    db_match.score_status = "confirmed"
+    session.add_all([mine, theirs, db_match])
+    session.flush()
+    _complete_if_dues_settled(db_match, session)
+
+    session.commit()
+    session.refresh(mine)
+    session.refresh(theirs)
+    return ScoreSubmissionResponse(
+        my_submission=mine, opponent_submitted=True, opponent_submission=theirs
+    )
+
+
+@router.post("/{match_id}/score/", response_model=ScoreSubmissionResponse)
+def submit_match_score(
+    match_id: int,
+    games: list[GameInput],
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    db_match = _lock_match_to_score(session, match_id, user)
 
     # Enforce scoring window: Mon–Sun of the match week. Scores that don't match can still be
     # corrected after it, until they're settled by the rules.
