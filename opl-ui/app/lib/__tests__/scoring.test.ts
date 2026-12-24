@@ -85,6 +85,18 @@ describe('converting scores for the API', () => {
         expect(scoresToGameInputs(games, 10, 20, P1, P2)).toEqual(inputs)
     })
 
+    it('sends a loser who owes more than three balls as owing three', () => {
+        const fouls = [
+            { player1Score: 9, player2Score: -15 },
+            { player1Score: -4, player2Score: 7 },
+            { player1Score: 9, player2Score: -3 },
+        ]
+
+        expect(
+            scoresToGameInputs(fouls, 10, 20, P1, P2).map((g) => g.balls_remaining),
+        ).toEqual([10, 12, 10])
+    })
+
     it('turns a submitted score back into games to edit', () => {
         expect(gameInputsToScores(inputs, 10, P1, P2)).toEqual(games)
     })

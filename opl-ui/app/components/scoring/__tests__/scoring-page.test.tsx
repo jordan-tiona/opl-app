@@ -136,14 +136,40 @@ describe('ScoringPage', () => {
         expect(screen.getByRole('region', { name: 'You' })).toHaveTextContent('6/ 8')
     })
 
-    it('takes fouls below zero, down to three', () => {
+    it('takes fouls below zero, down to fifteen', () => {
+        renderPage()
+        for (let i = 0; i < 15; i++) {
+            click('One ball less for Dana')
+        }
+
+        expect(screen.getByText('owes 15 balls')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'One ball less for Dana' })).toBeDisabled()
+    })
+
+    it('says a score below −3 is sent as −3, and sends it that way', () => {
+        renderPage()
+        for (let i = 0; i < 5; i++) {
+            click('One ball less for Dana')
+        }
+        winMatch([0, 0])
+
+        expect(screen.getByText('You 8 · Dana −5')).toBeInTheDocument()
+        expect(screen.getByText(/anything below that is sent as −3/)).toBeInTheDocument()
+        click('Send Score')
+        expect(mutateAsync.mock.calls[0][0]).toMatchObject({
+            games: [{ balls_remaining: 10 }, { balls_remaining: 7 }],
+        })
+    })
+
+    it("doesn't mention the lowest score when nobody went below it", () => {
         renderPage()
         for (let i = 0; i < 3; i++) {
             click('One ball less for Dana')
         }
+        winMatch([0, 0])
 
-        expect(screen.getByText('owes 3 balls')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'One ball less for Dana' })).toBeDisabled()
+        expect(screen.getByText('You 8 · Dana −3')).toBeInTheDocument()
+        expect(screen.queryByText(/The lowest score/)).not.toBeInTheDocument()
     })
 
     it('fixes a game before sending', () => {
