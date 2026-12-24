@@ -15,7 +15,7 @@ import { Link as RouterLink } from 'react-router'
 
 import { MatchAccordion, MatchCard } from '~/components/matches'
 import { matchesPageUrl, recentMatches, type Session } from '~/lib'
-import { useDivisions, useMarkIncompletedMatch, useMatches, usePlayers } from '~/lib/react-query'
+import { useDivisions, useMarkIncompletedMatch, useMatches, useAllPlayers } from '~/lib/react-query'
 
 interface DivisionMatchesProps {
     divisionId: number
@@ -38,7 +38,7 @@ export const DivisionMatches: React.FC<DivisionMatchesProps> = ({
         isLoading,
         error,
     } = useMatches({ division_id: divisionId, session_id: session?.session_id })
-    const { data: players } = usePlayers()
+    const { data: players } = useAllPlayers()
     const { data: divisions } = useDivisions()
     // The matches page can't filter by a division that has been deleted
     const isDeleted = !!divisions && !divisions.some((d) => d.division_id === divisionId)

@@ -24,6 +24,14 @@ export const usePlayers = (): UseQueryResult<Player[]> => {
     })
 }
 
+/** Removed players too, to name them in their matches */
+export const useAllPlayers = (): UseQueryResult<Player[]> => {
+    return useQuery({
+        queryKey: queryKeys.allPlayers,
+        queryFn: api.players.listAll,
+    })
+}
+
 export const usePlayer = (id: number): UseQueryResult<Player> => {
     return useQuery({
         queryKey: queryKeys.player(id),
@@ -105,8 +113,11 @@ export const useDeletePlayer = (): UseMutationResult<void, Error, number> => {
     return useMutation({
         mutationFn: (id: number) => api.players.delete(id),
         onSuccess: (_, id) => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.players })
-            queryClient.invalidateQueries({ queryKey: queryKeys.player(id) })
+            // Not the player themselves: their page is still open, and they can't be loaded again
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.players,
+                predicate: ({ queryKey }) => queryKey[1] !== id,
+            })
             // Their remaining matches become byes for their opponents
             queryClient.invalidateQueries({ queryKey: ['matches'] })
             queryClient.invalidateQueries({ queryKey: ['scores'] })

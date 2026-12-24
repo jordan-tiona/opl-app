@@ -17,9 +17,16 @@ import {
 } from '@mui/material'
 import { useMemo } from 'react'
 
-import { DisputedMatches, PendingPayments } from '~/components/matches'
+import { MatchesToSettle, PendingPayments } from '~/components/matches'
 import type { Session } from '~/lib'
-import { useDivisionPlayers, useDivisions, usePlayers, useScores, useSessions } from '~/lib/react-query'
+import {
+    useAllPlayers,
+    useDivisionPlayers,
+    useDivisions,
+    usePlayers,
+    useScores,
+    useSessions,
+} from '~/lib/react-query'
 
 interface SessionLeadersProps {
     session: Session
@@ -131,6 +138,8 @@ export const Dashboard: React.FC = () => {
     const { data: players, isLoading } = usePlayers()
     const { data: divisions } = useDivisions()
     const { data: sessions } = useSessions({ active: true })
+    const { data: allPlayers } = useAllPlayers()
+    const { data: allSessions } = useSessions({ include_deleted: true })
 
     const totalPlayers = players?.length ?? 0
     const totalGames = Math.floor((players?.reduce((sum, p) => sum + p.games_played, 0) ?? 0) / 2)
@@ -183,12 +192,11 @@ export const Dashboard: React.FC = () => {
                 </Grid>
             </Grid>
 
-            {players &&
-                sessions?.map((session) => (
-                    <DisputedMatches key={session.session_id} players={players} session={session} />
-                ))}
+            {allPlayers && allSessions && (
+                <MatchesToSettle players={allPlayers} sessions={allSessions} />
+            )}
 
-            {players && <PendingPayments players={players} />}
+            {allPlayers && <PendingPayments players={allPlayers} />}
 
             {sessions && sessions.length > 0 && divisions && divisions.length > 0 && (
                 <Box sx={{ mt: 4 }}>

@@ -98,6 +98,9 @@ export const api = {
     players: {
         list: (): Promise<Player[]> => fetchJson(`${API_BASE}/players/`),
 
+        /** Removed players too, to name them in their matches */
+        listAll: (): Promise<Player[]> => fetchJson(`${API_BASE}/players/?include_deleted=true`),
+
         get: (id: number): Promise<Player> => fetchJson(`${API_BASE}/players/${id}/`),
 
         /** Score mismatches, disputes and strikes. Admins only. */
@@ -132,6 +135,9 @@ export const api = {
     },
 
     matches: {
+        /** Matches waiting on the admin, in any session */
+        toSettle: (): Promise<Match[]> => fetchJson(`${API_BASE}/matches/to-settle/`),
+
         list: (params: {
             start_date?: string
             end_date?: string

@@ -14,7 +14,7 @@ from sqlmodel import Session, select
 
 from models import Match, MatchScoreSubmission, Player
 from models import Session as LeagueSession
-from services.conduct import Outbox, bye_if_forfeited, full_name, give_strike, post_message
+from services.conduct import Outbox, bye_if_out, full_name, give_strike, post_message
 from services.scoring import match_week_bounds
 
 
@@ -111,7 +111,7 @@ def settle_mismatch(
             void_match(session, match)
             match.dispute_outcome = 'voided'
             session.add(match)
-            bye_if_forfeited(session, match)
+            bye_if_out(session, match)
             reason = f'Disagreed on who won a game in match #{match.match_id}'
             for player_id in players:
                 give_strike(session, player_id, reason, outbox, match_id=match.match_id)

@@ -4,7 +4,7 @@ import { Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { ScoreSheet } from '~/components/matches'
 import { saveReturnPath, useAuth } from '~/lib'
-import { useMatch, useMatches, usePlayers } from '~/lib/react-query'
+import { useMatch, useMatches, useAllPlayers } from '~/lib/react-query'
 
 /** Sits outside the signed-in layout, so it prints without the sidebar. It still needs a
  * signed-in user, so it sends anyone else to sign in, like the layout does. */
@@ -55,7 +55,7 @@ const PrintSheets: React.FC = () => {
 
     const { data: bulkMatches, isLoading: bulkLoading, error: bulkError } = useMatches(bulkParams)
 
-    const { data: players, isLoading: playersLoading } = usePlayers()
+    const { data: players, isLoading: playersLoading } = useAllPlayers()
 
     const matches = (matchId && singleMatch ? [singleMatch] : (!matchId && date ? bulkMatches ?? [] : []))
         .filter((m) => !m.is_bye)

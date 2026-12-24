@@ -36,7 +36,7 @@ import {
     useMatches,
     usePlayer,
     usePlayerDivisions,
-    usePlayers,
+    useAllPlayers,
     useRemovePlayerFromDivision,
     useSessions,
     useUpdatePlayer,
@@ -62,7 +62,7 @@ export const PlayerDetailPage: React.FC = () => {
     const { data: sessions } = useSessions({ include_deleted: true })
     const getSessionName = (sessionId: number | null) =>
         sessions?.find((s) => s.session_id === sessionId)?.name
-    const { data: allPlayers } = usePlayers()
+    const { data: allPlayers } = useAllPlayers()
 
     const { showSnackbar } = useSnackbar()
     const deleteMatch = useDeleteMatch()
@@ -205,7 +205,7 @@ export const PlayerDetailPage: React.FC = () => {
                                     <EditIcon />
                                 </IconButton>
                                 {user?.is_admin && (
-                                    <IconButton color="error" onClick={() => setDeleteOpen(true)}>
+                                    <IconButton aria-label="Delete player" color="error" onClick={() => setDeleteOpen(true)}>
                                         <DeleteIcon />
                                     </IconButton>
                                 )}

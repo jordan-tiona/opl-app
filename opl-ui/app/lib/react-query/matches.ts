@@ -25,6 +25,14 @@ export const useMatches = (params: {
     })
 }
 
+/** Matches waiting on the admin, in any session. Admins only. */
+export const useMatchesToSettle = (): UseQueryResult<Match[]> => {
+    return useQuery({
+        queryKey: queryKeys.matchesToSettle,
+        queryFn: api.matches.toSettle,
+    })
+}
+
 export const useMatch = (id: number): UseQueryResult<Match> => {
     return useQuery({
         queryKey: queryKeys.match(id),
