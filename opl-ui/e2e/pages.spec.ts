@@ -301,7 +301,42 @@ test.describe('player on a phone', () => {
         await expect(page).toHaveURL(/match=\d+/)
         await chat.getByRole('button', { name: 'Back' }).click()
         await expect(chat).toBeHidden()
-        await expect(page.getByRole('heading', { name: 'Open Chats' })).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible()
+    })
+
+    test('lists closed chats last, and opens them to read', async ({ page, request }) => {
+        const player = demoPlayer()
+        const matches = await apiGet<Match[]>(
+            request,
+            player,
+            `/matches/?player_id=${player.player_id}&completed=true`,
+        )
+        const played = matches.find((m) => !m.is_bye)!
+
+        // Nobody has written in a chat that's closed in the demo data
+        await page.route('**/match-messages/', async (route) => {
+            const response = await route.fetch()
+            const closed: MatchChatSummary = {
+                match_id: played.match_id,
+                scheduled_date: played.scheduled_date,
+                opponent_name: 'Closed Opponent',
+                last_message: 'Good games',
+                last_message_at: `${played.scheduled_date}Z`,
+                unread_count: 0,
+            }
+
+            await route.fulfill({ response, json: [closed, ...(await response.json())] })
+        })
+        await page.goto('/messages')
+
+        const chats = page.getByRole('button', { name: /Week \d+/ })
+
+        await expect(chats.first()).not.toContainText('Closed')
+        await expect(chats.last()).toContainText('Closed Opponent')
+        await expect(chats.last()).toContainText('· Closed')
+        await chats.last().click()
+        await expect(page.getByText('This chat closed at the end of the match week.')).toBeVisible()
+        await expect(page.getByRole('textbox', { name: 'Message' })).toBeHidden()
     })
 
     test('sends a message in a match chat', async ({ page, request }) => {
