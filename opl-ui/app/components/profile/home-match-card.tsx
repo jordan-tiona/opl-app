@@ -1,11 +1,11 @@
 import { Card, Stack, Typography } from '@mui/material'
 
-import { formatMatchDate, formatWeekRange, getWeights, isChatOpen, type Match } from '~/lib'
+import { WeightBoard } from '~/components/common'
+import { formatMatchDate, formatWeekRange, getRatings, getWeights, isChatOpen, type Match } from '~/lib'
 
 import { MatchActionButton, MatchStatus, MessageButton } from './match-status'
 import { useMatchState } from './use-match-state'
 import type { PlayerMatchData } from './use-player-matches'
-import { WeightBoard } from './weight-board'
 
 export interface HomeMatchCardProps {
     match: Match
@@ -73,6 +73,7 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
                 {!isSmall && (
                     <WeightBoard
                         opponent={opponent.first_name}
+                        ratings={getRatings(match, playerId)}
                         unit={result ? 'games won' : 'balls to win'}
                         values={result ?? getWeights(match, playerId)}
                     />

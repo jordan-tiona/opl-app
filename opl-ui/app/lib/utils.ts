@@ -20,6 +20,12 @@ export const getWeights = (match: Match, playerId: number): [number, number] => 
         : [player2Weight, match.player1_weight]
 }
 
+/** The ratings that set the match's weights: the player's, then their opponent's. */
+export const getRatings = (match: Match, playerId: number): [number | null, number | null] =>
+    playerId === match.player1_id
+        ? [match.player1_rating, match.player2_rating]
+        : [match.player2_rating, match.player1_rating]
+
 /** Monday 00:00 to Sunday 23:59 of the match's week: the same window the API scores in. */
 export const getMatchWeek = (scheduledDate: string): [Date, Date] => {
     const monday = new Date(scheduledDate)

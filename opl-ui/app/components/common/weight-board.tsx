@@ -2,12 +2,13 @@ import { Box, Typography } from '@mui/material'
 
 interface HalfProps {
     name: string
+    rating: number | null
     value: number
     unit: string
     color: 'primary.main' | 'info.main'
 }
 
-const Half: React.FC<HalfProps> = ({ name, value, unit, color }) => (
+const Half: React.FC<HalfProps> = ({ name, rating, value, unit, color }) => (
     <Box
         sx={{
             position: 'relative',
@@ -37,10 +38,15 @@ const Half: React.FC<HalfProps> = ({ name, value, unit, color }) => (
         >
             {name}
         </Typography>
+        {rating !== null && (
+            <Typography color="text.secondary" fontWeight={600} variant="body2">
+                Rating {rating}
+            </Typography>
+        )}
         <Typography
             color={color}
             component="p"
-            sx={{ fontSize: '4.4rem', lineHeight: 0.95, fontVariantNumeric: 'tabular-nums' }}
+            sx={{ mt: 0.75, fontSize: '4.4rem', lineHeight: 0.95, fontVariantNumeric: 'tabular-nums' }}
             variant="h1"
         >
             {value}
@@ -51,14 +57,21 @@ const Half: React.FC<HalfProps> = ({ name, value, unit, color }) => (
     </Box>
 )
 
-/** The player's number and their opponent's, side by side: gold and blue, as when scoring. */
+/** The player's number and their opponent's, with their ratings: gold and blue, as when scoring. */
 export const WeightBoard: React.FC<{
     values: [mine: number, theirs: number]
+    ratings: [mine: number | null, theirs: number | null]
     opponent: string
     unit: string
-}> = ({ values: [mine, theirs], opponent, unit }) => (
+}> = ({ values, ratings, opponent, unit }) => (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-        <Half color="primary.main" name="You" unit={unit} value={mine} />
-        <Half color="info.main" name={opponent} unit={unit} value={theirs} />
+        <Half color="primary.main" name="You" rating={ratings[0]} unit={unit} value={values[0]} />
+        <Half
+            color="info.main"
+            name={opponent}
+            rating={ratings[1]}
+            unit={unit}
+            value={values[1]}
+        />
     </Box>
 )

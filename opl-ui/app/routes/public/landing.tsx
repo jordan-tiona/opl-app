@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { Link as RouterLink } from 'react-router'
 
 import { ChatIcon, ChevronRightIcon } from '~/components/icons'
-import { HeroTable, JOIN_HEADING_ID, JoinSection, WeightSlider } from '~/components/landing'
+import { ExampleMatch, HeroTable, JOIN_HEADING_ID, JoinSection } from '~/components/landing'
 import {
     appHome,
     BCA_RULES_URL,
@@ -283,17 +283,15 @@ export const LandingPage: React.FC = () => {
                         how many balls each player needs to win a game.
                     </Text>
                 </Box>
-                {/* Edge to edge on a phone */}
                 <Box
                     sx={{
                         gridColumn: { md: 2 },
                         gridRow: { md: '1 / 3' },
                         alignSelf: 'center',
-                        mx: { xs: -2, md: 0 },
                         my: { xs: 3, md: 0 },
                     }}
                 >
-                    <WeightSlider />
+                    <ExampleMatch />
                 </Box>
                 <Box sx={{ gridColumn: 1 }}>
                     <Text>

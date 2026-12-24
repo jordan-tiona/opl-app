@@ -137,17 +137,13 @@ test.describe('signed out on a phone', () => {
         await expect(page.getByLabel('Name')).toBeFocused()
     })
 
-    test('shows the weight for a rating gap', async ({ page }) => {
+    test('explains the weight with an example match', async ({ page }) => {
         await page.goto('/')
-        const slider = page.getByRole('slider', { name: 'Slide to change the rating gap' })
+        const example = page.getByRole('figure').filter({ hasText: 'Example match' })
 
-        await slider.press('End')
-        await expect(slider).toHaveAttribute(
-            'aria-valuetext',
-            'over 400 points apart: higher rated needs 12 balls, lower rated needs 4',
-        )
-        await slider.press('Home')
-        await expect(page.getByText('8', { exact: true })).toHaveCount(2)
+        await expect(example.getByText('Rating 640')).toBeVisible()
+        await expect(example.getByText('Rating 520')).toBeVisible()
+        await expect(example).toContainText('you need 9 balls to win a game and Alex needs 7')
     })
 })
 
