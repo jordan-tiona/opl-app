@@ -21,6 +21,7 @@ interface ChatRowProps {
     /** "Week 6, Dec 21 – Dec 27" */
     when: string
     chat: InboxChat
+    /** Whether they can still write in it. A closed one is greyed out. */
     isOpen: boolean
     isCurrent: boolean
     onClick: () => void
@@ -41,7 +42,11 @@ const ChatRow: React.FC<ChatRowProps> = ({ name, when, chat, isOpen, isCurrent, 
                 border: 1,
                 borderColor: isCurrent ? 'text.secondary' : 'divider',
                 borderRadius: 4,
-                bgcolor: isCurrent ? 'background.raised' : 'background.paper',
+                bgcolor: isCurrent
+                    ? 'background.raised'
+                    : isOpen
+                      ? 'background.paper'
+                      : 'transparent',
                 textAlign: 'left',
                 '&:hover': { bgcolor: 'background.raised' },
                 '&::before': {
@@ -60,6 +65,7 @@ const ChatRow: React.FC<ChatRowProps> = ({ name, when, chat, isOpen, isCurrent, 
             <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Typography
                     noWrap
+                    color={isOpen ? 'text.primary' : 'text.secondary'}
                     component="span"
                     fontWeight={chat.unread > 0 ? 700 : 600}
                     sx={{ flexGrow: 1, fontSize: '1.15rem' }}
@@ -82,6 +88,7 @@ const ChatRow: React.FC<ChatRowProps> = ({ name, when, chat, isOpen, isCurrent, 
                 variant="body2"
             >
                 {when}
+                {!isOpen && ' · Closed'}
             </Typography>
             <Typography
                 noWrap
@@ -131,7 +138,7 @@ export const Inbox: React.FC<{
     if (open.length === 0 && past.length === 0) {
         return (
             <section>
-                <InboxHeading>Match Chats</InboxHeading>
+                <InboxHeading>Chats</InboxHeading>
                 <Typography color="text.secondary">
                     No match chats yet. They open the week before each match.
                 </Typography>
@@ -140,41 +147,31 @@ export const Inbox: React.FC<{
     }
 
     return (
-        <>
-            {[
-                { title: 'Open Chats', rows: open },
-                { title: 'Past Chats', rows: past },
-            ].map(
-                ({ title, rows }) =>
-                    rows.length > 0 && (
-                        <section key={title}>
-                            <InboxHeading>{title}</InboxHeading>
-                            <Box
-                                component="ul"
-                                sx={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 1,
-                                    m: 0,
-                                    p: 0,
-                                    listStyle: 'none',
-                                }}
-                            >
-                                {rows.map((chat) => (
-                                    <ChatRow
-                                        chat={chat}
-                                        isCurrent={chat.matchId === currentId}
-                                        isOpen={rows === open}
-                                        key={chat.matchId}
-                                        name={nameOf(chat)}
-                                        when={whenOf(chat)}
-                                        onClick={() => onOpen(chat.matchId)}
-                                    />
-                                ))}
-                            </Box>
-                        </section>
-                    ),
-            )}
-        </>
+        <section>
+            <InboxHeading>Chats</InboxHeading>
+            <Box
+                component="ul"
+                sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1,
+                    m: 0,
+                    p: 0,
+                    listStyle: 'none',
+                }}
+            >
+                {[...open, ...past].map((chat) => (
+                    <ChatRow
+                        chat={chat}
+                        isCurrent={chat.matchId === currentId}
+                        isOpen={open.includes(chat)}
+                        key={chat.matchId}
+                        name={nameOf(chat)}
+                        when={whenOf(chat)}
+                        onClick={() => onOpen(chat.matchId)}
+                    />
+                ))}
+            </Box>
+        </section>
     )
 }
