@@ -1,0 +1,30 @@
+name: Deploy preview
+
+# Puts the redesign on https://csopl-preview-ui.fly.dev whenever a PR is merged into it.
+# It never touches the live site or the demo, which deploy.yml deploys from main.
+on:
+  push:
+    branches: [redesign]
+    paths:
+      - 'opl-ui/**'
+      - 'fly.preview-ui.toml'
+      - '.github/workflows/deploy-preview.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy Preview UI
+        run: flyctl deploy --config fly.preview-ui.toml --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
