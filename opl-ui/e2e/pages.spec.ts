@@ -395,6 +395,16 @@ test.describe('admin', () => {
         })
     }
 
+    test('keeps the match filters in place while picking dates', async ({ page }) => {
+        await page.goto('/matches')
+        const player = page.getByRole('combobox', { name: 'Player' })
+        const before = await player.boundingBox()
+
+        await page.getByRole('textbox', { name: 'Dates' }).click()
+        await expect(page.locator('.react-datepicker')).toBeVisible()
+        expect(await player.boundingBox()).toEqual(before)
+    })
+
     test("prints a match's score sheet", async ({ page, request }) => {
         const [match] = await apiGet<Match[]>(
             request,
@@ -722,6 +732,27 @@ test.describe('admin on a phone', () => {
         await page.goto('/matches')
         await page.getByRole('button', { name: 'Filters' }).click()
         const filters = page.getByRole('dialog', { name: 'Filters' })
+        const dates = filters.getByRole('textbox', { name: 'Dates' })
+        const before = await dates.inputValue()
+        const calendar = page.locator('.react-datepicker')
+
+        // The whole calendar has to fit, not just the part over the sheet
+        await dates.click()
+        await expect(calendar).toBeInViewport({ ratio: 1 })
+        await calendar.getByRole('button', { name: 'Next Month' }).click()
+        await calendar.locator('.react-datepicker__day--010').first().click()
+        await calendar.locator('.react-datepicker__day--020').first().click()
+        await expect(calendar).toBeHidden()
+        await expect(dates).toHaveValue(/ 10, \d+ - .* 20, /)
+
+        // Tapping next to it closes it, but not the filters
+        await dates.click()
+        await page.mouse.click(5, 5)
+        await expect(calendar).toBeHidden()
+        await expect(filters).toBeVisible()
+        await page.reload()
+        await page.getByRole('button', { name: 'Filters' }).click()
+        await expect(dates).toHaveValue(before)
 
         await filters.getByRole('combobox', { name: 'Status' }).click()
         await page.getByRole('option', { name: 'Scheduled' }).click()

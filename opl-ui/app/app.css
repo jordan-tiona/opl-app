@@ -55,7 +55,7 @@ body {
     border-radius: 4px;
 }
 
-.react-datepicker__day:hover {
+.react-datepicker__day:not([aria-disabled='true']):hover {
     background-color: var(--mui-palette-background-raised);
     color: var(--mui-palette-text-primary);
 }
@@ -85,6 +85,36 @@ body {
 
 .react-datepicker__day--disabled {
     color: var(--mui-palette-text-disabled);
+}
+
+/* Over the whole screen on a phone, with days big enough to tap and room for six weeks */
+.react-datepicker__portal {
+    --day: min(44px, 12vw, 10.5vh);
+}
+
+.react-datepicker__portal .react-datepicker__day,
+.react-datepicker__portal .react-datepicker__day-name {
+    width: var(--day);
+    margin: 1px;
+    line-height: var(--day);
+}
+
+.react-datepicker__portal .react-datepicker__header {
+    padding-top: 0;
+}
+
+.react-datepicker__portal .react-datepicker__current-month {
+    line-height: 44px;
+}
+
+.react-datepicker__portal .react-datepicker__day-name {
+    line-height: 28px;
+}
+
+.react-datepicker__portal .react-datepicker__navigation {
+    top: 0;
+    width: 44px;
+    height: 44px;
 }
 
 .react-datepicker__triangle {
