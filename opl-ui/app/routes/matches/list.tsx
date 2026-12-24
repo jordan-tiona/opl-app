@@ -1,4 +1,3 @@
-import { FilterList as FilterListIcon, Print as PrintIcon } from '@mui/icons-material'
 import {
     Alert,
     Badge,
@@ -16,6 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
+import { FilterIcon, PrintIcon } from '~/components/icons'
 import {
     type CompletionFilter,
     MatchAccordion,
@@ -220,7 +220,7 @@ const MatchesPage: React.FC = () => {
                 {isMobile && (
                     <IconButton onClick={() => setFilterDrawerOpen(true)}>
                         <Badge badgeContent={activeFilterCount} color="primary">
-                            <FilterListIcon />
+                            <FilterIcon />
                         </Badge>
                     </IconButton>
                 )}

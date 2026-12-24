@@ -1,4 +1,14 @@
 import { alpha, createTheme } from '@mui/material/styles'
+import { createElement } from 'react'
+
+import {
+    CheckCircleIcon,
+    CloseIcon,
+    ErrorIcon,
+    ExpandMoreIcon,
+    InfoIcon,
+    WarningIcon,
+} from '~/components/icons'
 
 declare module '@mui/material/Button' {
     interface ButtonPropsSizeOverrides {
@@ -70,6 +80,25 @@ export const theme = createTheme({
         button: { fontWeight: 700, textTransform: 'none' },
     },
     components: {
+        // The icons MUI draws itself, from the same set as the rest
+        MuiAlert: {
+            defaultProps: {
+                iconMapping: {
+                    error: createElement(ErrorIcon, { fontSize: 'inherit' }),
+                    info: createElement(InfoIcon, { fontSize: 'inherit' }),
+                    success: createElement(CheckCircleIcon, { fontSize: 'inherit' }),
+                    warning: createElement(WarningIcon, { fontSize: 'inherit' }),
+                },
+                slots: { closeIcon: CloseIcon },
+            },
+        },
+        MuiAutocomplete: {
+            defaultProps: {
+                clearIcon: createElement(CloseIcon, { fontSize: 'small' }),
+                popupIcon: createElement(ExpandMoreIcon),
+            },
+        },
+        MuiSelect: { defaultProps: { IconComponent: ExpandMoreIcon } },
         MuiCssBaseline: {
             styleOverrides: {
                 'strong, b': { fontWeight: 700 },

@@ -1,6 +1,6 @@
-import { TrendingDown as TrendingDownIcon, TrendingUp as TrendingUpIcon } from '@mui/icons-material'
 import { Box, Typography, useMediaQuery, useTheme } from '@mui/material'
 
+import { TrendingDownIcon, TrendingUpIcon } from '~/components/icons'
 import type { Game, Match, Player } from '~/lib'
 
 interface GameResultsProps {

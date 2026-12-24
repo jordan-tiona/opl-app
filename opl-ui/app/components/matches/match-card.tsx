@@ -1,4 +1,3 @@
-import { Block as BlockIcon, Delete as DeleteIcon, ExpandMore as ExpandMoreIcon, Print as PrintIcon } from '@mui/icons-material'
 import {
     Box,
     Card,
@@ -13,6 +12,7 @@ import {
 import { memo, useCallback } from 'react'
 
 import { SessionChip } from '~/components/common'
+import { BlockIcon, DeleteIcon, ExpandMoreIcon, PrintIcon } from '~/components/icons'
 import { getMatchStatus, isPastDue, type Match, type Player } from '~/lib'
 import { useGames } from '~/lib/react-query'
 

@@ -1,11 +1,4 @@
 import {
-    Add as AddIcon,
-    CheckCircle as CheckIcon,
-    Edit as EditIcon,
-    HourglassEmpty as WaitingIcon,
-    Warning as WarningIcon,
-} from '@mui/icons-material'
-import {
     Alert,
     Box,
     Button,
@@ -23,6 +16,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
+import { AddIcon, CheckCircleIcon, EditIcon, HourglassIcon, WarningIcon } from '~/components/icons'
 import { SIDEBAR_WIDTH } from '~/components/layout'
 import {
     clearScoreDraft,
@@ -276,7 +270,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         // Confirmed
         if (match.score_status === 'confirmed') {
             return (
-                <Alert icon={<CheckIcon />} severity="success">
+                <Alert icon={<CheckCircleIcon />} severity="success">
                     Score confirmed. You can now pay your dues.
                 </Alert>
             )
@@ -342,7 +336,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         if (status === 'pending' && !editing) {
             return (
                 <Box>
-                    <Alert icon={<WaitingIcon />} severity="info" sx={{ mb: 2 }}>
+                    <Alert icon={<HourglassIcon />} severity="info" sx={{ mb: 2 }}>
                         Score submitted — waiting for {oppName} to submit theirs.
                     </Alert>
                     {submission?.my_submission && renderGameList(submission.my_submission.games_json, 'Your submitted score')}

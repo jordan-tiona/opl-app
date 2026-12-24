@@ -1,7 +1,7 @@
-import { MoreHoriz as MoreIcon } from '@mui/icons-material'
 import { Box, ButtonBase, GlobalStyles, useTheme } from '@mui/material'
 import { Link as RouterLink, useLocation } from 'react-router'
 
+import { MoreIcon } from '~/components/icons'
 import { useAuth } from '~/lib'
 
 import {

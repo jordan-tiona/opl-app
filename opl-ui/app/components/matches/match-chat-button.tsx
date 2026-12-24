@@ -1,7 +1,7 @@
-import { Chat as ChatIcon } from '@mui/icons-material'
 import { Box, Button } from '@mui/material'
 import { useState } from 'react'
 
+import { ChatIcon } from '~/components/icons'
 import { MatchChatDialog } from '~/components/messages'
 
 /** Lets an admin read the players' chat from the match details. */

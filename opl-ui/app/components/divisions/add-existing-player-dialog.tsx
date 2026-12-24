@@ -1,4 +1,3 @@
-import { PersonAdd as PersonAddIcon } from '@mui/icons-material'
 import {
     Autocomplete,
     Button,
@@ -10,6 +9,7 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 
+import { PersonAddIcon } from '~/components/icons'
 import { type Player, useSnackbar } from '~/lib'
 import { useAddPlayerToDivision } from '~/lib/react-query'
 

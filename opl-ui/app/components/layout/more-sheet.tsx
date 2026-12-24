@@ -1,7 +1,7 @@
-import { Logout as LogoutIcon } from '@mui/icons-material'
 import { Box, Button, ButtonBase, Drawer, Typography } from '@mui/material'
 import { Link as RouterLink, useLocation } from 'react-router'
 
+import { LogoutIcon } from '~/components/icons'
 import { useAuth } from '~/lib'
 
 import { adminNavigation, isCurrent, playerNavigation } from './navigation'

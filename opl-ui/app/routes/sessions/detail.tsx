@@ -1,11 +1,4 @@
 import {
-    ArrowBack as ArrowBackIcon,
-    Delete as DeleteIcon,
-    Edit as EditIcon,
-    Save as SaveIcon,
-    Schedule as ScheduleIcon,
-} from '@mui/icons-material'
-import {
     Alert,
     Box,
     Button,
@@ -36,6 +29,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { DeleteConfirmDialog, PageTabs } from '~/components/common'
 import { DivisionMatches, ScheduleRoundRobinDialog } from '~/components/divisions'
+import { ArrowBackIcon, ClockIcon, DeleteIcon, EditIcon, SaveIcon } from '~/components/icons'
 import { DivisionPicker } from '~/components/sessions'
 import { PastStandings } from '~/components/standings'
 import { backTo, isValidDues, type Session, useAuth, useBack, useSnackbar, useUrlTab } from '~/lib'
@@ -439,7 +433,7 @@ export const SessionDetailPage: React.FC = () => {
                                         </Typography>
                                         <Button
                                             disabled={divisionPlayers.length === 0 || hasChanges}
-                                            startIcon={<ScheduleIcon />}
+                                            startIcon={<ClockIcon />}
                                             variant="outlined"
                                             onClick={() => setScheduleOpen(true)}
                                         >

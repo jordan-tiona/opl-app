@@ -1,4 +1,3 @@
-import { Add as AddIcon, Delete as DeleteIcon, Search as SearchIcon } from '@mui/icons-material'
 import {
     Alert,
     Box,
@@ -31,6 +30,7 @@ import { useNavigate } from 'react-router'
 
 
 import { DeleteConfirmDialog } from '~/components/common'
+import { AddIcon, DeleteIcon, SearchIcon } from '~/components/icons'
 import { AddPlayerDialog } from '~/components/players'
 import { backTo, useAuth } from '~/lib'
 import { useDeletePlayer, useDivisionPlayers, useDivisions, usePlayers } from '~/lib/react-query'

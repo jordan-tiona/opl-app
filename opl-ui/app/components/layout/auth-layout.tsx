@@ -2,6 +2,7 @@ import { Alert, Avatar, Box, CircularProgress, IconButton, Typography } from '@m
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
+import { PersonIcon } from '~/components/icons'
 import { DEMO_MODE, isAdminPath, saveReturnPath, useAuth } from '~/lib'
 
 import { BottomTabs } from './bottom-tabs'
@@ -97,7 +98,9 @@ export const AuthLayout: React.FC = () => {
                             <Avatar
                                 src={user.picture ?? undefined}
                                 sx={{ width: 40, height: 40 }}
-                            />
+                            >
+                                <PersonIcon />
+                            </Avatar>
                         </IconButton>
                     )}
                 </Box>

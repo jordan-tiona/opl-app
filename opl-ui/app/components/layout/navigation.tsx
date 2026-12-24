@@ -1,38 +1,38 @@
-import {
-    CalendarMonth as CalendarMonthIcon,
-    ContactSupport as ContactSupportIcon,
-    Dashboard as DashboardIcon,
-    EmojiEvents as EmojiEventsIcon,
-    HelpOutline as HelpIcon,
-    Home as HomeIcon,
-    Leaderboard as LeaderboardIcon,
-    Mail as MailIcon,
-    People as PeopleIcon,
-    Public as PublicIcon,
-    Sports as SportsIcon,
-    type SvgIconComponent,
-} from '@mui/icons-material'
 import { Box, type SxProps, type Theme } from '@mui/material'
 
+import {
+    CalendarIcon,
+    ChatIcon,
+    DashboardIcon,
+    HelpIcon,
+    HomeIcon,
+    type IconComponent,
+    MatchesIcon,
+    PeopleIcon,
+    PhoneIcon,
+    StandingsIcon,
+    TrophyIcon,
+    WebsiteIcon,
+} from '~/components/icons'
 import { useMatchChats, useMessages } from '~/lib/react-query'
 
 export interface NavItem {
     label: string
     path: string
-    icon: SvgIconComponent
+    icon: IconComponent
 }
 
 const dashboard: NavItem = { label: 'Dashboard', path: '/dashboard', icon: DashboardIcon }
 const players: NavItem = { label: 'Players', path: '/players', icon: PeopleIcon }
-const divisions: NavItem = { label: 'Divisions', path: '/divisions', icon: EmojiEventsIcon }
-const sessions: NavItem = { label: 'Sessions', path: '/sessions', icon: CalendarMonthIcon }
-const matches: NavItem = { label: 'Matches', path: '/matches', icon: SportsIcon }
+const divisions: NavItem = { label: 'Divisions', path: '/divisions', icon: TrophyIcon }
+const sessions: NavItem = { label: 'Sessions', path: '/sessions', icon: CalendarIcon }
+const matches: NavItem = { label: 'Matches', path: '/matches', icon: MatchesIcon }
 const home: NavItem = { label: 'Home', path: '/profile', icon: HomeIcon }
-const standings: NavItem = { label: 'Standings', path: '/standings', icon: LeaderboardIcon }
-const messages: NavItem = { label: 'Messages', path: '/messages', icon: MailIcon }
+const standings: NavItem = { label: 'Standings', path: '/standings', icon: StandingsIcon }
+const messages: NavItem = { label: 'Messages', path: '/messages', icon: ChatIcon }
 const help: NavItem = { label: 'Help', path: '/help', icon: HelpIcon }
-const contact: NavItem = { label: 'Contact Us', path: '/contact', icon: ContactSupportIcon }
-const leagueSite: NavItem = { label: 'League Site', path: '/', icon: PublicIcon }
+const contact: NavItem = { label: 'Contact Us', path: '/contact', icon: PhoneIcon }
+const leagueSite: NavItem = { label: 'League Site', path: '/', icon: WebsiteIcon }
 
 interface Navigation {
     /** Everything, on a desktop */

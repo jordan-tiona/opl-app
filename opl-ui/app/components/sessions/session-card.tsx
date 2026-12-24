@@ -1,12 +1,4 @@
 import {
-    AttachMoney as AttachMoneyIcon,
-    CalendarMonth as CalendarMonthIcon,
-    Delete as DeleteIcon,
-    Launch as LaunchIcon,
-    Schedule as ScheduleIcon,
-    SportsScore as SportsScoreIcon,
-} from '@mui/icons-material'
-import {
     Box,
     Card,
     CardContent,
@@ -16,6 +8,14 @@ import {
 } from '@mui/material'
 import { useNavigate } from 'react-router'
 
+import {
+    CalendarIcon,
+    ClockIcon,
+    DeleteIcon,
+    DuesIcon,
+    FinishIcon,
+    LaunchIcon,
+} from '~/components/icons'
 import { backTo, type Session } from '~/lib'
 import { useMatches } from '~/lib/react-query'
 
@@ -84,7 +84,7 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, divisionNames
                         color: 'text.secondary',
                     }}
                 >
-                    <CalendarMonthIcon fontSize="small" />
+                    <CalendarIcon fontSize="small" />
                     <Typography variant="body2">
                         {session.start_date && session.end_date
                             ? `${session.start_date} — ${session.end_date}`
@@ -100,20 +100,20 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, divisionNames
                         color: 'text.secondary',
                     }}
                 >
-                    <ScheduleIcon fontSize="small" />
+                    <ClockIcon fontSize="small" />
                     <Typography variant="body2">
                         {session.match_time ? `Match time: ${session.match_time}` : 'No specific match time'}
                     </Typography>
                 </Box>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, color: 'text.secondary' }}>
-                    <AttachMoneyIcon fontSize="small" />
+                    <DuesIcon fontSize="small" />
                     <Typography variant="body2">
                         Dues: ${session.dues}
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, color: 'text.secondary' }}>
-                    <SportsScoreIcon fontSize="small" />
+                    <FinishIcon fontSize="small" />
                     <Typography variant="body2">
                         {completedCount} completed, {scheduledCount} scheduled
                     </Typography>

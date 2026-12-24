@@ -1,9 +1,9 @@
-import { Add as AddIcon } from '@mui/icons-material'
 import { Alert, Box, Button, CircularProgress, Grid, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { DeleteConfirmDialog } from '~/components/common'
 import { AddDivisionDialog, DivisionCard } from '~/components/divisions'
+import { AddIcon } from '~/components/icons'
 import { useAuth } from '~/lib'
 import { useDeleteDivision, useDivisions } from '~/lib/react-query'
 

@@ -1,4 +1,3 @@
-import { Block as BlockIcon, Delete as DeleteIcon, Edit as EditIcon, ExpandMore as ExpandMoreIcon, Print as PrintIcon } from '@mui/icons-material'
 import {
     Accordion,
     AccordionDetails,
@@ -13,6 +12,7 @@ import {
 import { memo, useCallback, useState } from 'react'
 
 import { SessionChip } from '~/components/common'
+import { BlockIcon, DeleteIcon, EditIcon, ExpandMoreIcon, PrintIcon } from '~/components/icons'
 import {
     type Game,
     type GameInput,

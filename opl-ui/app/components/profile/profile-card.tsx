@@ -1,4 +1,3 @@
-import { Close as CancelIcon, Edit as EditIcon, Save as SaveIcon } from '@mui/icons-material'
 import {
     Avatar,
     Box,
@@ -16,6 +15,7 @@ import {
 } from '@mui/material'
 import { useEffect, useState } from 'react'
 
+import { CloseIcon, EditIcon, SaveIcon } from '~/components/icons'
 import { type Division, type Player, type User, useSnackbar } from '~/lib'
 import { useUpdatePlayer } from '~/lib/react-query'
 
@@ -158,7 +158,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({ player, division, user
                                         })
                                     }}
                                 >
-                                    <CancelIcon />
+                                    <CloseIcon />
                                 </IconButton>
                                 <IconButton
                                     color="primary"
@@ -171,7 +171,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({ player, division, user
                         ) : (
                             <>
                                 <Button
-                                    startIcon={<CancelIcon />}
+                                    startIcon={<CloseIcon />}
                                     variant="text"
                                     onClick={() => {
                                         setEditing(false)

@@ -1,4 +1,3 @@
-import PaidIcon from '@mui/icons-material/Paid'
 import {
     Box,
     Card,
@@ -21,6 +20,7 @@ import {
 import { useState } from 'react'
 
 import { SessionChip } from '~/components/common'
+import { PaidIcon } from '~/components/icons'
 import { PaymentDialog } from '~/components/matches'
 import {
     formatMatchDate,

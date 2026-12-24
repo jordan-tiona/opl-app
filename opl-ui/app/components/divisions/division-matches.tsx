@@ -1,4 +1,3 @@
-import { ArrowForward as ArrowForwardIcon } from '@mui/icons-material'
 import {
     Alert,
     Box,
@@ -13,6 +12,7 @@ import {
 import { useCallback, useMemo, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 
+import { ArrowForwardIcon } from '~/components/icons'
 import { MatchAccordion, MatchCard } from '~/components/matches'
 import { matchesPageUrl, recentMatches, type Session } from '~/lib'
 import { useDivisions, useMarkIncompletedMatch, useMatches, useAllPlayers } from '~/lib/react-query'

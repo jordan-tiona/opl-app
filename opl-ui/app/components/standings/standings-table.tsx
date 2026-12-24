@@ -1,4 +1,3 @@
-import { EmojiEvents as EmojiEventsIcon } from '@mui/icons-material'
 import {
     Box,
     Card,
@@ -17,6 +16,7 @@ import {
 } from '@mui/material'
 import { Link as RouterLink } from 'react-router'
 
+import { TrophyIcon } from '~/components/icons'
 import { useSessionForfeits } from '~/lib/react-query'
 import { medalColors } from '~/theme'
 
@@ -38,7 +38,7 @@ const RankChip: React.FC<{ rank: number }> = ({ rank }) => {
     if (rank <= 3) {
         return (
             <Chip
-                icon={rank === 1 ? <EmojiEventsIcon /> : undefined}
+                icon={rank === 1 ? <TrophyIcon /> : undefined}
                 label={rank}
                 size="small"
                 sx={{ ...medalColors[rank - 1], '& .MuiChip-icon': { color: 'inherit' } }}

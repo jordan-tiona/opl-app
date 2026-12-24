@@ -1,7 +1,7 @@
-import { Logout as LogoutIcon } from '@mui/icons-material'
 import { Avatar, Box, ButtonBase, Typography } from '@mui/material'
 import { Link as RouterLink, useLocation } from 'react-router'
 
+import { LogoutIcon, PersonIcon } from '~/components/icons'
 import { useAuth } from '~/lib'
 
 import {
@@ -97,7 +97,9 @@ export const Sidebar: React.FC = () => {
                             borderColor: 'divider',
                         }}
                     >
-                        <Avatar src={user.picture ?? undefined} sx={{ width: 32, height: 32 }} />
+                        <Avatar src={user.picture ?? undefined} sx={{ width: 32, height: 32 }}>
+                            <PersonIcon fontSize="small" />
+                        </Avatar>
                         <Typography noWrap fontWeight={600} variant="body2">
                             {user.name ?? user.email}
                         </Typography>
