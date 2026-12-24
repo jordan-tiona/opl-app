@@ -1,10 +1,4 @@
 import {
-    EmojiEvents as EmojiEventsIcon,
-    People as PeopleIcon,
-    Sports as SportsIcon,
-    TrendingUp as TrendingUpIcon,
-} from '@mui/icons-material'
-import {
     Box,
     Card,
     CardContent,
@@ -17,6 +11,7 @@ import {
 } from '@mui/material'
 import { useMemo } from 'react'
 
+import { GamesIcon, PeopleIcon, TrendingUpIcon, TrophyIcon } from '~/components/icons'
 import { MatchesToSettle, PendingPayments } from '~/components/matches'
 import type { Session } from '~/lib'
 import {
@@ -167,14 +162,14 @@ export const Dashboard: React.FC = () => {
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                     <StatCard
-                        icon={<SportsIcon />}
+                        icon={<GamesIcon />}
                         title="Games Played"
                         value={isLoading ? '...' : totalGames}
                     />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                     <StatCard
-                        icon={<EmojiEventsIcon />}
+                        icon={<TrophyIcon />}
                         title="Top Rating"
                         value={isLoading ? '...' : topRating}
                     />

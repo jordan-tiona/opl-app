@@ -1,8 +1,8 @@
-import { Add as AddIcon } from '@mui/icons-material'
 import { Alert, Box, Button, CircularProgress, Grid, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { DeleteConfirmDialog } from '~/components/common'
+import { AddIcon } from '~/components/icons'
 import { AddSessionDialog, SessionCard } from '~/components/sessions'
 import { type Session, useAuth } from '~/lib'
 import { useDeleteSession, useDivisions, useSessions } from '~/lib/react-query'

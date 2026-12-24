@@ -1,6 +1,6 @@
-import { Schedule as ScheduleIcon } from '@mui/icons-material'
 import { Box, Typography } from '@mui/material'
 
+import { ClockIcon } from '~/components/icons'
 import { JOIN_OPEN } from '~/lib'
 
 import { JoinForm } from './join-form'
@@ -63,7 +63,7 @@ export const JoinSection: React.FC<{ heading?: 'h1' | 'h2' }> = ({ heading = 'h2
                         bgcolor: 'background.raised',
                     }}
                 >
-                    <ScheduleIcon />
+                    <ClockIcon />
                     <Typography fontWeight={600}>
                         Registration is currently closed. Please check back later.
                     </Typography>

@@ -1,4 +1,3 @@
-import { Close as CloseIcon, Send as SendIcon } from '@mui/icons-material'
 import {
     Box,
     CircularProgress,
@@ -14,6 +13,7 @@ import {
 } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
+import { CloseIcon, SendIcon } from '~/components/icons'
 import { formatMatchWeek, getMatchWeek, useAuth, useSnackbar } from '~/lib'
 import { useMarkMatchChatRead, useMatchChat, useSendMatchMessage } from '~/lib/react-query'
 

@@ -1,15 +1,17 @@
-import ChatIcon from '@mui/icons-material/Chat'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import EditIcon from '@mui/icons-material/Edit'
-import ErrorIcon from '@mui/icons-material/Error'
-import PaidIcon from '@mui/icons-material/Paid'
-import PaymentsIcon from '@mui/icons-material/Payments'
-import ScheduleIcon from '@mui/icons-material/Schedule'
 import { Box, Container, Divider, Link, Paper, Stack, Typography } from '@mui/material'
 import type React from 'react'
 import { useEffect } from 'react'
 import { Link as RouterLink } from 'react-router'
 
+import {
+    ChatIcon,
+    CheckCircleIcon,
+    ClockIcon,
+    DuesIcon,
+    EditIcon,
+    ErrorIcon,
+    PaidIcon,
+} from '~/components/icons'
 import { LEAGUE_PHONE, LEAGUE_SMS, markHelpSeen, pageMeta } from '~/lib'
 
 import type { Route } from './+types/help'
@@ -28,7 +30,7 @@ const ICONS: { icon: React.ElementType; color: IconColor; name: string; meaning:
         meaning: 'Enter the score after you play.',
     },
     {
-        icon: ScheduleIcon,
+        icon: ClockIcon,
         color: 'info',
         name: 'Score pending',
         meaning: 'Yours is in, waiting on your opponent. Tap to view or change it.',
@@ -53,13 +55,13 @@ const ICONS: { icon: React.ElementType; color: IconColor; name: string; meaning:
         meaning: 'Both scores agree.',
     },
     {
-        icon: PaymentsIcon,
+        icon: DuesIcon,
         color: 'success',
         name: 'Pay dues',
         meaning: 'Pay for this match.',
     },
     {
-        icon: ScheduleIcon,
+        icon: ClockIcon,
         color: 'warning',
         name: 'Payment pending',
         meaning: 'Paid, waiting for the admin to confirm.',

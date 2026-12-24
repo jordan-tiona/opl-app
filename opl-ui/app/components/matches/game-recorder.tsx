@@ -1,4 +1,3 @@
-import { Add as AddIcon, Delete as DeleteIcon, Save as SaveIcon } from '@mui/icons-material'
 import {
     Autocomplete,
     Box,
@@ -11,6 +10,7 @@ import {
 } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
+import { AddIcon, DeleteIcon, SaveIcon } from '~/components/icons'
 import { type GameInput, type Player, useSnackbar } from '~/lib'
 import { useCompleteMatch } from '~/lib/react-query'
 

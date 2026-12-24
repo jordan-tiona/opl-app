@@ -1,10 +1,4 @@
 import {
-    CalendarMonth as CalendarMonthIcon,
-    Delete as DeleteIcon,
-    Groups as GroupsIcon,
-    Launch as LaunchIcon,
-} from '@mui/icons-material'
-import {
     Box,
     Card,
     CardContent,
@@ -15,6 +9,7 @@ import {
 } from '@mui/material'
 import { useNavigate } from 'react-router'
 
+import { CalendarIcon, DeleteIcon, LaunchIcon, PeopleIcon } from '~/components/icons'
 import { backTo, type Division } from '~/lib'
 import { useDivisionPlayers, useSessions } from '~/lib/react-query'
 
@@ -72,14 +67,14 @@ export const DivisionCard: React.FC<DivisionCardProps> = ({ division, onDelete }
                         color: 'text.secondary',
                     }}
                 >
-                    <CalendarMonthIcon fontSize="small" />
+                    <CalendarIcon fontSize="small" />
                     <Typography variant="body2">
                         {division.day_of_week !== null ? DAYS_OF_WEEK[division.day_of_week] : 'Flexible schedule'}
                     </Typography>
                 </Box>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, color: 'text.secondary' }}>
-                    <GroupsIcon fontSize="small" />
+                    <PeopleIcon fontSize="small" />
                     <Typography variant="body2">
                         {divisionPlayers?.length ?? 0} player{(divisionPlayers?.length ?? 0) !== 1 ? 's' : ''}
                     </Typography>

@@ -1,4 +1,3 @@
-import { CheckCircle as CheckCircleIcon } from '@mui/icons-material'
 import {
     Box,
     Button,
@@ -14,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 import { Link as RouterLink } from 'react-router'
 
+import { CheckCircleIcon } from '~/components/icons'
 import { api, DEMO_MODE, env, useOnScreen, useSnackbar } from '~/lib'
 
 type ExecuteRecaptcha = ReturnType<typeof useGoogleReCaptcha>['executeRecaptcha']

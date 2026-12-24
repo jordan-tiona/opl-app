@@ -1,4 +1,3 @@
-import { Add as AddIcon, ArrowBack as ArrowBackIcon, Delete as DeleteIcon, Edit as EditIcon, Save as SaveIcon, Visibility as VisibilityIcon } from '@mui/icons-material'
 import {
     Alert,
     Box,
@@ -24,6 +23,14 @@ import { useNavigate, useParams } from 'react-router'
 
 
 import { DeleteConfirmDialog } from '~/components/common'
+import {
+    AddIcon,
+    ArrowBackIcon,
+    DeleteIcon,
+    EditIcon,
+    SaveIcon,
+    ViewIcon,
+} from '~/components/icons'
 import { MatchAccordion, MatchCard } from '~/components/matches'
 import { PlayerRecordCard } from '~/components/players'
 import { backTo, type Player, useAuth, useBack, useSnackbar } from '~/lib'
@@ -197,7 +204,7 @@ export const PlayerDetailPage: React.FC = () => {
                     {back.label}
                 </Button>
                 <Button
-                    startIcon={<VisibilityIcon />}
+                    startIcon={<ViewIcon />}
                     variant="outlined"
                     onClick={() => navigate(`/profile?player_id=${playerId}`)}
                 >

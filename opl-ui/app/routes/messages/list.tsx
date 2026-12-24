@@ -1,4 +1,3 @@
-import { Add as AddIcon } from '@mui/icons-material'
 import {
     Alert,
     Autocomplete,
@@ -29,6 +28,7 @@ import { useState } from 'react'
 import Markdown from 'react-markdown'
 import { useSearchParams } from 'react-router'
 
+import { AddIcon } from '~/components/icons'
 import { MatchChatDialog, MatchChatList } from '~/components/messages'
 import { type MessageInput, type Player, useAuth } from '~/lib'
 import {

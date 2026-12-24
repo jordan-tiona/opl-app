@@ -1,6 +1,6 @@
-import { Add as AddIcon, Remove as RemoveIcon } from '@mui/icons-material'
 import { Box, IconButton, Stack, Typography } from '@mui/material'
 
+import { AddIcon, RemoveIcon } from '~/components/icons'
 import { gameWinner, type GameScore } from '~/lib'
 
 interface PlayerStepperProps {

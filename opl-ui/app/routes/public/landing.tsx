@@ -1,8 +1,8 @@
-import { ChevronRight as ChevronRightIcon, Sms as SmsIcon } from '@mui/icons-material'
 import { Box, Button, Link, Typography } from '@mui/material'
 import { useRef } from 'react'
 import { Link as RouterLink } from 'react-router'
 
+import { ChatIcon, ChevronRightIcon } from '~/components/icons'
 import { HeroTable, JOIN_HEADING_ID, JoinSection, WeightSlider } from '~/components/landing'
 import {
     appHome,
@@ -379,7 +379,7 @@ export const LandingPage: React.FC = () => {
                     <Heading>Questions?</Heading>
                     <Text>Text or call the league{!user && JOIN_OPEN && ' before you sign up'}.</Text>
                 </div>
-                <Button href={LEAGUE_SMS} size="large" startIcon={<SmsIcon />} variant="outlined">
+                <Button href={LEAGUE_SMS} size="large" startIcon={<ChatIcon />} variant="outlined">
                     {LEAGUE_PHONE}
                 </Button>
             </Box>

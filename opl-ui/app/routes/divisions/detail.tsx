@@ -1,11 +1,4 @@
 import {
-    ArrowBack as ArrowBackIcon,
-    Delete as DeleteIcon,
-    Edit as EditIcon,
-    PersonAdd as PersonAddIcon,
-    Save as SaveIcon,
-} from '@mui/icons-material'
-import {
     Alert,
     Box,
     Button,
@@ -38,6 +31,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { DeleteConfirmDialog, PageTabs } from '~/components/common'
 import { AddExistingPlayerDialog, DivisionMatches } from '~/components/divisions'
+import { ArrowBackIcon, DeleteIcon, EditIcon, PersonAddIcon, SaveIcon } from '~/components/icons'
 import { AddPlayerDialog } from '~/components/players'
 import {
     backTo,

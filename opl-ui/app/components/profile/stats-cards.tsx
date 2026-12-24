@@ -1,5 +1,6 @@
-import { EmojiEvents as TrophyIcon, VideogameAsset as GamesIcon, Star as StarIcon } from '@mui/icons-material'
 import { Card, CardContent, Grid, Typography } from '@mui/material'
+
+import { GamesIcon, StarIcon, TrophyIcon } from '~/components/icons'
 
 interface StatsCardsProps {
     currentRating: number

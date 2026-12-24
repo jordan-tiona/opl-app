@@ -1,10 +1,3 @@
-import ChatIcon from '@mui/icons-material/Chat'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import EditIcon from '@mui/icons-material/Edit'
-import ErrorIcon from '@mui/icons-material/Error'
-import PaidIcon from '@mui/icons-material/Paid'
-import PaymentsIcon from '@mui/icons-material/Payments'
-import ScheduleIcon from '@mui/icons-material/Schedule'
 import {
     Badge,
     Box,
@@ -28,6 +21,15 @@ import {
 import { cloneElement, type ReactElement, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
+import {
+    ChatIcon,
+    CheckCircleIcon,
+    ClockIcon,
+    DuesIcon,
+    EditIcon,
+    ErrorIcon,
+    PaidIcon,
+} from '~/components/icons'
 import { PaymentDialog } from '~/components/matches'
 import { MatchChatDialog } from '~/components/messages'
 import {
@@ -100,14 +102,14 @@ interface UpcomingMatchesProps {
 
 const ICONS: Record<MatchIconName, ReactElement> = {
     chat: <ChatIcon />,
-    'score-pending': <ScheduleIcon />,
+    'score-pending': <ClockIcon />,
     'scores-differ': <ErrorIcon />,
     disputed: <ErrorIcon />,
     'score-confirmed': <CheckCircleIcon />,
     'enter-score': <EditIcon />,
     'dues-paid': <PaidIcon />,
-    'payment-pending': <ScheduleIcon />,
-    'pay-dues': <PaymentsIcon />,
+    'payment-pending': <ClockIcon />,
+    'pay-dues': <DuesIcon />,
 }
 
 export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
