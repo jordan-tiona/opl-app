@@ -157,14 +157,20 @@ export const HelpPage: React.FC = () => {
 
                 <Section id="scores">
                     <Text>
-                        After you play, tap <strong>Start Scoring</strong> on that match. Tap{' '}
-                        <strong>Add Game</strong> for each game, then use <strong>+</strong> and{' '}
-                        <strong>−</strong> to set each player's ball count, which can go below zero
-                        for fouls. A game turns green when someone reaches their weight. Once
-                        someone has three games, tap <strong>Submit Score</strong>.
+                        On match day, tap <strong>Start Scoring</strong> and keep score at the table:{' '}
+                        <strong>+ Ball</strong> for each ball made, and <strong>−1</strong> for a foul,
+                        which can take you below zero. The game ends when someone reaches their
+                        number. <strong>Undo</strong> takes back the last ball, and{' '}
+                        <strong>Flip</strong> turns your opponent's side around, for when they're across
+                        the table.
+                    </Text>
+                    <Text>
+                        You can also put it all in after you play. Tap <strong>Games</strong> to fix a
+                        game or leave for now, since what you've entered stays on your phone. When
+                        someone wins the match, check the games and tap <strong>Send Score</strong>.
                     </Text>
                     <Screenshot
-                        alt="Entering the score for a match, game by game"
+                        alt="Keeping score at the table"
                         height={1990}
                         src="score"
                         width={780}
@@ -173,7 +179,7 @@ export const HelpPage: React.FC = () => {
                         You and your opponent each enter the score separately, by the end of the
                         match week. If they agree, the score is confirmed. If not, you'll both see
                         the two versions side by side, and whoever got it wrong taps{' '}
-                        <strong>Edit &amp; Resubmit</strong>. After a day without a fix, the admin
+                        <strong>Fix My Score</strong>. After a day without a fix, the admin
                         settles it.
                     </Text>
                 </Section>

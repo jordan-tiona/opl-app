@@ -164,7 +164,7 @@ test.describe('player on a phone', () => {
         ).toBeVisible()
     })
 
-    test('can reach Submit Score above the tabs', async ({ page, request }) => {
+    test('keeps score on the whole screen, and can leave it for later', async ({ page, request }) => {
         const player = demoPlayer()
         const matches = await apiGet<Match[]>(
             request,
@@ -176,13 +176,20 @@ test.describe('player on a phone', () => {
         )!
 
         await page.goto(`/score/${match.match_id}`)
-        const submit = page.getByRole('button', { name: 'Submit Score' })
+        const more = page.getByRole('button', { name: 'One ball more for you' })
 
-        await expect(submit).toBeVisible()
-        const bar = await submit.boundingBox()
-        const tabs = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
+        // Nothing covers the button, and nothing is off screen
+        await more.click()
+        const button = (await more.boundingBox())!
 
-        expect(bar!.y + bar!.height).toBeLessThanOrEqual(tabs!.y)
+        expect(button.y + button.height).toBeLessThanOrEqual(PHONE.viewport.height)
+        await expect(page.getByRole('region', { name: 'You' })).toContainText('1/')
+
+        await page.getByRole('button', { name: 'Games' }).click()
+        await page.getByRole('button', { name: 'Leave for Now' }).click()
+        await expect(page).toHaveURL(/\/profile$/)
+        await page.goto(`/score/${match.match_id}`)
+        await expect(page.getByRole('region', { name: 'You' })).toContainText('1/')
     })
 
     test('opens every match and their rating from home, and comes back', async ({ page }) => {

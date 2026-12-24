@@ -1,11 +1,14 @@
 import {
     clearScoreDraft,
+    describeGame,
     gameInputsToScores,
     gameWinner,
     hoursUntilAdminNotified,
+    joinDraft,
     loadScoreDraft,
     saveScoreDraft,
     scoresToGameInputs,
+    splitDraft,
     tallyGames,
 } from '~/lib'
 
@@ -128,5 +131,42 @@ describe('score drafts', () => {
         expect(loadScoreDraft(1)).toEqual([])
         localStorage.setItem('scoring-draft-1', '{"player1Score": 1}')
         expect(loadScoreDraft(1)).toEqual([])
+    })
+})
+
+describe('describeGame', () => {
+    const game = { winner_id: 10, balls_remaining: 4 }
+
+    it("puts the player's own balls first", () => {
+        expect(describeGame(game, 10, [9, 7])).toEqual({ won: true, text: 'Won 9 to 3' })
+        expect(describeGame(game, 20, [7, 9])).toEqual({ won: false, text: 'Lost 3 to 9' })
+    })
+
+    it('counts balls owed from fouls', () => {
+        expect(describeGame({ ...game, balls_remaining: 9 }, 10, [9, 7]).text).toBe('Won 9 to −2')
+    })
+})
+
+describe('splitDraft', () => {
+    const won = { player1Score: 9, player2Score: 3 }
+    const playing = { player1Score: 4, player2Score: 2 }
+    const none = { player1Score: 0, player2Score: 0 }
+
+    it('keeps the last game on the board if nobody has won it', () => {
+        expect(splitDraft([won, playing], P1, P2)).toEqual({ games: [won], current: playing })
+        expect(splitDraft([won, won], P1, P2)).toEqual({ games: [won, won], current: none })
+        expect(splitDraft([], P1, P2)).toEqual({ games: [], current: none })
+    })
+
+    it('keeps an unfinished game from the middle of an older draft', () => {
+        expect(splitDraft([playing, won, none], P1, P2)).toEqual({
+            games: [playing, won],
+            current: none,
+        })
+    })
+
+    it('is undone by joinDraft', () => {
+        expect(joinDraft([won], playing)).toEqual([won, playing])
+        expect(joinDraft([won], none)).toEqual([won])
     })
 })

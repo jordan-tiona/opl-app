@@ -2,6 +2,7 @@ import { SvgIcon, type SvgIconProps } from '@mui/material'
 import {
     ArrowLeft,
     ArrowRight,
+    ArrowUpDown,
     Ban,
     Calendar,
     ChartColumn,
@@ -41,6 +42,7 @@ import {
     TrendingUp,
     TriangleAlert,
     Trophy,
+    Undo2,
     User,
     UserPlus,
     Users,
@@ -84,6 +86,7 @@ export const ErrorIcon = icon(CircleAlert)
 export const ExpandMoreIcon = icon(ChevronDown)
 export const FilterIcon = icon(ListFilter)
 export const FinishIcon = icon(Flag)
+export const FlipIcon = icon(ArrowUpDown)
 export const GamesIcon = icon(CircleDot)
 export const HelpIcon = icon(CircleQuestionMark)
 export const HomeIcon = icon(House)
@@ -108,6 +111,7 @@ export const StarIcon = icon(Star)
 export const TrendingDownIcon = icon(TrendingDown)
 export const TrendingUpIcon = icon(TrendingUp)
 export const TrophyIcon = icon(Trophy)
+export const UndoIcon = icon(Undo2)
 export const ViewIcon = icon(Eye)
 export const WarningIcon = icon(TriangleAlert)
 export const WebsiteIcon = icon(Globe)

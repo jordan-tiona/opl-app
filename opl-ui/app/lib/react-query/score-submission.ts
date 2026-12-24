@@ -58,7 +58,9 @@ export const useSubmitMatchScore = (): UseMutationResult<ScoreSubmissionResponse
     return useMutation({
         mutationFn: ({ matchId, games }: { matchId: number; games: GameInput[] }) =>
             api.scoreSubmissions.submit(matchId, games),
-        onSuccess: (_, { matchId }) => {
+        onSuccess: (response, { matchId }) => {
+            // Shown right away, so there's no moment to send it twice
+            queryClient.setQueryData(queryKeys.scoreSubmission(matchId), response)
             queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
             queryClient.invalidateQueries({ queryKey: ['matches'] })
         },

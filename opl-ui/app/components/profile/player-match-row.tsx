@@ -1,5 +1,6 @@
 import { Box, Button, Stack, Typography } from '@mui/material'
 
+import { srOnly } from '~/components/common'
 import {
     formatMatchDate,
     formatWeekRange,
@@ -16,15 +17,6 @@ import { MatchRow } from './match-row'
 import { MatchActionButton, MatchStatus, MessageButton } from './match-status'
 import { useMatchState } from './use-match-state'
 import type { PlayerMatchData } from './use-player-matches'
-
-const srOnly = {
-    position: 'absolute',
-    width: '1px',
-    height: '1px',
-    overflow: 'hidden',
-    clipPath: 'inset(50%)',
-    whiteSpace: 'nowrap',
-} as const
 
 /** Balls to win a game, the player's first. */
 const Weight: React.FC<{ weights: [number, number] }> = ({ weights: [mine, theirs] }) => (

@@ -1,13 +1,12 @@
-import { Box, Button, CircularProgress, Typography } from '@mui/material'
-import { useNavigate, useParams } from 'react-router'
+import { Box, CircularProgress, Typography } from '@mui/material'
+import { useParams } from 'react-router'
 
 import { ScoringPage } from '~/components/scoring'
-import { getWeights, useAuth } from '~/lib'
+import { useAuth } from '~/lib'
 import { useMatch, useAllPlayers } from '~/lib/react-query'
 
 export const ScoreRoute: React.FC = () => {
     const { matchId } = useParams<{ matchId: string }>()
-    const navigate = useNavigate()
     const { user } = useAuth()
 
     const matchIdNum = Number(matchId)
@@ -54,27 +53,7 @@ export const ScoreRoute: React.FC = () => {
         )
     }
 
-    const [myWeight, oppWeight] = getWeights(match, me.player_id)
-
-    return (
-        <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', mb: 3, gap: 2 }}>
-                <Button variant="text" onClick={() => navigate('/profile')}>
-                    ← Profile
-                </Button>
-                <Box>
-                    <Typography variant="h6">
-                        vs. {opponent.first_name} {opponent.last_name}
-                    </Typography>
-                    <Typography color="text.secondary" variant="body2">
-                        Weight: {myWeight}:{oppWeight}
-                    </Typography>
-                </Box>
-            </Box>
-
-            <ScoringPage match={match} me={me} opponent={opponent} />
-        </Box>
-    )
+    return <ScoringPage match={match} me={me} opponent={opponent} />
 }
 
 export default ScoreRoute
