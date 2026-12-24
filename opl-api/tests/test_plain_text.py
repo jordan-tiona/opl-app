@@ -62,6 +62,25 @@ def test_links_are_not_names(name):
         ('(www.a.example), or bit.ly/x!', ['www.a.example', 'bit.ly/x']),
         ('maps.google.com and HTTP://b.example', ['maps.google.com', 'HTTP://b.example']),
         ('Email bob@gmail.com. Tuesday.See you at 7.30', []),
+        ('Awww... sorry. Awww.nice', []),
+        (
+            'evil.com:8080/x youtube.com?v=1 a.org#b',
+            ['evil.com:8080/x', 'youtube.com?v=1', 'a.org#b'],
+        ),
+        ('example.com.au john.net@gmail.com a.com-b', []),
+        ('ma\u00f1ana.com or man\u0303ana.com', ['ma\u00f1ana.com', 'man\u0303ana.com']),
+        (
+            '\u201chttps://a.example/x\u201d \u2018www.b.example\u2019 c.com\u2026',
+            ['https://a.example/x', 'www.b.example', 'c.com'],
+        ),
+        (
+            '<https://a.example/x> [https://b.example/y]',
+            ['https://a.example/x', 'https://b.example/y'],
+        ),
+        (
+            '(https://a.example/Pool_(cue_sports)), b.com/x_[1]',
+            ['https://a.example/Pool_(cue_sports)', 'b.com/x_[1]'],
+        ),
     ],
 )
 def test_finding_the_links_in_a_chat(text, links):

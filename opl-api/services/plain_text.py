@@ -7,19 +7,34 @@ import re
 _LINK = re.compile(r'://|www\.|\w\.[^\W\d_]{2,}|[/\\@<>\[\]]', re.IGNORECASE)
 
 
-# The web addresses the chat makes clickable: app/lib/links.ts in the UI has the same rule
+# The web addresses the chat makes clickable: app/lib/links.ts in the UI has the same rule.
+# Without https://, one needs www., a common ending or a path. Accents can be separate characters.
+_W = r'\w\u0300-\u036f'
 _CHAT_LINK = re.compile(
-    r'(?:https?://|www\.)\S+'
-    r'|(?<![@\w.-])[\w-]+(?:\.[\w-]+)*\.(?:(?:com|net|org)\b(?:/\S*)?|[a-z]{2,}/\S+)',
+    r'https?://\S+'
+    rf'|(?<![@.{_W}-])(?:www\.[^\W_]\S*|[{_W}-]+(?:\.[{_W}-]+)*\.(?:'
+    rf'(?:com|net|org)(?![@{_W}-]|\.[^\W_])(?::\d+)?(?:[/?#]\S*)?|[a-z]{{2,}}(?::\d+)?/\S+))',
     re.IGNORECASE,
 )
+# What ends the sentence around an address, with curly quotes and the ellipsis character
+_AFTER_LINK = '.,!?;:\'"<>\u2018\u2019\u201c\u201d\u2026'
+
+
+def _trim_link(link: str) -> str:
+    """The address without the punctuation after it. A bracket stays if it was opened inside."""
+    while link[-1] in _AFTER_LINK or any(
+        link[-1] == close and link.count(close) > link.count(opening)
+        for opening, close in ('()', '[]')
+    ):
+        link = link[:-1]
+    return link
 
 
 def split_links(text: str) -> list[str]:
     """The text cut up at its web addresses, which are every second part."""
     parts, end = [], 0
     for match in _CHAT_LINK.finditer(text):
-        link = match.group().rstrip('.,!?;:)\'"')
+        link = _trim_link(match.group())
         parts += [text[end : match.start()], link]
         end = match.start() + len(link)
     return [*parts, text[end:]]
