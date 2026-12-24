@@ -92,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }: SidebarProps)
 
     const drawerContent = (
         <>
-            <Box sx={{ p: 1, bgcolor: 'primary.main' }}>
+            <Box sx={{ p: 1 }}>
                 <Box
                     alt="CSOPL"
                     component="img"
@@ -109,13 +109,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }: SidebarProps)
                             sx={{
                                 borderRadius: 2,
                                 '&.Mui-selected': {
-                                    bgcolor: 'primary.main',
-                                    color: 'white',
+                                    bgcolor: 'background.raised',
                                     '&:hover': {
-                                        bgcolor: 'primary.dark',
+                                        bgcolor: 'background.raised',
                                     },
                                     '& .MuiListItemIcon-root': {
-                                        color: 'white',
+                                        color: 'primary.main',
                                     },
                                 },
                             }}
@@ -129,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }: SidebarProps)
                                         width: 10,
                                         height: 10,
                                         borderRadius: '50%',
-                                        bgcolor: isActive(item.path) ? 'white' : 'primary.main',
+                                        bgcolor: 'error.main',
                                         flexShrink: 0,
                                     }}
                                 />
@@ -166,7 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }: SidebarProps)
                 '& .MuiDrawer-paper': {
                     width: DRAWER_WIDTH,
                     boxSizing: 'border-box',
-                    bgcolor: 'background.paper',
+                    bgcolor: 'background.nav',
                     display: 'flex',
                     flexDirection: 'column',
                 },

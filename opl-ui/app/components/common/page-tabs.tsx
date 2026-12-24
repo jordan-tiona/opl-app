@@ -1,7 +1,5 @@
 import { Tab, Tabs, useMediaQuery, useTheme } from '@mui/material'
 
-import { lightBlue } from '~/theme'
-
 interface PageTabsProps<T extends string> {
     value: T
     tabs: { value: T; label: string }[]
@@ -23,8 +21,6 @@ export const PageTabs = <T extends string>({
                 mb: 3,
                 borderBottom: 1,
                 borderColor: 'divider',
-                '& .Mui-selected': { color: `${lightBlue} !important` },
-                '& .MuiTabs-indicator': { backgroundColor: lightBlue },
             }}
             value={value}
             variant={isMobile ? 'fullWidth' : 'standard'}

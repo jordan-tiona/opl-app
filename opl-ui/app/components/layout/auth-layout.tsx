@@ -78,7 +78,7 @@ export const AuthLayout: React.FC = () => {
                         color="default"
                         elevation={1}
                         position="sticky"
-                        sx={{ bgcolor: 'primary.main' }}
+                        sx={{ bgcolor: 'background.nav' }}
                     >
                         <Toolbar sx={{ minHeight: MOBILE_BAR_HEIGHT }} variant="dense">
                             <IconButton

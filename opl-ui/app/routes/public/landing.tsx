@@ -10,19 +10,19 @@ import { useAuth } from '~/lib'
 
 const features = [
     {
-        icon: <LeaderboardIcon sx={{ color: 'primary.light', fontSize: 48 }} />,
+        icon: <LeaderboardIcon sx={{ color: 'primary.main', fontSize: 48 }} />,
         title: 'Fair Matches',
         description:
             "Your rating moves with every game you play. The difference between two players' ratings sets the weight, so both have a real chance to win.",
     },
     {
-        icon: <CalendarIcon sx={{ color: 'primary.light', fontSize: 48 }} />,
+        icon: <CalendarIcon sx={{ color: 'primary.main', fontSize: 48 }} />,
         title: 'Play When It Suits You',
         description:
             "There's no set league night. Message your opponent in the app and agree on a time and place, any day that week.",
     },
     {
-        icon: <TrophyIcon sx={{ color: 'primary.light', fontSize: 48 }} />,
+        icon: <TrophyIcon sx={{ color: 'primary.main', fontSize: 48 }} />,
         title: 'End of Session Tournament',
         description:
             'The top players in each division are invited to a double-elimination tournament with thousands of dollars in the prize pool.',
@@ -42,8 +42,9 @@ export const LandingPage: React.FC = () => {
         <Box>
             <Box
                 sx={{
-                    background: 'radial-gradient(circle at 50% 40%, #4d5790, #262c52 75%)',
-                    color: 'white',
+                    bgcolor: 'background.nav',
+                    borderBottom: 1,
+                    borderColor: 'divider',
                     textAlign: 'center',
                 }}
             >
@@ -59,36 +60,20 @@ export const LandingPage: React.FC = () => {
                 >
                     <Typography
                         component="h1"
-                        fontWeight={700}
-                        sx={{
-                            fontSize: { xs: '1.5rem', sm: '2rem', md: '3rem' },
-                            textShadow: '2px 2px 8px rgba(0,0,0,0.5)',
-                        }}
+                        sx={{ fontSize: { xs: '2.25rem', sm: '2.75rem', md: '4rem' } }}
                         variant="h2"
                     >
                         Colorado Springs One Pocket League
                     </Typography>
                     <Typography
-                        sx={{
-                            mt: 1.5,
-                            fontSize: { xs: '1rem', md: '1.375rem' },
-                            textShadow: '1px 1px 6px rgba(0,0,0,0.7)',
-                        }}
+                        sx={{ mt: 1.5, fontSize: { xs: '1rem', md: '1.375rem' } }}
                     >
                         Weekly one-pocket, with every match weighted to be fair
                     </Typography>
                     <Button
                         size="large"
-                        sx={{
-                            mt: 3,
-                            borderColor: 'white',
-                            color: 'white',
-                            '&:hover': {
-                                borderColor: 'white',
-                                bgcolor: 'rgba(255,255,255,0.15)',
-                            },
-                        }}
-                        variant="outlined"
+                        sx={{ mt: 3 }}
+                        variant="contained"
                         onClick={() => navigate(heroLink.path)}
                     >
                         {heroLink.label}

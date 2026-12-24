@@ -393,7 +393,8 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                         right: { xs: 0, md: 16 },
                         bgcolor: 'background.paper',
                         borderTop: { xs: 1, md: 0 },
-                        borderColor: 'divider',
+                        // Per breakpoint like the border, which would otherwise reset the color
+                        borderColor: { xs: 'divider' },
                         borderRadius: { xs: 0, md: 2 },
                         boxShadow: { xs: 0, md: 4 },
                         p: 2,

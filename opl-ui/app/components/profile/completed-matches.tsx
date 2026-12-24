@@ -31,7 +31,6 @@ import {
     type Session,
 } from '~/lib'
 import { useGames } from '~/lib/react-query'
-import { lightBlue } from '~/theme'
 
 import { MatchGamesDetail } from './'
 
@@ -217,7 +216,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                                         <Typography sx={{ mb: 1 }} variant="h6">
                                             vs. {getPlayerName(opponentId!)} ({oppRating})
                                         </Typography>
-                                        <Typography sx={{ color: lightBlue }} variant="body1">
+                                        <Typography color="text.secondary" variant="body1">
                                             Weight: {weight}
                                         </Typography>
                                     </>
