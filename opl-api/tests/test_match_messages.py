@@ -198,6 +198,19 @@ def test_unread_messages_are_emailed_together_once(league, game, outbox):
     assert 'alice@example.com' not in html
 
 
+def test_removed_players_are_not_emailed(league, game, outbox):
+    match, alice, bob = game
+    send(league, match, alice)
+    send(league, match, bob)
+    alice.deleted = True
+    league.session.add(alice)
+    league.session.commit()
+
+    age_messages(league, minutes=3)
+    notify()
+    assert [address(e) for e in outbox] == ['bob@example.com']
+
+
 def test_chats_of_matches_that_became_byes_are_not_emailed(league, game, outbox):
     match, alice, bob = game
     cara = league.player('Cara')

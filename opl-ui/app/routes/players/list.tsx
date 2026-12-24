@@ -270,7 +270,7 @@ export const PlayersPage: React.FC = () => {
             <AddPlayerDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
 
             <DeleteConfirmDialog
-                description={deleteTarget ? `Are you sure you want to delete ${deleteTarget.first_name} ${deleteTarget.last_name}? Their match history will be preserved.` : ''}
+                description={deleteTarget ? `Are you sure you want to delete ${deleteTarget.first_name} ${deleteTarget.last_name}? Their match history will be preserved, and their remaining matches become byes for their opponents. This can't be undone.` : ''}
                 isPending={deletePlayer.isPending}
                 open={deleteTargetId !== null}
                 title="Delete Player"

@@ -49,7 +49,9 @@ async def send_match_reminders() -> None:
                 Match.reminder_sent == False,  # noqa: E712
                 or_(
                     Match.session_id == None,  # noqa: E711
-                    Match.session_id.in_(select(SessionModel.session_id).where(SessionModel.active)),
+                    Match.session_id.in_(
+                        select(SessionModel.session_id).where(SessionModel.active)
+                    ),
                 ),
             )
         ).all()
@@ -57,6 +59,8 @@ async def send_match_reminders() -> None:
         for match in matches:
             player1 = session.get(Player, match.player1_id)
             player2 = session.get(Player, match.player2_id)
+            if player1.deleted or player2.deleted:
+                continue  # it can't be played
             when = _describe_when(session, match)
 
             tasks = [
@@ -92,8 +96,12 @@ def _describe_when(session: Session, match: Match) -> str:
         return f'to play **this week** ({start:%B} {start.day} to {end:%B} {end.day})'
 
     league_session = session.get(SessionModel, match.session_id) if match.session_id else None
-    time = f' at {league_session.match_time}' if league_session and league_session.match_time else ''
-    return f'scheduled for **today** ({match.scheduled_date:%A, %B} {match.scheduled_date.day}){time}'
+    time = (
+        f' at {league_session.match_time}' if league_session and league_session.match_time else ''
+    )
+    return (
+        f'scheduled for **today** ({match.scheduled_date:%A, %B} {match.scheduled_date.day}){time}'
+    )
 
 
 async def send_chat_notifications() -> None:
@@ -145,7 +153,7 @@ async def send_chat_notifications() -> None:
                 session.add(message)
             session.commit()
 
-            if match.deleted or not recipient.email_notifications:
+            if match.deleted or recipient.deleted or not recipient.email_notifications:
                 continue
             try:
                 await send_chat_notification(
@@ -170,7 +178,7 @@ async def escalate_score_mismatches() -> None:
     with Session(engine) as session:
         stale = session.exec(
             select(MatchScoreSubmission)
-            .where(MatchScoreSubmission.status == "needs_review")
+            .where(MatchScoreSubmission.status == 'needs_review')
             .where(MatchScoreSubmission.needs_review_since <= cutoff)
         ).all()
 
@@ -183,7 +191,7 @@ async def escalate_score_mismatches() -> None:
             if not db_match or db_match.completed or db_match.incompleted or db_match.deleted:
                 continue
             outcome = settle_mismatch(session, db_match, subs, outbox)
-            logger.info("Score mismatch in match %s settled: %s", match_id, outcome)
+            logger.info('Score mismatch in match %s settled: %s', match_id, outcome)
 
         session.commit()
 
@@ -195,7 +203,9 @@ def start_scheduler() -> None:
         send_match_reminders, 'cron', hour=8, minute=0, timezone=LEAGUE_TZ, id='match_reminders'
     )
     scheduler.add_job(send_chat_notifications, 'interval', minutes=1, id='chat_notifications')
-    scheduler.add_job(escalate_score_mismatches, 'interval', hours=1, id='escalate_score_mismatches')
+    scheduler.add_job(
+        escalate_score_mismatches, 'interval', hours=1, id='escalate_score_mismatches'
+    )
     scheduler.start()
 
 

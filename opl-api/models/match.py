@@ -35,5 +35,6 @@ class Match(SQLModel, table=True):
     # How a dispute was settled: "adjusted" (the closer score was used), "voided" (they
     # disagreed on who won a game), or "admin"
     dispute_outcome: str | None = Field(default=None)
-    # The player who forfeited the session, making this a bye for the other player
+    # The player who forfeited the session or left the league, making this a bye for the other
+    # player
     forfeited_by_player_id: int | None = Field(default=None, foreign_key="players.player_id")

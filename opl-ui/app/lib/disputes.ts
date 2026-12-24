@@ -46,12 +46,3 @@ export const isUnsettled = (match: Match): boolean =>
     !match.completed &&
     !match.is_bye &&
     ((!!match.score_status && match.score_status !== 'confirmed') || isVoidedByRule(match))
-
-const RECENT_MS = 7 * 24 * 60 * 60 * 1000
-
-/** Disputes for the admin's dashboard: ones waiting on them, and recent ones the rules voided. */
-export const needsAdminLook = (match: Match, now = new Date()): boolean =>
-    match.score_status === 'disputed' ||
-    (isVoidedByRule(match) &&
-        !!match.disputed_at &&
-        now.getTime() - parseUtc(match.disputed_at).getTime() < RECENT_MS)

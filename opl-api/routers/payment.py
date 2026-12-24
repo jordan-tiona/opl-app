@@ -165,6 +165,12 @@ def confirm_payment(
     admin: User = Depends(require_admin),
 ):
     """Admin confirms that a player's payment has been received."""
+    # Lock the match before reading anything. Otherwise two confirmations at once, or one at the
+    # same time as the last score, would each find the match still waiting for the other.
+    db_match = session.exec(
+        select(Match).where(Match.match_id == match_id).with_for_update()
+    ).first()
+
     payment = session.exec(
         select(Payment).where(
             Payment.match_id == match_id,
@@ -182,7 +188,6 @@ def confirm_payment(
     session.flush()
 
     # Check if both players have confirmed payments and score is confirmed → auto-complete
-    db_match = session.get(Match, match_id)
     if db_match and not db_match.completed and db_match.score_status == "confirmed":
         if _both_players_paid(db_match, session):
             _complete_match_from_submission(match_id, db_match, session)

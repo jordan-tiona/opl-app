@@ -16,6 +16,7 @@ import type {
     DivisionUpdateInput,
     Session,
     SessionInput,
+    SessionListParams,
     SessionUpdateInput,
     PlayerScore,
     User,
@@ -97,6 +98,9 @@ export const api = {
     players: {
         list: (): Promise<Player[]> => fetchJson(`${API_BASE}/players/`),
 
+        /** Removed players too, to name them in their matches */
+        listAll: (): Promise<Player[]> => fetchJson(`${API_BASE}/players/?include_deleted=true`),
+
         get: (id: number): Promise<Player> => fetchJson(`${API_BASE}/players/${id}/`),
 
         /** Score mismatches, disputes and strikes. Admins only. */
@@ -131,6 +135,9 @@ export const api = {
     },
 
     matches: {
+        /** Matches waiting on the admin, in any session */
+        toSettle: (): Promise<Match[]> => fetchJson(`${API_BASE}/matches/to-settle/`),
+
         list: (params: {
             start_date?: string
             end_date?: string
@@ -409,11 +416,15 @@ export const api = {
     },
 
     sessions: {
-        list: (params?: { active?: boolean }): Promise<Session[]> => {
+        list: (params?: SessionListParams): Promise<Session[]> => {
             const searchParams = new URLSearchParams()
 
             if (params?.active !== undefined) {
                 searchParams.set('active', params.active.toString())
+            }
+
+            if (params?.include_deleted) {
+                searchParams.set('include_deleted', 'true')
             }
 
             const qs = searchParams.toString()

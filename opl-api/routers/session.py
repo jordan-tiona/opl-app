@@ -10,9 +10,9 @@ from sqlmodel import select
 from models import Division, Forfeit, Match, Player, Session, SessionDivision, User
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
-from services.conduct import recheck_forfeits
+from services.conduct import resume_session
 from services.database import get_session
-from services.scoring import get_started_matches, league_now
+from services.scoring import delete_unplayed_matches, get_started_matches, league_now
 from services.standings import get_counted_byes, get_standings
 
 
@@ -146,8 +146,16 @@ def _set_divisions(session: DBSession, session_id: int, division_ids: list[int])
 
 
 @router.get("/", response_model=list[SessionResponse])
-def get_sessions(active: bool | None = None, session: DBSession = Depends(get_session), _user: User = Depends(get_current_user)):
-    query = select(Session).where(Session.deleted == False)  # noqa: E712
+def get_sessions(
+    active: bool | None = None,
+    include_deleted: bool = False,
+    session: DBSession = Depends(get_session),
+    _user: User = Depends(get_current_user),
+):
+    """The league's sessions. Deleted ones can be included to describe the matches they left."""
+    query = select(Session)
+    if not include_deleted:
+        query = query.where(Session.deleted == False)  # noqa: E712
     if active is not None:
         query = query.where(Session.active == active)
     sessions = session.exec(query).all()
@@ -263,9 +271,28 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
         db_session.ended_at = league_now()
     db_session.active = body.active
     if resumed:
-        recheck_forfeits(session, session_id)
+        resume_session(session, session_id)
     if body.division_ids is not None:
         _set_divisions(session, session_id, body.division_ids)
+
+    if body.dues == 0:
+        # Matches that were only waiting for dues have nothing to wait for now. Oldest first,
+        # because each one changes the ratings for the next.
+        from routers.match import _complete_if_dues_settled
+
+        waiting = session.exec(
+            select(Match)
+            .where(
+                Match.session_id == session_id,
+                Match.score_status == "confirmed",
+                Match.completed == False,  # noqa: E712
+                Match.deleted == False,  # noqa: E712
+            )
+            .order_by(Match.scheduled_date, Match.match_id)
+            .with_for_update()
+        ).all()
+        for match in waiting:
+            _complete_if_dues_settled(match, session)
 
     if body.update_existing_matches and body.match_time is not None:
         h, m = map(int, body.match_time.split(':'))
@@ -292,13 +319,14 @@ def delete_session(session_id: int, session: DBSession = Depends(get_session), _
     if not db_session or db_session.deleted:
         raise HTTPException(status_code=404, detail="Session not found")
     db_session.deleted = True
+    # Its played matches are still around, so it counts as ended
+    if db_session.active:
+        db_session.active = False
+        db_session.ended_at = league_now()
     session.add(db_session)
-    # Cascade: soft-delete all matches for this session
     matches = session.exec(
         select(Match).where(Match.session_id == session_id, Match.deleted == False)  # noqa: E712
     ).all()
-    for m in matches:
-        m.deleted = True
-        session.add(m)
+    delete_unplayed_matches(session, matches)
     session.commit()
     return {"ok": True}

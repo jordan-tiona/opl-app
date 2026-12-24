@@ -12,12 +12,13 @@ import {
     type Forfeit,
     type Session,
     type SessionInput,
+    type SessionListParams,
     type SessionUpdateInput,
 } from '~/lib'
 
 import { queryKeys } from './query-keys'
 
-export const useSessions = (params?: { active?: boolean }): UseQueryResult<Session[]> => {
+export const useSessions = (params?: SessionListParams): UseQueryResult<Session[]> => {
     return useQuery({
         queryKey: queryKeys.sessionList(params),
         queryFn: () => api.sessions.list(params),
@@ -78,8 +79,11 @@ export const useUpdateSession = (): UseMutationResult<
         onSuccess: (_, { id }) => {
             queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
             queryClient.invalidateQueries({ queryKey: queryKeys.session(id) })
-            // Changing the match time or the divisions changes the matches
+            // Changing the match time or the divisions changes the matches, and dropping the dues
+            // completes the ones waiting for them
             queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: queryKeys.players })
+            queryClient.invalidateQueries({ queryKey: ['scores'] })
         },
     })
 }

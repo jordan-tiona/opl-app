@@ -23,7 +23,7 @@ import {
     MatchFilters,
 } from '~/components/matches'
 import { isPastDue, type Player, readMatchFilters, toLocalDateString } from '~/lib'
-import { useMarkIncompletedMatch, useMatches, usePlayers } from '~/lib/react-query'
+import { useMarkIncompletedMatch, useMatches, useAllPlayers } from '~/lib/react-query'
 
 const MatchesPage: React.FC = () => {
     const theme = useTheme()
@@ -146,7 +146,7 @@ const MatchesPage: React.FC = () => {
         isLoading: matchesLoading,
         error: matchesError,
     } = useMatches(matchParams)
-    const { data: players, isLoading: playersLoading } = usePlayers()
+    const { data: players, isLoading: playersLoading } = useAllPlayers()
 
     const isLoading = matchesLoading || playersLoading
 

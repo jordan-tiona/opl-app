@@ -26,7 +26,7 @@ import { useNavigate, useParams } from 'react-router'
 import { DeleteConfirmDialog } from '~/components/common'
 import { MatchAccordion, MatchCard } from '~/components/matches'
 import { PlayerRecordCard } from '~/components/players'
-import { backTo, type Player, useAuth, useBack } from '~/lib'
+import { backTo, type Player, useAuth, useBack, useSnackbar } from '~/lib'
 import {
     useAddPlayerToDivision,
     useDeleteMatch,
@@ -36,7 +36,7 @@ import {
     useMatches,
     usePlayer,
     usePlayerDivisions,
-    usePlayers,
+    useAllPlayers,
     useRemovePlayerFromDivision,
     useSessions,
     useUpdatePlayer,
@@ -59,11 +59,12 @@ export const PlayerDetailPage: React.FC = () => {
     const addPlayerToDivision = useAddPlayerToDivision()
     const removePlayerFromDivision = useRemovePlayerFromDivision()
     const { data: matches } = useMatches({ player_id: playerId })
-    const { data: sessions } = useSessions()
+    const { data: sessions } = useSessions({ include_deleted: true })
     const getSessionName = (sessionId: number | null) =>
         sessions?.find((s) => s.session_id === sessionId)?.name
-    const { data: allPlayers } = usePlayers()
+    const { data: allPlayers } = useAllPlayers()
 
+    const { showSnackbar } = useSnackbar()
     const deleteMatch = useDeleteMatch()
     const markIncompletedMatch = useMarkIncompletedMatch()
     const [formData, setFormData] = useState<Partial<Player>>({})
@@ -204,7 +205,7 @@ export const PlayerDetailPage: React.FC = () => {
                                     <EditIcon />
                                 </IconButton>
                                 {user?.is_admin && (
-                                    <IconButton color="error" onClick={() => setDeleteOpen(true)}>
+                                    <IconButton aria-label="Delete player" color="error" onClick={() => setDeleteOpen(true)}>
                                         <DeleteIcon />
                                     </IconButton>
                                 )}
@@ -450,7 +451,7 @@ export const PlayerDetailPage: React.FC = () => {
             )}
 
             <DeleteConfirmDialog
-                description={`Are you sure you want to delete ${player.first_name} ${player.last_name}? Their match history will be preserved.`}
+                description={`Are you sure you want to delete ${player.first_name} ${player.last_name}? Their match history will be preserved, and their remaining matches become byes for their opponents. This can't be undone.`}
                 isPending={deletePlayer.isPending}
                 open={deleteOpen}
                 title="Delete Player"
@@ -466,7 +467,12 @@ export const PlayerDetailPage: React.FC = () => {
                 onClose={() => setDeleteMatchId(null)}
                 onConfirm={async () => {
                     if (deleteMatchId !== null) {
-                        await deleteMatch.mutateAsync(deleteMatchId)
+                        try {
+                            await deleteMatch.mutateAsync(deleteMatchId)
+                        } catch (err) {
+                            showSnackbar(err instanceof Error ? err.message : 'Failed to delete the match', 'error')
+                        }
+
                         setDeleteMatchId(null)
                     }
                 }}

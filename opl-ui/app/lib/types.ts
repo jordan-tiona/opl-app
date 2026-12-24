@@ -37,7 +37,7 @@ export interface Match {
     disputed_at: string | null
     /** How a dispute was settled: by the rules ("adjusted" or "voided"), or by the admin */
     dispute_outcome: 'adjusted' | 'voided' | 'admin' | null
-    /** The player who forfeited the session, making this a bye for the other player */
+    /** The player who forfeited the session or left the league, making this a bye for the other player */
     forfeited_by_player_id: number | null
 }
 
@@ -140,6 +140,12 @@ export interface Session {
     deleted: boolean
     /** The divisions that play in it */
     division_ids: number[]
+}
+
+export interface SessionListParams {
+    active?: boolean
+    /** Deleted sessions too, to describe the matches that were played in them */
+    include_deleted?: boolean
 }
 
 export type SessionInput = Omit<Session, 'session_id' | 'start_date' | 'end_date' | 'deleted'>

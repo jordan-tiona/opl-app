@@ -53,6 +53,22 @@ def get_started_matches(session: Session, matches: Iterable[Match]) -> set[int]:
     }
 
 
+def delete_unplayed_matches(session: Session, matches: Iterable[Match]) -> None:
+    """Soft-delete the matches that leave no record, when their division or session is deleted.
+
+    Played ones stay in the players' history, and so do voided ones, ones marked as not played,
+    and ones with a score or a payment. Byes so far are part of the standings.
+    """
+    matches = list(matches)
+    started = get_started_matches(session, matches)
+    for match in matches:
+        past_bye = match.is_bye and week_has_started(match.scheduled_date)
+        settled = match.completed or match.incompleted or past_bye
+        if not settled and match.match_id not in started:
+            match.deleted = True
+            session.add(match)
+
+
 def set_match_weights(session: Session, match: Match) -> None:
     """Set the match's ratings and weights from its players' current ratings."""
     player1 = session.get(Player, match.player1_id)

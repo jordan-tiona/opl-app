@@ -141,6 +141,56 @@ def test_rescore_replays_later_matches(league):
     assert actual == expected
 
 
+def test_rescoring_only_changes_the_ratings_of_the_matchs_players(league):
+    alice, bob, cara, dan = (league.player(n) for n in ('Alice', 'Bob', 'Cara', 'Dan'))
+    first = league.match(alice, bob)
+    score = games(*[(alice, bob, 2)] * 3)
+    league.admin_score(first, score)
+    # Cara plays Alice, and then has other matches
+    for winner, loser in ((cara, alice), (cara, dan), (dan, cara), (bob, dan)):
+        league.admin_score(league.match(winner, loser), games(*[(winner, loser, 4)] * 3))
+
+    def ratings(*players):
+        return [(p.rating, p.games_played) for p in players]
+
+    def changes():
+        return league.session.exec(
+            select(
+                Game.winner_rating,
+                Game.winner_rating_change,
+                Game.loser_rating,
+                Game.loser_rating_change,
+            )
+            .where(Game.match_id != first.match_id)
+            .order_by(Game.game_id)
+        ).all()
+
+    before, before_changes = ratings(alice, bob, cara, dan), changes()
+    url = f'/matches/{first.match_id}/rescore/'
+    assert league.call('PUT', url, league.admin, score).status_code == 200
+    assert ratings(alice, bob, cara, dan) == before
+    assert changes() == before_changes
+
+    # A game more, so the two of them had more experience in the later ones
+    corrected = games((bob, alice, 1), *[(alice, bob, 2)] * 3)
+    assert league.call('PUT', url, league.admin, corrected).status_code == 200
+    assert ratings(cara, dan) == before[2:]
+    assert ratings(alice, bob) != before[:2]
+
+
+def test_only_unplayed_matches_can_be_deleted(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    played, unplayed = league.match(alice, bob), league.match(alice, bob)
+    league.admin_score(played, games(*[(alice, bob, 1)] * 3))
+
+    def delete(match):
+        return league.call('DELETE', f'/matches/{match.match_id}/', league.admin).status_code
+
+    assert (delete(played), played.deleted) == (400, False)
+    assert (delete(unplayed), unplayed.deleted) == (200, True)
+    assert delete(unplayed) == 404
+
+
 def test_rescore_needs_a_completed_match(league):
     alice, bob = league.player('Alice'), league.player('Bob')
     match = league.match(alice, bob)

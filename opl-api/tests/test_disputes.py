@@ -717,14 +717,15 @@ def test_undoing_a_forfeit_leaves_deleted_divisions_alone(setup):
 
 
 def test_undoing_a_forfeit_leaves_deleted_sessions_alone(setup):
-    league, alice, _, match = setup
+    league, alice, bob, match = setup
     own_bye = league.match(alice, None, scheduled_date=league_now() + timedelta(weeks=1))
     third_strike(league, match, alice, 60, 30)
     url = f'/sessions/{league.free.session_id}/'
     assert league.call('DELETE', url, league.admin).status_code == 200
 
     take_back(league, strikes_of(league, alice)[0])
-    assert (match.is_bye, match.deleted, own_bye.deleted) == (True, True, True)
+    assert (match.is_bye, match.player1_id) == (True, bob.player_id)
+    assert own_bye.deleted is True
 
 
 def test_a_match_that_comes_back_keeps_its_weights_if_its_week_had_started(setup, monkeypatch):
