@@ -1,6 +1,12 @@
 import type { GameInput } from './types'
 import { parseUtc } from './utils'
 
+/** How far below zero fouls can take a player while they're keeping score */
+export const LOWEST_BALLS = -15
+
+/** The lowest a score can be once it's sent, the same as LOWEST_SCORE in the API */
+export const LOWEST_SENT = -3
+
 /** One game as entered on the score page: how many balls each player made. */
 export interface GameScore {
     player1Score: number
@@ -47,7 +53,10 @@ export const tallyGames = (
     }
 }
 
-/** Turns the score page's games into what the API stores: a winner and the loser's balls left. */
+/**
+ * Turns the score page's games into what the API stores: a winner and the loser's balls left. A
+ * loser who owes more balls than a score can have is sent with the lowest one.
+ */
 export const scoresToGameInputs = (
     games: GameScore[],
     p1Id: number,
@@ -57,8 +66,8 @@ export const scoresToGameInputs = (
 ): GameInput[] =>
     games.map((g) =>
         g.player1Score === p1Weight
-            ? { winner_id: p1Id, loser_id: p2Id, balls_remaining: p2Weight - g.player2Score }
-            : { winner_id: p2Id, loser_id: p1Id, balls_remaining: p1Weight - g.player1Score },
+            ? { winner_id: p1Id, loser_id: p2Id, balls_remaining: p2Weight - Math.max(g.player2Score, LOWEST_SENT) }
+            : { winner_id: p2Id, loser_id: p1Id, balls_remaining: p1Weight - Math.max(g.player1Score, LOWEST_SENT) },
     )
 
 /** The reverse of scoresToGameInputs, for editing a score that was already submitted. */

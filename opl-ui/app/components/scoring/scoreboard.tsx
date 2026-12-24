@@ -1,10 +1,7 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
 
 import { AddIcon } from '~/components/icons'
-import type { GameScore } from '~/lib'
-
-/** How far below zero fouls can take a player */
-const MIN_BALLS = -3
+import { type GameScore, LOWEST_BALLS } from '~/lib'
 
 /** Where a phone on its side is too short for one half above the other */
 const SHORT = '@media (orientation: landscape) and (max-height: 560px)'
@@ -213,7 +210,7 @@ const Half: React.FC<HalfProps> = ({
             <Box sx={{ display: 'grid', gridTemplateColumns: '88px minmax(0, 1fr)', gap: 1.5 }}>
                 <ButtonBase
                     aria-label={`One ball less for ${who}`}
-                    disabled={balls <= MIN_BALLS}
+                    disabled={balls <= LOWEST_BALLS}
                     sx={{
                         ...bigButtonSx,
                         border: 2,

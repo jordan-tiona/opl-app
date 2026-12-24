@@ -15,6 +15,7 @@ import {
     gameWinner,
     joinDraft,
     loadScoreDraft,
+    LOWEST_SENT,
     saveScoreDraft,
     splitDraft,
     tallyGames,
@@ -230,6 +231,8 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
     )
 
     if (isOver) {
+        const isRaised = games.some((g) => Math.min(g.player1Score, g.player2Score) < LOWEST_SENT)
+
         return (
             <ScoreFrame>
                 <Stack spacing={2} sx={{ p: 2.25, pt: 'max(24px, env(safe-area-inset-top))' }}>
@@ -238,6 +241,12 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                     </Typography>
                     <FinalScore opponent={opponent} score={wins} />
                     <GameList games={games} opponent={opponent} weights={weights} onFix={fix} />
+                    {isRaised && (
+                        <Typography>
+                            The lowest score you can send is −{-LOWEST_SENT}, so anything below that
+                            is sent as −{-LOWEST_SENT}.
+                        </Typography>
+                    )}
                     <Typography color={tally.complete ? 'text.secondary' : 'warning.main'}>
                         {tally.complete
                             ? opponentSent
