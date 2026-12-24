@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>All matches</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--panel);border:1px solid var(--border)}
+.seg a{min-height:48px;display:grid;place-items:center;border-radius:12px;font-weight:700;text-decoration:none;color:var(--muted)}
+.seg a[aria-current]{background:var(--text);color:var(--on-color)}
+.mlist{display:flex;flex-direction:column;gap:8px}
+.mrow{display:flex;align-items:center;gap:12px;min-height:72px;padding:10px 12px 10px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--border)}
+.mrow.now{border-color:var(--me)}
+.mrow .wk{min-width:58px;font-size:1.05rem;font-weight:700;color:var(--muted)}
+.mrow .mid{flex:1;min-width:0} .mrow .mid b{display:block;font-size:1.1rem;overflow-wrap:anywhere} .mrow .mid span{color:var(--muted);font-size:.9rem}
+.wt{font-size:1.7rem;font-weight:800;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums} .wt i{font-style:normal;color:var(--muted);font-weight:500;padding:0 3px}
+.res{text-align:right;line-height:1.1} .res b{display:block;font-size:1.7rem;line-height:1} .res span{font-size:.85rem;font-weight:600;color:var(--muted)}
+.res.w span{color:var(--ok)}
+.key{color:var(--muted);font-size:.92rem;margin-bottom:-8px}
+.backbtn{width:48px;height:48px;display:grid;place-items:center;margin-left:-10px;border-radius:12px} .t{display:flex;align-items:center;gap:4px}
+</style></head><body><div id="app"></div>
+<script src="shared.js"></script>
+<script>
+const d=(w)=>{const m=new Date(2026,10,16+7*(w-1)),s=new Date(m);s.setDate(m.getDate()+6);const f=x=>x.toLocaleDateString('en-US',{month:'short',day:'numeric'});return f(m)+' – '+f(s)};
+const UP=[[6,'Sam Whitaker',8,7],[7,'Marcus Lee',7,8],[8],[9,'Jo Hartman',8,8],[10,'Priya Nair',8,8],[11,'Dana Ruiz',8,7],[12,'Tom Okafor',8,8],[13,'Chris Patel',9,7],[14,'Lou Bennett',9,7],[15,'Jo Hartman',8,8],[16,'Marcus Lee',7,8]];
+const PAST=[[5,'Chris Patel',3,2,1],[4,'Dana Ruiz',1,3],[3,'Tom Okafor',3,0],[2,'Priya Nair',3,2],[1,'Lou Bennett',3,1]];
+start({name:'All matches',views:['phone'],param:'tab',states:{upcoming:'Upcoming',played:'Played'},render(app,tab){
+  const up=tab==='upcoming';
+  app.innerHTML=`<div class="shell" style="display:flex">
+  <header class="top"><div class="t"><a class="backbtn" href="profile.html" aria-label="Back to home">${ic('back')}</a><h1 class="cond">Your matches</h1></div></header>
+  <main>
+    <nav class="seg" aria-label="Which matches"><a href="matches.html?tab=upcoming"${up?' aria-current="page"':''}>Upcoming</a><a href="matches.html?tab=played"${up?'':' aria-current="page"'}>Played</a></nav>
+    ${up?'<p class="key">Balls to win a game: <b class="g">you</b> and <b class="b">them</b>. Weights can change until the match week starts.</p>':''}
+    <ul class="mlist">${up?UP.map(([w,n,a,b])=>`<li class="mrow${w===6?' now':''}"><span class="wk cond">Week ${w}</span><span class="mid"><b>${n||'Bye week'}</b><span>${w===6?'This week, ':''}${d(w)}</span></span>${n?`<span class="wt cond"><span class="sr-only">Weight: you </span><span class="g">${a}</span><i>:</i><span class="sr-only">them </span><span class="b">${b}</span></span>`:''}</li>`).join('')
+      :PAST.map(([w,n,a,b,owe])=>`<li class="mrow"><span class="wk cond">Week ${w}</span><span class="mid"><b>${n}</b><span>${d(w)}</span></span>${owe?`<button class="pill" data-off="Paying dues" aria-label="Pay $10 dues for week ${w}">Pay $10</button>`:''}<span class="res cond ${a>b?'w':''}"><b>${a}–${b}</b><span>${a>b?'Won':'Lost'}</span></span></li>`).join('')}</ul>
+  </main>${playerNav('Home').tabs}</div>`;
+}});
+</script></body></html>

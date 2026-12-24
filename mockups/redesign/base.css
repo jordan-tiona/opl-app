@@ -1,0 +1,78 @@
+/* Shared by every page in this set: the colors, type and parts from the table-side direction. */
+:root{
+  --bg:#05070d; --panel:#0d1220; --panel-2:#151c30; --border:#28324d; --edge:#66759a;
+  --text:#f8fafc; --muted:#a6b2c9; --me:#f6bb2f; --opp:#4cc9f0; --on-color:#05070d;
+  --ok:#4ade80; --bad:#ff7070; --focus:#fff; --navbg:#080b14;
+  font-family:Barlow,system-ui,sans-serif; font-size:17px; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+html{scroll-padding:80px 0 100px}
+body{background:var(--bg);color:var(--text);line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+a{color:inherit}
+ul,ol{list-style:none;margin:0;padding:0}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+.ic{width:24px;height:24px;flex:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Mockup controls. Not part of the design. */
+.mock{position:relative;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;background:#000;color:#aaa;font:12px/1.3 system-ui,sans-serif;border-bottom:1px dashed #555}
+.mock strong{color:#fff;margin-right:2px}
+.mock a{color:#ddd;background:#1c1c1c;border:1px solid #444;border-radius:6px;padding:5px 8px;text-decoration:none}
+.mock a[aria-current]{background:#fff;color:#000}
+.mock i{width:1px;height:18px;background:#444}
+.phone-frame{display:block;width:410px;height:864px;margin:24px auto;border:10px solid #232326;border-radius:44px;background:var(--bg)}
+.mock-note{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100% - 32px);background:#fff;color:#000;padding:10px 16px;border-radius:10px;font:14px/1.35 system-ui,sans-serif}
+
+/* Parts */
+.label{font-size:.85rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.big{min-height:76px;border-radius:20px;border:0;font-size:1.5rem;font-weight:800;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;gap:12px;text-decoration:none;text-transform:uppercase;text-align:center;transition:transform .08s;padding:0 18px}
+.big .ic{width:28px;height:28px}
+.big.go{background:var(--me);color:var(--on-color)}
+.big.alt{min-height:60px;font-size:1.15rem;background:none;border:2px solid var(--edge);text-transform:none;letter-spacing:0;font-family:Barlow,sans-serif;font-weight:700}
+.big:active,.pill:active,.mrow:active{transform:scale(.98)}
+.pill{min-height:48px;padding:0 14px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:.95rem;white-space:nowrap;border:2px solid var(--edge);background:none;text-decoration:none}
+.pill .ic{width:18px;height:18px}
+.pill.go{background:var(--me);border-color:var(--me);color:var(--on-color)}
+.new{background:var(--bad);color:var(--on-color);border-radius:999px;padding:2px 9px;font-size:.85rem;font-weight:700;white-space:nowrap}
+.done{display:flex;align-items:center;gap:6px;color:var(--ok);font-weight:600;font-size:.95rem}
+.done .ic{width:18px;height:18px}
+.link{min-height:48px;display:inline-flex;align-items:center;gap:4px;font-weight:700;text-underline-offset:3px}
+.link .ic{width:18px;height:18px}
+.nb{white-space:nowrap}
+.g{color:var(--me)} .b{color:var(--opp)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+.head .link{text-decoration:none;font-size:.95rem}
+.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--border);font-weight:700;text-decoration:none;flex:none}
+
+/* The signed-in shell: tabs along the bottom of a phone, a sidebar on a desktop */
+.shell{min-height:100dvh;display:flex;flex-direction:column}
+.shell>main{flex:1;min-width:0;padding:10px 14px 22px;display:flex;flex-direction:column;gap:20px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 6px;padding-top:max(14px,env(safe-area-inset-top))}
+.top h1,.top b{display:block;font-size:1.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;line-height:1}
+.top span{color:var(--muted);font-size:.9rem}
+.tabs{position:sticky;bottom:0;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--navbg);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom)}
+.tabs a,.tabs button{min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;color:var(--muted);font-size:.82rem;font-weight:600;position:relative;background:none;border:0;padding:0}
+.tabs [aria-current]{color:var(--text)} .tabs [aria-current] .ic{color:var(--me)}
+.count{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--bad);color:var(--on-color);font-size:.78rem;line-height:20px;text-align:center;font-weight:700}
+.tabs .count{position:absolute;top:8px;left:calc(50% + 6px)}
+.side{display:none}
+@media (min-width:900px){
+  :root{font-size:16px}
+  .shell{display:grid;grid-template-columns:232px minmax(0,1fr)}
+  .tabs{display:none}
+  .side{display:flex;flex-direction:column;position:sticky;top:0;height:100dvh;padding:18px 12px;background:var(--navbg);border-right:1px solid var(--border)}
+  .side img{height:46px;width:115px;margin:0 8px 18px}
+  .side a,.side button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:12px;text-decoration:none;color:var(--muted);font-weight:600;background:none;border:0;width:100%;text-align:left}
+  .side a:hover,.side button:hover{background:var(--panel);color:var(--text)}
+  .side [aria-current]{background:var(--panel-2);color:var(--text)} .side [aria-current] .ic{color:var(--me)}
+  .side .count{margin-left:auto}
+  .side .who{margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+  .side .who p{padding:0 12px 4px;font-weight:600;overflow-wrap:anywhere}
+}

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Messages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+.shell>main{gap:14px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.chat-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:76px;text-align:left;padding:12px 14px 12px 20px;border-radius:16px;background:var(--panel);border:1px solid var(--border);position:relative}
+.chat-row::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:5px;border-radius:0 4px 4px 0;background:var(--border)}
+.chat-row.open::before{background:var(--opp)}
+.chat-row b{font-size:1.15rem;font-weight:600} .chat-row.unread b{font-weight:700}
+.chat-row .wk{color:var(--muted);font-size:.88rem;grid-column:1}
+.chat-row .last{grid-column:1/-1;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .chat-row.unread .last{color:var(--text)}
+.chat-row[aria-current]{background:var(--panel-2);border-color:var(--edge)}
+details{border-radius:16px;background:var(--panel);border:1px solid var(--border)}
+summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;cursor:pointer;list-style:none;font-weight:600} summary::-webkit-details-marker{display:none}
+summary>span:first-child{flex:1} summary .date{color:var(--muted);font-size:.9rem;font-weight:500} summary .ic{width:20px;height:20px;transform:rotate(90deg);transition:transform .15s} details[open] summary .ic{transform:rotate(-90deg)}
+details p{padding:0 14px 16px;color:var(--muted);line-height:1.5;max-width:65ch}
+.empty{color:var(--muted);line-height:1.5;padding:18px;border:1px solid var(--border);border-radius:16px;background:var(--panel)}
+.chat{display:flex;flex-direction:column;min-height:0;flex:1}
+.chead{display:flex;align-items:center;gap:6px;padding:10px 14px 10px 8px;border-bottom:1px solid var(--border);background:var(--navbg)}
+.chead .bk{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:none;border:0}
+.chead h2{font-size:1.5rem;line-height:1;text-transform:uppercase;letter-spacing:.02em}
+.chead p{color:var(--muted);font-size:.92rem;margin-top:3px} .chead .nm{flex:1;min-width:0}
+.wt{font-size:1.9rem;font-weight:800;line-height:1;white-space:nowrap} .wt small{display:block;font:600 .8rem/1.3 Barlow,sans-serif;color:var(--muted);text-align:right} .wt i{font-style:normal;color:var(--muted);font-weight:500;padding:0 3px}
+.log{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:12px}
+.note{text-align:center;color:var(--muted);font-size:.88rem}
+.msg{max-width:80%;align-self:flex-start} .msg p{padding:10px 14px;border-radius:18px 18px 18px 5px;background:var(--panel-2);line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.mine{align-self:flex-end} .msg.mine p{background:var(--me);color:var(--on-color);border-radius:18px 18px 5px 18px;font-weight:500}
+.msg time{display:block;color:var(--muted);font-size:.82rem;margin:4px 4px 0} .msg.mine time{text-align:right}
+.say{display:flex;gap:8px;align-items:flex-end;padding:10px 14px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--navbg)}
+.say textarea{flex:1;min-width:0;min-height:52px;max-height:140px;resize:none;field-sizing:content;border-radius:16px;border:2px solid var(--edge);background:var(--panel);padding:12px 14px;line-height:1.4}
+.say button{width:52px;height:52px;border-radius:16px;border:0;background:var(--me);color:var(--on-color);display:grid;place-items:center;flex:none} .say button:disabled{background:var(--panel-2);color:var(--muted);cursor:default}
+.shut{padding:18px 14px;border-top:1px solid var(--border);color:var(--muted);text-align:center;background:var(--navbg)}
+/* Phone: the list, or one chat filling the screen */
+.shell.reading{height:100dvh} .shell.reading .top,.shell.reading .inbox,.shell.reading .tabs{display:none} .shell.reading>main{padding:0;min-height:0}
+.shell:not(.reading) .chat{display:none}
+.top .avatar{visibility:hidden}
+@media (min-width:900px){
+  .shell,.shell.reading{height:calc(100dvh - var(--bar,0px));min-height:0;display:grid;overflow:hidden} .side{height:100%}
+  .shell>main,.shell.reading>main{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:0;padding:0;min-height:0;height:100%}
+  .top,.shell .top{display:none}
+  .inbox,.shell.reading .inbox{display:block!important;overflow-y:auto;padding:20px 16px;border-right:1px solid var(--border)}
+  .inbox .dt{display:block!important;font-size:2rem;text-transform:uppercase;line-height:1;margin:4px 0 14px}
+  .chat,.shell:not(.reading) .chat{display:flex} .chead{padding:16px 24px;background:none} .chead .bk{display:none}
+  .log{padding:24px} .msg{max-width:min(75%,560px)} .say{padding:16px 24px;background:none} .shut{background:none}
+}
+.inbox .dt{display:none}
+</style></head><body><div id="app"></div>
+<script src="shared.js"></script>
+<script>
+const CHATS={
+  sam:{name:'Sam Whitaker',week:6,range:'Dec 21 – Dec 27',w:[8,7],open:true,unread:1,log:[
+    [1,'Hey Sam, looks like we’re up this week. What day works for you?','Mon, Dec 21, 6:12 PM'],
+    [0,'Holiday week is a little crazy. Saturday afternoon?','Mon, Dec 21, 7:40 PM'],
+    [1,'Saturday works. 2:00 at your usual spot?','Tue, Dec 22, 8:05 AM'],
+    [0,'Perfect, see you there. I’ll grab us a table.','Wed, Dec 23, 12:31 PM']]},
+  marcus:{name:'Marcus Lee',week:7,range:'Dec 28 – Jan 3',w:[7,8],open:true,log:[]},
+  chris:{name:'Chris Patel',week:5,range:'Dec 14 – Dec 20',w:[9,7],log:[[1,'Good match. That last game could have gone either way.','Sat, Dec 19, 9:20 PM'],[0,'Good playing, see you at the next one','Sat, Dec 19, 9:48 PM']]},
+  dana:{name:'Dana Ruiz',week:4,range:'Dec 7 – Dec 13',w:[8,7],log:[[0,'Running 10 minutes late, sorry!','Thu, Dec 10, 6:52 PM'],[1,'No problem, I’ll warm up','Thu, Dec 10, 6:54 PM']]}
+};
+const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+start({name:'Messages',views:['phone','desktop'],states:{inbox:'Inbox',chat:'Open chat',marcus:'New chat',closed:'Closed chat',empty:'No chats yet'},render(app,k){
+  const wide=()=>innerWidth>=900;
+  let cur={chat:'sam',marcus:'marcus',closed:'chris'}[k]||null; const none=k==='empty';
+  if(!cur&&wide()&&!none)cur='sam';
+  const row=([id,c])=>`<li><button class="chat-row ${c.open?'open':''} ${c.unread?'unread':''}" data-chat="${id}"${id===cur?' aria-current="true"':''}>
+    <b>${c.name}</b>${c.unread?`<span class="new">${c.unread} new</span>`:'<span></span>'}<span class="wk">Week ${c.week}, ${c.range}</span>
+    <span class="last">${c.log.length?(c.log.at(-1)[0]?'You: ':'')+esc(c.log.at(-1)[1]):'Say hi and pick a time to play'}</span></button></li>`;
+  const list=()=>{const e=Object.entries(CHATS);return `<h1 class="cond dt">Messages</h1>
+    ${none?'<h2 class="label" style="margin-bottom:10px">Match chats</h2><p class="empty">No match chats yet. To message your opponent, use the message button next to the match on your home page.</p>'
+    :`<h2 class="label" style="margin-bottom:10px">Open chats</h2><ul class="rows">${e.filter(x=>x[1].open).map(row).join('')}</ul>
+    <h2 class="label" style="margin:22px 0 10px">Past chats</h2><ul class="rows">${e.filter(x=>!x[1].open).map(row).join('')}</ul>`}
+    <h2 class="label" style="margin:22px 0 10px">Announcements</h2><div class="rows">
+    <details><summary><span>Playing over the holidays</span><span class="date">Dec 20</span>${ic('chevron')}</summary><p>Sample announcement. Matches run Monday to Sunday as usual over the holidays, so message your opponent early to find a day.</p></details></div>`};
+  const chat=()=>{const c=CHATS[cur];if(!c)return `<p class="note" style="margin:auto;padding:24px">${none?'Your match chats open here.':'Pick a chat to read it.'}</p>`;
+    return `<header class="chead"><button class="bk" data-back aria-label="Back to messages">${ic('back')}</button><div class="nm"><h2 class="cond" tabindex="-1">${c.name}</h2><p>Week of ${c.range}</p></div>
+      <span class="wt cond"><small>Weight</small><span class="sr-only"> you </span><span class="g">${c.w[0]}</span><i>:</i><span class="sr-only">them </span><span class="b">${c.w[1]}</span></span></header>
+    <div class="log" role="log" aria-label="Messages with ${c.name}" tabindex="0"><p class="note">League admins can also read this chat.</p>
+      ${c.log.length?c.log.map(([m,t,at])=>`<div class="msg ${m?'mine':''}"><span class="sr-only">${m?'You':c.name}:</span><p>${esc(t)}</p><time>${at}</time></div>`).join(''):`<p class="note" style="margin:auto;font-size:1rem">Say hi to ${c.name} and agree on a time and place to play.</p>`}</div>
+    ${c.open?`<form class="say"><label class="sr-only" for="say">Message ${c.name}</label><textarea id="say" rows="1" maxlength="1000" placeholder="Message ${c.name.split(' ')[0]}"></textarea><button aria-label="Send" disabled>${ic('send')}</button></form>`:'<p class="shut">This chat closed at the end of the match week.</p>'}`};
+  const draw=()=>{
+    const reading=cur&&(k!=='inbox'||app.dataset.tapped);
+    if(reading)CHATS[cur].unread=0; // opening a chat marks it read
+    PLAYER[2][3]=none?0:Object.values(CHATS).reduce((n,c)=>n+(c.unread||0),0);
+    const nav=playerNav('Messages');
+    app.innerHTML=`<div class="shell ${reading?'reading':''}">${nav.side}<header class="top"><h1 class="cond">Messages</h1></header>
+      <main><section class="inbox" aria-label="Inbox">${list()}</section><section class="chat" aria-label="Chat">${chat()}</section></main>${nav.tabs}</div>`;
+    const m=$('.mock');if(m)document.documentElement.style.setProperty('--bar',m.offsetHeight+'px');
+    const l=$('.log');if(l)l.scrollTop=l.scrollHeight;
+  };
+  app.addEventListener('click',e=>{const r=e.target.closest('[data-chat]');
+    if(r){cur=r.dataset.chat;app.dataset.tapped=1;draw();$('.chead h2')?.focus({preventScroll:true});}
+    if(e.target.closest('[data-back]')){const was=cur;cur=null;app.dataset.tapped=1;k='inbox';draw();$(`[data-chat="${was}"]`)?.focus();}});
+  app.addEventListener('input',e=>{if(e.target.id==='say')$('.say button').disabled=!e.target.value.trim();});
+  const send=()=>{const v=$('#say').value.trim();if(!v)return;CHATS[cur].log.push([1,v,'Just now']);app.dataset.tapped=1;draw();$('#say').focus();};
+  app.addEventListener('submit',e=>{e.preventDefault();send();});
+  app.addEventListener('keydown',e=>{if(e.target.id==='say'&&e.key==='Enter'&&!e.shiftKey&&wide()){e.preventDefault();send();}});
+  draw();
+}});
+</script></body></html>

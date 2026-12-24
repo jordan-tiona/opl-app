@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:22px;padding:18px 16px}
+.panel>h2,.sec>h2{font:800 1.6rem/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.sub{color:var(--muted);line-height:1.45;margin-top:6px}
+.todo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.todo a{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:12px 14px;text-decoration:none;display:flex;flex-direction:column}
+.todo b{font-size:3.4rem;line-height:.95;font-weight:800;font-variant-numeric:tabular-nums} .todo span{font-family:Barlow,sans-serif;color:var(--muted);font-weight:600;font-size:.98rem}
+.clear{display:flex;gap:12px;align-items:center;font-weight:600;color:var(--ok)}
+.case{border-top:1px solid var(--border);margin-top:16px;padding-top:16px;display:flex;flex-direction:column;gap:10px}
+.case h3{font-size:1.2rem;font-weight:700;line-height:1.25} .case .meta{color:var(--muted);font-size:.95rem}
+.tag{align-self:flex-start;font-weight:700;font-size:.88rem;border-radius:7px;padding:3px 9px;background:var(--bad);color:var(--on-color)} .tag.void{background:var(--panel-2);color:var(--text)}
+.cmp{width:100%;border-collapse:collapse;font-size:1rem} .cmp th{text-align:left;color:var(--muted);font-weight:600;font-size:.9rem;padding:6px 8px 6px 0} .cmp td{padding:9px 8px 9px 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums} .cmp tr.diff td{font-weight:700} .cmp td:first-child{white-space:nowrap;color:var(--muted);font-weight:600}
+.cmp small{font-size:.85rem;color:var(--muted);font-weight:600}
+.pays li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--border);min-height:74px} .pays li:first-child{margin-top:12px}
+.pays b{font-weight:700} .pays p+p{color:var(--muted);font-size:.93rem;margin-top:2px}
+.lead{width:100%;border-collapse:collapse;margin-top:10px} .lead td,.lead th{padding:10px 0;border-top:1px solid var(--border);text-align:left} .lead th{border:0;color:var(--muted);font-size:.88rem;font-weight:600;padding:4px 0} .lead .r{color:var(--muted);width:30px} .lead .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700} .lead .q{text-align:right;color:var(--muted);width:72px;font-variant-numeric:tabular-nums}
+.tot{display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border:1px solid var(--border);border-radius:18px} .tot div{padding:14px 16px} .tot div:nth-child(even){border-left:1px solid var(--border)} .tot div:nth-child(n+3){border-top:1px solid var(--border)}
+.tot b{display:block;font-size:2.2rem;line-height:1;font-weight:800;font-variant-numeric:tabular-nums} .tot span{color:var(--muted);font:500 .92rem Barlow,sans-serif}
+.col2{display:grid;gap:20px} #tot-d{display:none} .cols{display:grid;gap:14px} .work{display:grid;gap:14px}
+dialog{border:1px solid var(--border);border-radius:24px 24px 0 0;background:var(--panel);color:var(--text);padding:0;width:100%;max-width:none;max-height:92dvh;margin:auto 0 0} dialog::backdrop{background:rgba(0,0,0,.7)}
+.dl{padding:20px 18px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px} .dl h2{font:800 1.8rem/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.dl fieldset{border:0;padding:0;margin:0;display:grid;gap:8px} .dl legend{font-weight:700;padding:0 0 8px}
+.opt{display:flex;gap:12px;align-items:center;min-height:54px;padding:10px 14px;border-radius:14px;border:2px solid var(--border);cursor:pointer;line-height:1.35} .opt:has(input:checked){border-color:var(--me);background:var(--panel-2)} .opt input{width:22px;height:22px;accent-color:var(--me);flex:none;margin:0}
+.acts{display:grid;grid-template-columns:1fr 1.5fr;gap:10px} .acts .pill{min-height:56px;font-size:1.05rem} .acts .pill:disabled{background:var(--panel-2);border-color:var(--panel-2);color:var(--muted);cursor:default}
+.rec{display:grid;gap:4px;color:var(--muted);font-size:.95rem} .rec b{color:var(--text)}
+.more a,.more button{display:flex;align-items:center;gap:14px;min-height:54px;text-decoration:none;font-weight:600;background:none;border:0;border-top:1px solid var(--border);width:100%;padding:0}
+.top .avatar{font-size:.9rem}
+@media (min-width:900px){
+  .shell>main{padding:0 32px 40px;gap:22px;max-width:1360px} .shell{grid-template-rows:auto 1fr} .side{grid-row:1/3} .top{padding:26px 32px 18px;grid-column:2;max-width:1360px;width:100%} .top h1{font-size:2.4rem} .top span{font-size:1rem} .top .avatar{display:none}
+  .todo{display:none} .panel{padding:22px} .work{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start} .cols{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  #tot-d{display:block} main>.tot{display:none}
+  dialog:not(.more){margin:auto;width:640px;border-radius:24px} .dl{padding:26px}
+}
+@media (min-width:900px) and (max-width:1150px){.work{grid-template-columns:1fr}.cols{grid-template-columns:1fr 1fr}}
+</style></head><body><div id="app"></div>
+<script src="shared.js"></script>
+<script>
+// Each game: who won, and the score with the winner's balls first
+const CASES={
+  a:{p:['Dana Ruiz','Tom Okafor'],div:'Division B',when:'Week of Dec 14 – Dec 20',w:'8 : 7',tag:'Players disagree',note:'They disagree on who won two games.',btn:'Settle score',
+     s:[[[0,'8–4'],[0,'8–6'],[1,'7–5'],[0,'8–3']],[[0,'8–4'],[1,'7–6'],[1,'7–5'],[1,'7–3']]],rec:['1 dispute · 2 fixed mismatches · 0 active strikes','1 dispute · 0 fixed mismatches · 0 active strikes']},
+  b:{p:['Renee Kowalski','Victor Hale'],div:'Division A',when:'Week of Dec 14 – Dec 20',w:'8 : 8',tag:'Voided by the rules',v:1,note:'They disagreed on who won one game, so each got a strike. You can still use one player’s score.',btn:'Review',
+     s:[[[0,'8–5'],[1,'8–2'],[0,'8–7'],[1,'8–4'],[0,'8–7']],[[0,'8–5'],[1,'8–2'],[0,'8–7'],[1,'8–4'],[1,'8–6']]],rec:['1 dispute · 0 fixed mismatches · 1 active strike','2 disputes · 1 fixed mismatch · 1 active strike']}
+};
+const PAYS=[['Chris Patel','Venmo','Dec 20','Alex Moreno'],['Lou Bennett','Cash App','Dec 21','Sam Whitaker'],['Marcus Lee','Zelle','Dec 21','Priya Nair'],['Ines Duarte','Venmo','Dec 22','Carl Jensen']];
+const LEAD={'Division A':[['Renee Kowalski',11],['Victor Hale',9],['Ines Duarte',8],['Carl Jensen',6]],'Division B':[['Marcus Lee',10],['Sam Whitaker',8],['Alex Moreno',7],['Dana Ruiz',6]]};
+const TOP=[['Renee Kowalski',712,64],['Victor Hale',688,58],['Marcus Lee',655,71],['Ines Duarte',641,40],['Carl Jensen',633,52]];
+const fn=n=>n.split(' ')[0];
+const compare=(c,all)=>`<table class="cmp"><thead><tr><th scope="col">Game</th>${c.p.map(n=>`<th scope="col">${fn(n)} entered</th>`).join('')}</tr></thead><tbody>${c.s[0].map((g,i)=>[g,c.s[1][i],i]).filter(([x,y])=>all||''+x!==''+y).map(([x,y,i])=>{const d=''+x!==''+y;return `<tr class="${d?'diff':''}"><td>${i+1}${all&&d?' <small>differs</small>':''}</td>${[x,y].map(([w,s])=>`<td><span class="${w?'b':'g'}">${fn(c.p[w])}</span> ${s}</td>`).join('')}</tr>`}).join('')}</tbody></table>`;
+start({name:'Admin dashboard',views:['desktop','phone'],states:{work:'Work waiting',clear:'All caught up'},render(app,k){
+  const cases=k==='work'?{...CASES}:{}, pays=k==='work'?PAYS.map(p=>[...p]):[]; const nav=adminNav('Dashboard');
+  const nC=()=>Object.values(cases).filter(c=>!c.done).length, nP=()=>pays.filter(p=>!p[4]).length;
+  app.innerHTML=`<div class="shell">${nav.side}<header class="top"><div><h1 class="cond">Dashboard</h1><span>Week 6 · Dec 21 – Dec 27</span></div><a class="avatar" href="#" data-off="Your account page" aria-label="My account">LA</a></header>
+  <main><p class="sr-only" role="status" id="live"></p>
+    <nav class="todo cond" aria-label="Waiting on you"><a href="#scores"><b data-n="c"></b><span>scores to settle</span></a><a href="#pays"><b data-n="p"></b><span>payments to confirm</span></a></nav>
+    <div class="work"><section class="panel" id="scores" aria-labelledby="h-s"></section><div class="col2"><section class="panel" id="pays" aria-labelledby="h-p"></section><div id="tot-d"></div></div></div>
+    <section class="cols" aria-label="Standings">${Object.entries(LEAD).map(([d,r])=>`<div class="panel"><h2>${d}</h2><p class="sub">Leaders this session</p><table class="lead"><tbody>${r.map(([n,p],i)=>`<tr><td class="r">${i+1}</td><td>${n}</td><td class="n">${p} pts</td></tr>`).join('')}</tbody></table></div>`).join('')}
+      <div class="panel"><h2>Top rated</h2><p class="sub">Whole league</p><table class="lead"><thead><tr><th class="r"><span class="sr-only">Rank</span></th><th>Player</th><th class="n">Rating</th><th class="q">Games</th></tr></thead><tbody>${TOP.map(([n,r,g],i)=>`<tr><td class="r">${i+1}</td><td>${n}</td><td class="n">${r}</td><td class="q">${g}</td></tr>`).join('')}</tbody></table></div></section>
+    <section class="tot cond" aria-label="League totals"><div><b>19</b><span>players</span></div><div><b>312</b><span>games played</span></div><div><b>712</b><span>top rating</span></div><div><b>604</b><span>average rating</span></div></section>
+  </main>${nav.tabs}</div><dialog id="dlg" aria-labelledby="dlg-h"></dialog>
+  <dialog id="menu" class="more" aria-label="More"><div class="dl">${['Divisions','Sessions','Standings'].map(n=>{const i=ADMIN.find(x=>x[0]===n);return `<a href="#">${ic(i[1])}${n}</a>`}).join('')}<a href="landing.html">${ic('home')}League site</a><button data-off="Sign out">${ic('logout')}Sign out</button><button class="pill" data-close style="border:2px solid var(--edge);margin-top:12px">Close</button></div></dialog>`;
+  $('#tot-d').append($('main>.tot').cloneNode(true)); // beside the queue on a desktop, last on a phone
+  const done=t=>`<p class="done">${ic('check')}${t}</p>`;
+  const draw=()=>{
+    $$('[data-n]').forEach(b=>b.textContent=b.dataset.n==='c'?nC():nP());
+    $('#scores').innerHTML=`<h2 id="h-s">Scores to settle${nC()?` (${nC()})`:''}</h2>`+(Object.keys(cases).length?Object.entries(cases).map(([id,c])=>`<article class="case">${c.done?'':`<span class="tag ${c.v?'void':''}">${c.tag}</span>`}<div><h3>${c.p[0]} vs ${c.p[1]}</h3><p class="meta">${c.div} · <span class="nb">${c.when}</span> · <span class="nb">Weight ${c.w}</span></p></div>${c.done?done(c.done):`<p>${c.note}</p>${compare(c)}<button class="pill ${c.v?'':'go'}" data-case="${id}" aria-label="${c.btn}: ${c.p.join(' vs ')}">${c.btn}</button>`}</article>`).join(''):`<p class="clear sub" style="color:var(--ok)">${ic('check')}Nothing to settle.</p>`);
+    $('#pays').innerHTML=`<h2 id="h-p">Payments to confirm${nP()?` (${nP()})`:''}</h2>`+(pays.length?`<ul class="pays">${pays.map((p,i)=>`<li><div><p><b>${p[0]}</b> sent $10 by ${p[1]} on ${p[2]}</p><p>vs ${p[3]}, <span class="nb">Dec 14 – Dec 20</span></p></div>${p[4]?done('Confirmed'):`<button class="pill" data-pay="${i}" aria-label="Confirm $10 from ${p[0]}">Confirm</button>`}</li>`).join('')}</ul>`:`<p class="clear sub" style="color:var(--ok)">${ic('check')}No payments waiting.</p>`);
+  };draw();
+  const dlg=$('#dlg'),menu=$('#menu');let cur;
+  app.addEventListener('click',e=>{const t=e.target;
+    const p=t.closest('[data-pay]');if(p){const i=+p.dataset.pay;pays[i][4]=1;draw();$('#live').textContent=`Payment from ${pays[i][0]} confirmed. ${nP()} left.`;($('[data-pay]')||$('#h-p')).focus?.();}
+    const c=t.closest('[data-case]');if(c){cur=c.dataset.case;const x=cases[cur];
+      dlg.innerHTML=`<form class="dl" method="dialog"><div><h2 id="dlg-h">${x.p[0]} vs ${x.p[1]}</h2><p class="sub">${x.when} · Race to 3 · Weight ${x.w}</p></div>${compare(x,1)}
+        <div class="rec">${x.p.map((n,i)=>`<p><b>${fn(n)}:</b> ${x.rec[i]}</p>`).join('')}</div>
+        <fieldset><legend>Decision</legend>${[...x.p.map(n=>[`Use ${fn(n)}’s score`,`${fn(n)}’s score used`]),[`${x.v?'Keep it void':'Void the match'}: no points or rating change for either player`,x.v?'Kept void':'Match voided']].map(([l,v])=>`<label class="opt"><input type="radio" name="d" value="${v}">${l}</label>`).join('')}</fieldset>
+        <fieldset><legend>If it looks like cheating</legend>${x.p.map(n=>`<label class="opt"><input type="checkbox">Give ${fn(n)} a strike</label>`).join('')}</fieldset>
+        <div class="acts"><button type="button" class="pill" data-close>Cancel</button><button type="button" class="pill go" id="settle" disabled>Settle</button></div></form>`;dlg.showModal();dlg.scrollTop=0;}
+    if(t.closest('#settle')){const v=$('[name=d]:checked',dlg).value;cases[cur]={...cases[cur],done:v};dlg.close();draw();$('#live').textContent=`Settled. ${v}. ${nC()} left.`;}
+    if(t.closest('#more'))menu.showModal();
+    if(t.closest('[data-close]')||t.nodeName==='DIALOG')t.closest('dialog').close();
+  });
+  app.addEventListener('change',e=>{if(e.target.name==='d')$('#settle').disabled=false;});
+}});
+</script></body></html>
