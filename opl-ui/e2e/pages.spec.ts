@@ -127,8 +127,8 @@ test.describe('player on a phone', () => {
     test.beforeEach(({ page }) => signIn(page, demoPlayer()))
 
     test('keeps the tabs on screen while scrolling', async ({ page }) => {
-        await page.goto('/profile?tab=upcoming')
-        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
+        await page.goto('/profile/matches')
+        await expect(page.getByRole('heading', { name: 'Your Matches' })).toBeVisible()
         await expectStaysOnScreen(page, page.getByRole('navigation', { name: 'Main' }))
     })
 
@@ -143,19 +143,21 @@ test.describe('player on a phone', () => {
             'page',
         )
 
-        await page.getByRole('button', { name: 'Account and more' }).click()
-        await page.getByRole('dialog').getByRole('link', { name: 'Contact Us' }).click()
+        const account = page.getByRole('link', { name: 'Your account' })
+        const morePages = page.getByRole('navigation', { name: 'More pages' })
+
+        await account.click()
+        await morePages.getByRole('link', { name: 'Contact Us' }).click()
         await expect(page).toHaveURL(/contact/)
-        await expect(page.getByRole('dialog')).toBeHidden()
 
         // Help is outside the app's own layout, so it needs a way back
-        await page.getByRole('button', { name: 'Account and more' }).click()
-        await page.getByRole('dialog').getByRole('link', { name: 'Help' }).click()
+        await account.click()
+        await morePages.getByRole('link', { name: 'Help' }).click()
         await page.getByRole('banner').getByRole('link', { name: 'Go to App' }).click()
         await expect(page).toHaveURL(/profile/)
 
-        await page.getByRole('button', { name: 'Account and more' }).click()
-        await page.getByRole('dialog').getByRole('button', { name: 'Sign Out' }).click()
+        await account.click()
+        await morePages.getByRole('button', { name: 'Sign Out' }).click()
         await expect(
             page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
         ).toBeVisible()
@@ -182,22 +184,42 @@ test.describe('player on a phone', () => {
         expect(bar!.y + bar!.height).toBeLessThanOrEqual(tabs!.y)
     })
 
-    test('shows their profile in tabs', async ({ page }) => {
+    test('opens every match and their rating from home, and comes back', async ({ page }) => {
         await page.goto('/profile')
-        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
-        await expect(page.getByRole('heading', { name: 'Upcoming' })).toBeVisible()
-
-        await page.getByRole('tab', { name: 'Upcoming' }).click()
-        await expect(page).toHaveURL(/tab=upcoming/)
-        await page.getByRole('tab', { name: 'Completed' }).click()
-        await expect(page).toHaveURL(/tab=completed/)
-
-        // Coming back keeps the tab
-        await page.reload()
-        await expect(page.getByRole('tab', { name: 'Completed' })).toHaveAttribute(
+        await page.getByRole('link', { name: 'See all played matches' }).click()
+        await expect(page).toHaveURL(/tab=played/)
+        await expect(page.getByRole('tab', { name: 'Played' })).toHaveAttribute(
             'aria-selected',
             'true',
         )
+
+        // Coming back keeps the tab
+        await page.getByRole('tab', { name: 'Upcoming' }).click()
+        await expect(page).not.toHaveURL(/tab=/)
+        await page.getByRole('button', { name: 'Back' }).click()
+        await expect(page).toHaveURL(/\/profile$/)
+
+        await page.getByRole('region', { name: 'Your season' }).getByRole('link').click()
+        await expect(page.getByRole('heading', { name: 'Your Rating' })).toBeVisible()
+        await expect(page.getByText('Rating History')).toBeVisible()
+    })
+
+    test('changes their phone number and email settings', async ({ page }) => {
+        await page.goto('/account')
+        const save = page.getByRole('button', { name: 'Save Changes' })
+        const reminders = page.getByRole('switch', { name: 'Match reminders' })
+        const before = await reminders.isChecked()
+
+        await expect(save).toBeDisabled()
+        await page.getByLabel('Phone').fill('719-555-0123')
+        await reminders.click()
+        await save.click()
+        await expect(page.getByText('Changes saved')).toBeVisible()
+        await expect(save).toBeDisabled()
+
+        await page.reload()
+        await expect(page.getByLabel('Phone')).toHaveValue('719-555-0123')
+        await expect(reminders).toBeChecked({ checked: !before })
     })
 
     for (const [path, heading] of [
@@ -214,7 +236,7 @@ test.describe('player on a phone', () => {
     test('says which session each completed match is from', async ({ page, request }) => {
         const [session] = await apiGet<Session[]>(request, demoPlayer(), '/sessions/')
 
-        await page.goto('/profile?tab=completed')
+        await page.goto('/profile/matches?tab=played')
         await expect(page.getByText(session.name, { exact: true }).first()).toBeVisible()
     })
 
@@ -244,8 +266,7 @@ test.describe('player on a phone', () => {
         )
         const match = matches.find((m) => m.match_id === open!.match_id)!
 
-        // Open it from the profile, where players find it
-        await page.goto('/profile?tab=upcoming')
+        await page.goto('/profile/matches')
         const opponent = open!.players.find((p) => p.player_id !== player.player_id)!
         const card = page
             .locator('.MuiCard-root')
@@ -686,7 +707,7 @@ test.describe('new player on a phone', () => {
         await expect(rules).toBeHidden()
 
         await page.reload()
-        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
+        await expect(page.getByRole('region', { name: 'Your season' })).toBeVisible()
         await expect(rules).toBeHidden()
     })
 })

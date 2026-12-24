@@ -5,6 +5,7 @@ import {
     Ban,
     Calendar,
     ChartColumn,
+    Check,
     ChevronDown,
     ChevronRight,
     CircleAlert,
@@ -71,6 +72,7 @@ export const BlockIcon = icon(Ban)
 export const CalendarIcon = icon(Calendar)
 export const ChatIcon = icon(MessageCircle)
 export const CheckCircleIcon = icon(CircleCheck)
+export const CheckIcon = icon(Check)
 export const ChevronRightIcon = icon(ChevronRight)
 export const ClockIcon = icon(Clock)
 export const CloseIcon = icon(X)

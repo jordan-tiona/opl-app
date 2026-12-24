@@ -17,8 +17,8 @@ export const MatchChatList: React.FC<MatchChatListProps> = ({ onOpen }) => {
     if (chats.length === 0) {
         return (
             <Typography color="text.secondary">
-                No match chats yet. To message your opponent, use the chat button next to the match
-                on your profile.
+                No match chats yet. To message your opponent, use the Message button on the match on
+                your home page.
             </Typography>
         )
     }

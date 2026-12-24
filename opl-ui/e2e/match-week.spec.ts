@@ -76,12 +76,10 @@ const enterScore = async (page: Page, winner: string) => {
 }
 
 const payDues = async (page: Page, against: string) => {
-    await page.goto('/profile?tab=upcoming')
+    await page.goto('/profile')
     await page
-        .locator('.MuiCard-root')
-        .filter({ hasText: `vs. ${against}` })
-        .filter({ has: page.getByRole('button', { name: 'Pay dues' }) })
-        .getByRole('button', { name: 'Pay dues' })
+        .getByRole('region', { name: `vs ${against}` })
+        .getByRole('button', { name: /^Pay \$\d+ Dues$/ })
         .click()
     const dialog = page.getByRole('dialog')
 
@@ -94,6 +92,12 @@ test('the first player enters the score and waits', async ({ page }) => {
     await signIn(page, player)
     await enterScore(page, playerName)
     await expect(page.getByText(`Score submitted — waiting for ${opponentName}`)).toBeVisible()
+
+    await page.goto('/profile')
+    const card = page.getByRole('region', { name: `vs ${opponentName}` })
+
+    await expect(card.getByText(`Score sent. Waiting on ${opponentName.split(' ')[0]}.`)).toBeVisible()
+    await expect(card.getByText('games won')).toHaveCount(2)
 })
 
 test('the opponent enters the same score, which confirms it', async ({ page }) => {
