@@ -99,7 +99,8 @@ export const HelpPage: React.FC = () => {
             <Section id="home">
                 <ReadingText>
                     <strong>Home</strong> opens on this week's match, with a button for the next
-                    thing to do. Dues or a score left over from an earlier week show above it.
+                    thing to do. If a match from an earlier week still needs its dues or score sorted out,
+                    it shows at the top until that's done.
                 </ReadingText>
                 <ReadingText>
                     Below that are your place in the standings, your last matches and the ones
@@ -108,7 +109,7 @@ export const HelpPage: React.FC = () => {
                     has changed.
                 </ReadingText>
                 <ReadingText>
-                    In every list, a pair of numbers like{' '}
+                    Displayed weights in the app like{' '}
                     <Box component="strong" sx={{ color: 'primary.main' }}>
                         7
                     </Box>
@@ -116,20 +117,29 @@ export const HelpPage: React.FC = () => {
                     <Box component="strong" sx={{ color: 'info.main' }}>
                         8
                     </Box>{' '}
-                    is the weight: how many balls you need to win a game, then your opponent.
+                    show your weight first, opponent's second.
                 </ReadingText>
+                <Screenshot
+                    alt="A player's home page, with this week's match at the top"
+                    height={2480}
+                    src="home"
+                    width={780}
+                />
             </Section>
 
             <Section id="setting-up">
                 <ReadingText>
-                    Each match belongs to a week, Monday to Sunday. Play it any time that week,
-                    wherever you both agree.
+                    Weeks run from Monday through Sunday. Decide when and where to play this week's match with your opponent.
                 </ReadingText>
                 <ReadingText>
                     Tap <strong>Message</strong> to chat with your opponent, no phone numbers
                     needed. The chat opens the week before your match and closes when the match
-                    week ends, unless your scores don't match yet. A red label counts the messages you haven't read. League admins can read these
-                    chats.
+                    week ends, unless your scores don't match yet.
+                </ReadingText>
+                <ReadingText>
+                    <Box component="strong" sx={{ color: 'primary.main' }}>
+                        Note: League admins can read these chats.
+                    </Box>
                 </ReadingText>
                 <Screenshot
                     alt="A chat between two players setting up their match"
@@ -141,17 +151,15 @@ export const HelpPage: React.FC = () => {
 
             <Section id="scores">
                 <ReadingText>
-                    On match day, tap <strong>Start Scoring</strong> and keep score at the table:{' '}
-                    <strong>+ Ball</strong> for each ball made, and <strong>−1</strong> for a foul,
-                    which can take you below zero. The game ends when someone reaches their
-                    number. <strong>Undo</strong> takes back the last ball, and{' '}
-                    <strong>Flip</strong> turns your opponent's side around, for when they're across
-                    the table.
+                    When you play your match, tap <strong>Start Scoring</strong> to keep the score while you play.
+                    Tap <strong>+ Ball</strong> for each ball made, and <strong>−1</strong> for a foul. The game
+                    ends when someone reaches their number. Tap <strong>Undo</strong> if you made a mistake.
+                    Tap <strong>Flip</strong> to turn your opponent's side around and let them keep their own score.
                 </ReadingText>
                 <ReadingText>
-                    You can also put it all in after you play. Tap <strong>Games</strong> to fix a
-                    game or leave for now, since what you've entered stays on your phone. When
-                    someone wins the match, check the games and tap <strong>Send Score</strong>.
+                    Didn't score during your match? You can also put it all in after you play.
+                    Tap <strong>Games</strong> to fix a game or leave for now; game scores will stay on your phone.
+                    When someone wins the match, check the games and tap <strong>Send Score</strong>.
                 </ReadingText>
                 <Screenshot
                     alt="Keeping score at the table"
@@ -160,10 +168,9 @@ export const HelpPage: React.FC = () => {
                     width={780}
                 />
                 <ReadingText>
-                    Only one of you has to send the score, by the end of the match week. The other
-                    sees it on their own phone, checks every game and taps{' '}
-                    <strong>Accept Score</strong>. If something's wrong, tap{' '}
-                    <strong>Enter My Own</strong> instead.
+                    You can each keep score, but only one player <strong>has</strong> to submit it by the end of the week.
+                    If your opponent has submitted the score you can <strong>Check the Score</strong> they submitted on your
+                    home page and either <strong>Accept Score</strong> or <strong>Enter My Own</strong>.
                 </ReadingText>
                 <ReadingText>
                     If your two scores don't match, you'll both see them side by side, and
@@ -216,8 +223,8 @@ export const HelpPage: React.FC = () => {
                     ]}
                 />
                 <ReadingText>
-                    To turn either off, tap your picture at the top of the app, or your name on
-                    a computer. Flip the switch and save. Every email also has a link to stop
+                    To turn either off, tap your profile at the top of the app, or your name on
+                    desktop. Flip the switch and save. Every email also has a link to stop
                     receiving them.
                 </ReadingText>
                 <Screenshot
@@ -231,8 +238,7 @@ export const HelpPage: React.FC = () => {
             <Section id="questions">
                 <ReadingText>
                     Text the league at <TextUs />. Once you're signed in,{' '}
-                    <strong>Contact Us</strong> works too. On a phone, it's under your picture at
-                    the top.
+                    <strong>Contact Us</strong> found in your profile at the top of the app works too.
                 </ReadingText>
             </Section>
         </ReadingPage>

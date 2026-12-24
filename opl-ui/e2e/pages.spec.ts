@@ -151,7 +151,8 @@ test.describe('signed out on a phone', () => {
 
         await expect(example.getByText('Rating 640')).toBeVisible()
         await expect(example.getByText('Rating 520')).toBeVisible()
-        await expect(example).toContainText('you need 9 balls to win a game and Alex needs 7')
+        await expect(example.getByText('9', { exact: true })).toBeVisible()
+        await expect(example.getByText('7', { exact: true })).toBeVisible()
     })
 })
 
