@@ -28,10 +28,6 @@ export const ExampleMatch: React.FC = () => {
                     unit="balls to win"
                     values={[higher, lower]}
                 />
-                <Typography component="figcaption">
-                    You're rated {gap} points higher, so you need {higher} balls to win a game and Alex
-                    needs {lower}.
-                </Typography>
             </Stack>
         </Card>
     )

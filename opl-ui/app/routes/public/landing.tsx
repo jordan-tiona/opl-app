@@ -19,20 +19,20 @@ const FACTS: { label: string; value: string; text: React.ReactNode[] }[] = [
         label: 'When',
         value: 'Any day you like',
         text: [
-            "One match a week, Monday to Sunday. There's no league night: you and your opponent pick the day.",
+            "Flexible scheduling, work out an agreed time with your opponent for that week. No scheduled league night, so you can fit your matches into your busy life.",
         ],
     },
     {
         label: 'Where',
         value: 'Any table in town',
-        text: ['Play at a cheap hall or go downtown. You and your opponent decide, by messaging in the app.'],
+        text: ['Play at a cheap hall, go downtown, or play on your own table. It\'s up to you and your opponent. You can chat with your opponent right from the app.'],
     },
     {
         label: 'Cost',
         value: '$10 a match',
         text: [
-            'Each player pays by Cash App, Venmo or Zelle after the match. Nearly all of it goes into the prize pool. About $50 a session pays for hosting the app.',
-            'Table time is separate. The two of you cover it, so what you spend depends on where you play.',
+            'Weekly dues are $10 for each match, paid via Cash App, Venmo, or Zelle. Nearly all dues go into the prize pool. A small portion is used to pay for hosting.',
+            'Table time is separate and covered by the players.',
         ],
     },
     {
@@ -40,7 +40,7 @@ const FACTS: { label: string; value: string; text: React.ReactNode[] }[] = [
         value: 'Race to three',
         text: [
             <>
-                First to win three games, under{' '}
+                A rated, weighted, race to three, under{' '}
                 <Link href={BCA_RULES_URL} rel="noopener noreferrer" target="_blank">
                     BCA one-pocket rules
                 </Link>
@@ -50,9 +50,9 @@ const FACTS: { label: string; value: string; text: React.ReactNode[] }[] = [
     },
     {
         label: 'End of session',
-        value: 'Top four tournament',
+        value: 'Tournament',
         text: [
-            'The top four in each division, depending on turnout, play double elimination for the prize pool.',
+            'The top players of each session are invited to a tournament at the end of the session with a massive prize pool.',
         ],
     },
 ]
@@ -68,7 +68,7 @@ const STEPS = [
     },
     {
         title: 'Play, then enter the score',
-        text: 'One of you sends it, and the other checks and accepts it.',
+        text: "You can score your games right in the app. It's final once you both agree on it.",
     },
     {
         title: 'Pay your $10',
@@ -203,8 +203,7 @@ export const LandingPage: React.FC = () => {
                         League
                     </Typography>
                     <Typography sx={{ mb: 2.25, maxWidth: '44ch', fontSize: '1.2rem', lineHeight: 1.45 }}>
-                        One match a week, any day you and your opponent like. Every match is a race to
-                        three, weighted by rating.
+                        Weekly, rated, handicapped race to three with a flexible schedule and the potential to win hundreds.
                     </Typography>
                     <div ref={heroButtonRef}>{renderHeroButton()}</div>
                 </Box>
@@ -277,10 +276,10 @@ export const LandingPage: React.FC = () => {
                 }}
             >
                 <Box sx={{ alignSelf: 'end' }}>
-                    <Heading>The stronger player needs more balls</Heading>
+                    <Heading>Custom Rating and Handicap System</Heading>
                     <Text>
-                        Every player has a rating. The gap between two ratings sets the weight, which is
-                        how many balls each player needs to win a game.
+                        Every player has a rating. Weights for matches, including the end of session tournament,
+                        are determined by the difference between the two players' ratings.
                     </Text>
                 </Box>
                 <Box
@@ -295,8 +294,8 @@ export const LandingPage: React.FC = () => {
                 </Box>
                 <Box sx={{ gridColumn: 1 }}>
                     <Text>
-                        Ratings usually start at 600, so two new players start out even at 8–8. After
-                        that your rating moves with every game, and it moves most in your first few.
+                        Ratings usually start at 600 and change with each game. The bigger the win, the more ratings change.
+                        New player ratings move more, so ratings settle quickly.
                     </Text>
                     <Link
                         component={RouterLink}
