@@ -42,6 +42,7 @@ def test_plain_text_stays_on_one_line():
         'Jose\u0301 M. Cruz',
         'Mike "Fats"',
         '李伟',
+        'Al/Bob [Bobby] <3 @ home',
     ],
 )
 def test_real_names_are_fine(name):
@@ -55,7 +56,6 @@ def test_real_names_are_fine(name):
         'WWW.x',
         'https://a',
         'bit.ly/x',
-        'a@b',
         LINK,
         IMAGE,
         HTML,

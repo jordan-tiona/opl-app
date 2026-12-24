@@ -39,6 +39,12 @@ def test_join_request_is_emailed_to_the_league(league, outbox):
         assert value in text
 
 
+@pytest.mark.parametrize('phone', ['719-555-0100 / 719-555-0101', 'n/a', '719.555.0100 ext. 2'])
+def test_phone_numbers_can_be_written_in_any_way(league, outbox, phone):
+    assert league.call('POST', '/join/', None, {**REQUEST, 'phone': phone}).status_code == 200
+    assert phone in unescape(outbox[0][1])
+
+
 def test_spam_is_refused(league, outbox, monkeypatch):
     async def fails(_token):
         return False

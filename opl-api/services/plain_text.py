@@ -3,9 +3,9 @@
 import re
 import unicodedata
 
-# A web address, or characters that only links and HTML need. A period needs two letters after it,
-# so that initials like J.R. are fine.
-_LINK = re.compile(r'://|www\.|\w\.[^\W\d_]{2,}|[/\\@<>\[\]]', re.IGNORECASE)
+# A web address. A period needs two letters after it, so that initials like J.R. are fine. Other
+# characters, like the slash in "n/a", can't do anything without one: see plain().
+_LINK = re.compile(r'://|www\.|\w\.[^\W\d_]{2,}', re.IGNORECASE)
 
 
 # The web addresses the chat makes clickable: app/lib/links.ts in the UI has the same rule.
