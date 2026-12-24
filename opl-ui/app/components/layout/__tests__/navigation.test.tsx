@@ -17,7 +17,7 @@ jest.unstable_mockModule('~/lib/react-query', () => ({
 }))
 
 // Imported after the mocks, so they get the mocked hooks
-const { BottomTabs, MoreSheet, Sidebar } = await import('~/components/layout')
+const { BottomTabs, MoreSheet, playerNavigation, Sidebar } = await import('~/components/layout')
 const { createMockUser, renderWithProviders, screen, userEvent } = await import('~/test')
 
 const renderAt = (path: string, ui: React.ReactElement) =>
@@ -43,7 +43,12 @@ describe('Sidebar', () => {
             'Help',
             'Contact Us',
             'League Site',
+            'Test User',
         ])
+        expect(screen.getByRole('link', { name: 'Your account, Test User' })).toHaveAttribute(
+            'href',
+            '/account',
+        )
         expect(screen.getByAltText('CSOPL')).toBeInTheDocument()
     })
 
@@ -112,20 +117,27 @@ describe('BottomTabs', () => {
 })
 
 describe('MoreSheet', () => {
-    // Between them, a phone has to reach everything a desktop does
-    it.each([true, false])('has every page the tabs leave out (admin: %s)', (is_admin) => {
-        user = createMockUser({ is_admin })
-        const sidebar = renderAt('/profile', <Sidebar />)
+    // Between them, a phone has to reach everything a desktop does. Players have the rest on their
+    // account page instead.
+    it('has every page the tabs leave out', () => {
+        user = createMockUser({ is_admin: true })
+        const sidebar = renderAt('/dashboard', <Sidebar />)
         const everything = linkNames()
 
         sidebar.unmount()
-        const tabs = renderAt('/profile', <BottomTabs onMore={jest.fn()} />)
+        const tabs = renderAt('/dashboard', <BottomTabs onMore={jest.fn()} />)
         const inTabs = linkNames()
 
         tabs.unmount()
-        renderAt('/profile', <MoreSheet open onClose={jest.fn()} />)
+        renderAt('/dashboard', <MoreSheet open onClose={jest.fn()} />)
 
         expect([...inTabs, ...linkNames()].sort()).toEqual([...everything].sort())
         expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument()
     })
+})
+
+it('leaves no player page out of both the tabs and their account page', () => {
+    const { sidebar, tabs, more } = playerNavigation
+
+    expect([...tabs, ...more].map((i) => i.path).sort()).toEqual(sidebar.map((i) => i.path).sort())
 })

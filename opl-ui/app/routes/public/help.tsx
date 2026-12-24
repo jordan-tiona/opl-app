@@ -20,7 +20,7 @@ export const meta: Route.MetaFunction = () => pageMeta('Help')
 
 type IconColor = 'inherit' | 'info' | 'warning' | 'error' | 'success'
 
-// The same icons and colors as the match cards on the profile page
+// The same icons and colors as in the player's list of upcoming matches
 const ICONS: { icon: React.ElementType; color: IconColor; name: string; meaning: string }[] = [
     { icon: ChatIcon, color: 'inherit', name: 'Message', meaning: 'Chat with your opponent.' },
     {
@@ -76,7 +76,7 @@ const ICONS: { icon: React.ElementType; color: IconColor; name: string; meaning:
 
 const SECTIONS = [
     { id: 'signing-in', title: 'Signing In' },
-    { id: 'your-profile', title: 'Your Profile' },
+    { id: 'home', title: 'Your Home Page' },
     { id: 'setting-up', title: 'Setting Up Your Match' },
     { id: 'scores', title: 'Entering Your Score' },
     { id: 'dues', title: 'Paying Dues' },
@@ -129,7 +129,7 @@ const Screenshot: React.FC<{ src: string; alt: string; width: number; height: nu
 const TextUs: React.FC = () => <Link href={LEAGUE_SMS}>{LEAGUE_PHONE}</Link>
 
 export const HelpPage: React.FC = () => {
-    // Once a player has been here, the profile stops pointing them to it
+    // Once a player has been here, their home page stops pointing them to it
     useEffect(markHelpSeen, [])
 
     return (
@@ -177,27 +177,20 @@ export const HelpPage: React.FC = () => {
                     </Text>
                 </Section>
 
-                <Section id="your-profile">
+                <Section id="home">
                     <Text>
-                        Everything for your matches is on <strong>Home</strong>. On a phone it
-                        has three tabs:
+                        <strong>Home</strong> opens on this week's match, with a button for the next
+                        thing to do. Dues or a score left over from an earlier week show above it.
                     </Text>
-                    <Box component="ul" sx={{ m: 0, pl: 3, color: 'text.secondary' }}>
-                        <li>
-                            <strong>Overview:</strong> the matches that need something from you,
-                            plus your stats and rating history.
-                        </li>
-                        <li>
-                            <strong>Upcoming:</strong> your full schedule.
-                        </li>
-                        <li>
-                            <strong>Completed:</strong> your results. Tap a match for the
-                            game-by-game score.
-                        </li>
-                    </Box>
                     <Text>
-                        The icons on each match show where it stands and what's next. Tap one to see
-                        its name.
+                        Below that are your place in the standings, your last matches and the ones
+                        coming up. <strong>See All</strong> opens the full lists, where you can tap a
+                        match you've played for the game-by-game score. Tap your rating to see how it
+                        has changed.
+                    </Text>
+                    <Text>
+                        In the full list of upcoming matches, icons show where each one stands. Tap
+                        one to see its name.
                     </Text>
                     <Screenshot
                         alt="Two match cards with their icons"
@@ -248,7 +241,7 @@ export const HelpPage: React.FC = () => {
 
                 <Section id="scores">
                     <Text>
-                        After you play, tap <strong>Enter score</strong> on that match. Tap{' '}
+                        After you play, tap <strong>Start Scoring</strong> on that match. Tap{' '}
                         <strong>Add Game</strong> for each game, then use <strong>+</strong> and{' '}
                         <strong>−</strong> to set each player's ball count, which can go below zero
                         for fouls. A game turns green when someone reaches their weight. Once
@@ -271,7 +264,7 @@ export const HelpPage: React.FC = () => {
 
                 <Section id="dues">
                     <Text>
-                        Once the score is confirmed, tap <strong>Pay dues</strong> and pick Cash
+                        Once the score is confirmed, tap <strong>Pay Dues</strong> and pick Cash
                         App, Venmo or Zelle. Pay with the button or the QR code, then tap{' '}
                         <strong>I've Paid</strong> so the admin knows to look for it.
                     </Text>
@@ -282,9 +275,10 @@ export const HelpPage: React.FC = () => {
                         width={652}
                     />
                     <Text>
-                        The icon shows <strong>Payment pending</strong> until the admin confirms,
-                        then turns into a green <strong>Dues paid</strong> icon you can tap for a
-                        receipt. The match counts once both players' dues are confirmed.
+                        The match says it's waiting for the admin until they confirm. Then your
+                        receipt is on the match, or under its green <strong>Dues paid</strong> icon
+                        in your list of played matches. The match counts once both players' dues are
+                        confirmed.
                     </Text>
                     <Screenshot
                         alt="A receipt for paid dues"
@@ -306,12 +300,12 @@ export const HelpPage: React.FC = () => {
                         </li>
                     </Box>
                     <Text>
-                        To turn either off, open <strong>Home</strong>, tap the pencil by your
-                        name, flip the switch and save. Every email also has a link to stop
+                        To turn either off, tap your picture at the top of the app, or your name on
+                        a computer. Flip the switch and save. Every email also has a link to stop
                         receiving them.
                     </Text>
                     <Screenshot
-                        alt="Email settings on the profile page"
+                        alt="Email settings"
                         height={580}
                         src="email-settings"
                         width={684}

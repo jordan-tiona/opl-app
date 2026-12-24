@@ -1,6 +1,6 @@
 import { Alert, Avatar, Box, CircularProgress, IconButton, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Link as RouterLink, Navigate, Outlet, useLocation } from 'react-router'
 
 import { PersonIcon } from '~/components/icons'
 import { DEMO_MODE, isAdminPath, saveReturnPath, useAuth } from '~/lib'
@@ -90,10 +90,10 @@ export const AuthLayout: React.FC = () => {
                     {/* Admins have a More tab for this */}
                     {!user.is_admin && (
                         <IconButton
-                            aria-haspopup="dialog"
-                            aria-label="Account and more"
+                            aria-label="Your account"
+                            component={RouterLink}
                             edge="end"
-                            onClick={() => setMoreOpen(true)}
+                            to="/account"
                         >
                             <Avatar
                                 src={user.picture ?? undefined}

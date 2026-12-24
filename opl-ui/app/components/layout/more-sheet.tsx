@@ -4,9 +4,10 @@ import { Link as RouterLink, useLocation } from 'react-router'
 import { LogoutIcon } from '~/components/icons'
 import { useAuth } from '~/lib'
 
-import { adminNavigation, isCurrent, playerNavigation } from './navigation'
+import { adminNavigation, isCurrent } from './navigation'
 
-const rowSx = {
+/** A row that opens a page, in this menu and on a player's account page */
+export const menuRowSx = {
     display: 'flex',
     justifyContent: 'flex-start',
     gap: 2,
@@ -27,11 +28,13 @@ interface MoreSheetProps {
     onClose: () => void
 }
 
-/** What a phone's tabs have no room for: the other pages, and signing out. */
+/**
+ * What an admin's tabs have no room for on a phone: the other pages, and signing out. Players
+ * have those on their account page.
+ */
 export const MoreSheet: React.FC<MoreSheetProps> = ({ open, onClose }: MoreSheetProps) => {
     const { pathname } = useLocation()
     const { user, logout } = useAuth()
-    const { more } = user?.is_admin ? adminNavigation : playerNavigation
 
     return (
         <Drawer
@@ -59,12 +62,12 @@ export const MoreSheet: React.FC<MoreSheetProps> = ({ open, onClose }: MoreSheet
                 {user?.name ?? user?.email}
             </Typography>
             <Box component="nav">
-                {more.map((item) => (
+                {adminNavigation.more.map((item) => (
                     <ButtonBase
                         aria-current={isCurrent(item, pathname) ? 'page' : undefined}
                         component={RouterLink}
                         key={item.path}
-                        sx={rowSx}
+                        sx={menuRowSx}
                         to={item.path}
                         onClick={onClose}
                     >
@@ -73,7 +76,7 @@ export const MoreSheet: React.FC<MoreSheetProps> = ({ open, onClose }: MoreSheet
                     </ButtonBase>
                 ))}
             </Box>
-            <ButtonBase sx={rowSx} onClick={logout}>
+            <ButtonBase sx={menuRowSx} onClick={logout}>
                 <LogoutIcon />
                 Sign Out
             </ButtonBase>

@@ -56,10 +56,47 @@ export const isChatOpen = (match: Match, now = new Date()): boolean => {
     )
 }
 
+const formatShortDay = (date: Date) =>
+    date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
 /** e.g. "Week of Dec 14" */
 export const formatMatchWeek = (scheduledDate: string): string =>
-    'Week of ' +
-    getMatchWeek(scheduledDate)[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    `Week of ${formatWeekStart(scheduledDate)}`
+
+/** e.g. "Dec 14" */
+export const formatWeekStart = (scheduledDate: string): string =>
+    formatShortDay(getMatchWeek(scheduledDate)[0])
+
+/** e.g. "Dec 21 – Dec 27" */
+export const formatWeekRange = (scheduledDate: string): string =>
+    getMatchWeek(scheduledDate).map(formatShortDay).join(' – ')
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * Which week of the session the date is in, counting from the week it starts. Null when the
+ * session has no start date yet, or hasn't started by then.
+ */
+export const getWeekNumber = (date: string, session?: Session | null): number | null => {
+    if (!session?.start_date) {
+        return null
+    }
+
+    // A date without a time is read as UTC, which is the day before here
+    const [first] = getMatchWeek(`${session.start_date}T00:00:00`)
+    // Rounded, because a clock change makes one of the weeks an hour longer or shorter
+    const week = Math.round((getMatchWeek(date)[0].getTime() - first.getTime()) / WEEK_MS) + 1
+
+    return week > 0 ? week : null
+}
+
+/** The week it is now in a session that's being played. Null before it starts and after it ends. */
+export const getCurrentWeek = (session: Session | null, now = new Date()): number | null => {
+    const week = getWeekNumber(now.toISOString(), session)
+    const last = session?.end_date && getWeekNumber(`${session.end_date}T00:00:00`, session)
+
+    return week && last && week > last ? null : week
+}
 
 /**
  * Its week, or for a division with a set day, the date and time: "Dec 15, 2026 at 7:00 PM". The
@@ -143,3 +180,11 @@ export const isValidDues = (dues: unknown): boolean =>
 /** The API sends some UTC times without an offset, which browsers would read as local time. */
 export const parseUtc = (timestamp: string): Date =>
     new Date(/Z$|[+-]\d\d:\d\d$/.test(timestamp) ? timestamp : `${timestamp}Z`)
+
+/** e.g. "3rd" */
+export const ordinal = (n: number): string => {
+    // 11th to 13th don't follow their last digit
+    const suffix = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+
+    return `${n}${suffix}`
+}

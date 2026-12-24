@@ -29,7 +29,7 @@ const UnsubscribePage: React.FC = () => {
             return (
                 <Alert severity="error">
                     {error?.message ?? "This link isn't valid"}. You can also change your email
-                    settings on your profile after signing in.
+                    settings on your account page after signing in.
                 </Alert>
             )
         }

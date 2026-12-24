@@ -1,4 +1,5 @@
 export * from './bottom-tabs'
 export * from './more-sheet'
+export { playerNavigation } from './navigation'
 export * from './rules-dialog'
 export * from './sidebar'

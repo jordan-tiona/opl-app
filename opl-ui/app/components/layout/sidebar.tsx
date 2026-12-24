@@ -39,6 +39,17 @@ export const Sidebar: React.FC = () => {
     const { user, logout } = useAuth()
     const unread = useUnreadCount()
     const { sidebar } = user?.is_admin ? adminNavigation : playerNavigation
+    const name = user?.name ?? user?.email
+    const who = (
+        <>
+            <Avatar src={user?.picture ?? undefined} sx={{ width: 32, height: 32, ml: -0.5 }}>
+                <PersonIcon fontSize="small" />
+            </Avatar>
+            <Typography noWrap fontWeight={600} variant="body2">
+                {name}
+            </Typography>
+        </>
+    )
 
     return (
         <Box
@@ -85,24 +96,20 @@ export const Sidebar: React.FC = () => {
 
             {user && (
                 <Box sx={{ mt: 'auto', pt: 2 }}>
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1.5,
-                            px: 1.5,
-                            pt: 2,
-                            pb: 1,
-                            borderTop: 1,
-                            borderColor: 'divider',
-                        }}
-                    >
-                        <Avatar src={user.picture ?? undefined} sx={{ width: 32, height: 32 }}>
-                            <PersonIcon fontSize="small" />
-                        </Avatar>
-                        <Typography noWrap fontWeight={600} variant="body2">
-                            {user.name ?? user.email}
-                        </Typography>
+                    <Box sx={{ pt: 1, borderTop: 1, borderColor: 'divider' }}>
+                        {user.is_admin ? (
+                            <Box sx={{ ...itemSx, alignItems: 'center', '&:hover': undefined }}>{who}</Box>
+                        ) : (
+                            <ButtonBase
+                                aria-current={pathname === '/account' ? 'page' : undefined}
+                                aria-label={`Your account, ${name}`}
+                                component={RouterLink}
+                                sx={itemSx}
+                                to="/account"
+                            >
+                                {who}
+                            </ButtonBase>
+                        )}
                     </Box>
                     <ButtonBase sx={itemSx} onClick={logout}>
                         <LogoutIcon />
