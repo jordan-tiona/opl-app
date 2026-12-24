@@ -12,6 +12,7 @@ const SHORT = '@media (orientation: landscape) and (max-height: 560px)'
 /** The whole screen on a phone, over the tabs. On a desktop, about a phone's size in the middle. */
 export const ScoreFrame: React.FC<React.PropsWithChildren> = ({ children }) => (
     <Box
+        data-scoreboard
         sx={{
             position: { xs: 'fixed', md: 'static' },
             inset: 0,

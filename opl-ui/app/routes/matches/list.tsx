@@ -238,11 +238,21 @@ const MatchesPage: React.FC = () => {
                     <Typography color="text.secondary">No matches fit these filters.</Typography>
                 </Card>
             ) : (
-                <MatchList
-                    matches={sortedMatches}
-                    players={players ?? []}
-                    onMarkIncompleted={(id) => markIncompletedMatch.mutate(id)}
-                />
+                <>
+                    <Typography
+                        color="text.secondary"
+                        component="h2"
+                        sx={{ mb: 1 }}
+                        variant="body1"
+                    >
+                        {count}
+                    </Typography>
+                    <MatchList
+                        matches={sortedMatches}
+                        players={players ?? []}
+                        onMarkIncompleted={(id) => markIncompletedMatch.mutate(id)}
+                    />
+                </>
             )}
         </Box>
     )

@@ -68,6 +68,10 @@ export const AuthLayout: React.FC = () => {
                     flexDirection: 'column',
                     minWidth: 0,
                     minHeight: '100dvh',
+                    // The scoreboard covers these on a phone, so Tab shouldn't reach them
+                    '&:has([data-scoreboard]) > header, &:has([data-scoreboard]) > nav': {
+                        visibility: { xs: 'hidden', md: 'visible' },
+                    },
                 }}
             >
                 <Box

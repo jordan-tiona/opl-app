@@ -98,6 +98,8 @@ export const theme = createTheme({
                 popupIcon: createElement(ExpandMoreIcon),
             },
         },
+        MuiCircularProgress: { defaultProps: { 'aria-label': 'Loading' } },
+        MuiLinearProgress: { defaultProps: { 'aria-label': 'Loading' } },
         MuiSelect: { defaultProps: { IconComponent: ExpandMoreIcon } },
         MuiCssBaseline: {
             styleOverrides: {
@@ -160,14 +162,6 @@ export const theme = createTheme({
                 rounded: { borderRadius: 16 },
             },
         },
-        MuiAccordion: {
-            styleOverrides: {
-                root: {
-                    '&:first-of-type': { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-                    '&:last-of-type': { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
-                },
-            },
-        },
         MuiDialog: {
             styleOverrides: {
                 paper: { border: `1px solid ${border}`, borderRadius: 24 },
@@ -177,11 +171,6 @@ export const theme = createTheme({
         MuiDrawer: {
             styleOverrides: {
                 paper: { borderRight: `1px solid ${border}` },
-            },
-        },
-        MuiAppBar: {
-            styleOverrides: {
-                root: { borderBottom: `1px solid ${border}`, boxShadow: 'none' },
             },
         },
         MuiOutlinedInput: {

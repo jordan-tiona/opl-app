@@ -32,18 +32,18 @@ const renderDialog = () =>
 describe('PaymentDialog in the demo', () => {
     it('shows every payment method, with links turned off', async () => {
         renderDialog()
-        expect(await screen.findByRole('tab', { name: 'CashApp' })).toBeInTheDocument()
+        expect(await screen.findByRole('tab', { name: 'Cash App' })).toBeInTheDocument()
 
         for (const name of ['Venmo', 'Zelle']) {
             expect(screen.getByRole('tab', { name })).toBeInTheDocument()
         }
 
         expect(screen.getByText('Payment links are turned off in the demo')).toBeInTheDocument()
-        expect(screen.getByRole('link', { name: 'Open CashApp' })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: 'Open Cash App' })).toHaveAttribute(
             'aria-disabled',
             'true',
         )
-        expect(screen.getByRole('button', { name: "I've Paid via CashApp" })).toBeDisabled()
+        expect(screen.getByRole('button', { name: "I've Paid via Cash App" })).toBeDisabled()
     })
 
     it("doesn't show the league's Zelle", async () => {

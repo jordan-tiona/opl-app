@@ -3,7 +3,7 @@
 A league-management web app for a real, weekly one-pocket pool league. Admins run the league from it; players use it to see their schedule, score their matches, and track their rating.
 
 - **Live site:** https://www.csopl.com (requires a league account)
-- **Try the demo:** https://csopl-demo-ui.fly.dev — read-only, seeded with sample data, no sign-in needed. Use **Try Admin** or **Try Player** on the login screen.
+- **Try the demo:** https://csopl-demo-ui.fly.dev — read-only, seeded with sample data, no sign-in needed. Use **Try Admin** or **Try Player** at the top of the page.
 
 ## Screenshots
 
@@ -15,11 +15,11 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 
 ![Match management](docs/screenshots/admin-matches.png)
 
-**Player profile** — the player's details, rating history, and record.
+**Player home** — this week's match with the next thing to do, and the season so far.
 
-![Player profile](docs/screenshots/player-profile.png)
+![Player home](docs/screenshots/player-profile.png)
 
-**On a phone** — the whole app is built mobile-first, since matches are played wherever there's a nine-foot table, not at a desk. The player's completed matches, with game-by-game results, rating changes, and paid dues:
+**On a phone** — the whole app is built mobile-first, since matches are played wherever there's a nine-foot table, not at a desk. The matches a player has played, with game-by-game results, rating changes, and receipts for dues:
 
 <img src="docs/screenshots/player-matches-mobile.png" alt="Player match list on mobile" width="320">
 
