@@ -61,6 +61,21 @@ export const formatMatchWeek = (scheduledDate: string): string =>
     'Week of ' +
     getMatchWeek(scheduledDate)[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
+/**
+ * Its week, or for a division with a set day, the date and time: "Dec 15, 2026 at 7:00 PM". The
+ * API puts a match without a specific time at midnight.
+ */
+export const formatMatchDate = (match: Match): string => {
+    if (match.is_weekly) {return formatMatchWeek(match.scheduled_date)}
+
+    const date = new Date(match.scheduled_date)
+    const day = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+
+    if (date.getHours() === 0 && date.getMinutes() === 0) {return day}
+
+    return `${day} at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
+}
+
 /** Played and agreed on, but not official until both players' dues are confirmed. */
 export const isAwaitingDues = (match: Match): boolean =>
     !match.completed && match.score_status === 'confirmed'

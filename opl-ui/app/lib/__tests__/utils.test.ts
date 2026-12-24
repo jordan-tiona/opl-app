@@ -1,4 +1,5 @@
 import {
+    formatMatchDate,
     formatMatchWeek,
     getCurrentSession,
     getMatchStatus,
@@ -20,6 +21,21 @@ describe('getWeights', () => {
     it("puts the player's own weight first", () => {
         expect(getWeights(match, 1)).toEqual([9, 6])
         expect(getWeights(match, 2)).toEqual([6, 9])
+    })
+})
+
+describe('formatMatchDate', () => {
+    const format = (scheduled_date: string, is_weekly = false) =>
+        formatMatchDate(createMatch({ scheduled_date, is_weekly }))
+
+    it('gives the day and time, or only the day without a specific time', () => {
+        expect(format('2026-12-15T19:00:00')).toMatch(/^Dec 15, 2026 at 7:00\sPM$/)
+        expect(format('2026-12-15T00:30:00')).toMatch(/^Dec 15, 2026 at 12:30\sAM$/)
+        expect(format('2026-12-15T00:00:00')).toBe('Dec 15, 2026')
+    })
+
+    it('gives the week for a flexible schedule', () => {
+        expect(format('2026-12-14T00:00:00', true)).toBe('Week of Dec 14')
     })
 })
 

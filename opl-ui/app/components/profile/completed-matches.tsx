@@ -23,7 +23,7 @@ import { useState } from 'react'
 import { SessionChip } from '~/components/common'
 import { PaymentDialog } from '~/components/matches'
 import {
-    formatMatchWeek,
+    formatMatchDate,
     type Game,
     type Match,
     type Payment,
@@ -140,20 +140,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                     const oppRating = isPlayer1 ? p2Rating : p1Rating
                     const myRating = isPlayer1 ? p1Rating : p2Rating
                     const won = match.winner_id === player.player_id
-                    const date = new Date(match.scheduled_date)
-                    const datePart = date.toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                    })
-                    const timePart = date.toLocaleTimeString('en-US', {
-                        hour: 'numeric',
-                        minute: '2-digit',
-                        hour12: true,
-                    })
-                    const formattedDate = match.is_weekly
-                        ? formatMatchWeek(match.scheduled_date)
-                        : `${datePart} at ${timePart}`
+                    const formattedDate = formatMatchDate(match)
                     const [p1Weight, p2Weight] = match.is_bye
                         ? [null, null]
                         : [match.player1_weight, match.player2_weight]
@@ -298,20 +285,7 @@ export const CompletedMatches: React.FC<CompletedMatchesProps> = ({
                         const oppRating = isPlayer1 ? p2Rating : p1Rating
                         const myRating = isPlayer1 ? p1Rating : p2Rating
                         const won = match.winner_id === player.player_id
-                        const date = new Date(match.scheduled_date)
-                        const datePart = date.toLocaleDateString('en-US', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                        })
-                        const timePart = date.toLocaleTimeString('en-US', {
-                            hour: 'numeric',
-                            minute: '2-digit',
-                            hour12: true,
-                        })
-                        const formattedDate = match.is_weekly
-                            ? formatMatchWeek(match.scheduled_date)
-                            : `${datePart} at ${timePart}`
+                        const formattedDate = formatMatchDate(match)
                         const [p1Weight, p2Weight] = match.is_bye
                             ? [null, null]
                             : [match.player1_weight, match.player2_weight]
