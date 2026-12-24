@@ -210,6 +210,16 @@ def test_links_in_chat_emails_go_to_the_chat(league, game, outbox):
     assert '&lt;b&gt; or <a' in html
 
 
+def test_email_apps_cannot_link_what_the_chat_does_not(league, game, outbox):
+    match, alice, _ = game
+    send(league, match, alice, 'Pay at evil.io <now>')
+    age_messages(league, minutes=3)
+    notify()
+    html = outbox[0][-1]
+    assert 'evil.io' not in html
+    assert 'Pay at evil.\u200cio &lt;now&gt;' in html
+
+
 def test_removed_players_are_not_emailed(league, game, outbox):
     match, alice, bob = game
     send(league, match, alice)

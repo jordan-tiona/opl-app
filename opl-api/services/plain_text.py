@@ -40,6 +40,18 @@ def split_links(text: str) -> list[str]:
     return [*parts, text[end:]]
 
 
+# An email address, which is left alone, or a period that could be part of a web address
+_EMAIL_OR_PERIOD = re.compile(r'(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\.(?=[^\W\d_]{2})')
+
+
+def break_links(text: str) -> str:
+    """The text with an invisible character in anything an email app might make clickable.
+
+    This is for what split_links leaves: evil.example is a web address, but so is "Tuesday.See".
+    """
+    return _EMAIL_OR_PERIOD.sub(lambda m: m[0] if '@' in m[0] else '.\u200c', text)
+
+
 def looks_like_a_link(text: str) -> bool:
     return bool(_LINK.search(text))
 
