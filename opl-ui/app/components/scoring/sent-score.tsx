@@ -20,6 +20,7 @@ import {
     DISPUTE_RULES,
     type GameInput,
     hoursUntilAdminNotified,
+    isMatchWeek,
     type Match,
     type ScoreSubmissionResponse,
 } from '~/lib'
@@ -181,13 +182,20 @@ export const SentScore: React.FC<SentScoreProps> = ({
     return (
         <Stack spacing={2}>
             <Alert icon={<HourglassIcon />} severity="info">
-                Score sent. Waiting for {opponentName} to send theirs.
+                Score sent. Waiting for {opponentName} to accept it.
             </Alert>
             {games}
             {home}
-            <Button size="large" startIcon={<EditIcon />} variant="outlined" onClick={onChange}>
-                Change My Score
-            </Button>
+            {isMatchWeek(match.scheduled_date) && (
+                <Button
+                    size="large"
+                    startIcon={<EditIcon />}
+                    variant="outlined"
+                    onClick={onChange}
+                >
+                    Change My Score
+                </Button>
+            )}
         </Stack>
     )
 }

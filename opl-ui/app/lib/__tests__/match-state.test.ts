@@ -16,10 +16,12 @@ describe('getMatchState', () => {
     it('says whose score is missing', () => {
         const pending = { score_status: 'pending' } as const
 
-        expect(state(pending, { sentScore: true }).status?.text).toBe('Score sent. Waiting on Chris.')
+        expect(state(pending, { sentScore: true }).status?.text).toBe(
+            'Score sent. Waiting for Chris to accept it.',
+        )
         expect(state(pending, { sentScore: false })).toMatchObject({
-            status: { text: 'Chris sent a score. Now enter yours.' },
-            action: { label: 'Start Scoring' },
+            status: { text: 'Chris sent a score for you to accept.' },
+            action: { label: 'Check the Score' },
         })
         // Not known yet, so it doesn't guess
         expect(state(pending).status).toBeUndefined()

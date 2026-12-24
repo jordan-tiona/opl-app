@@ -36,8 +36,12 @@ describe('groupHomeMatches', () => {
         const unpaid = match(1, 1, { score_status: 'confirmed' })
         const mismatch = match(2, 7, { score_status: 'needs_review' })
         const disputed = match(3, 7, { score_status: 'disputed' })
+        const notAccepted = match(4, 8, { score_status: 'pending' })
 
-        expect(group([unpaid, mismatch, disputed])).toMatchObject({ needsYou: [1, 2], played: [3] })
+        expect(group([unpaid, mismatch, disputed, notAccepted])).toMatchObject({
+            needsYou: [1, 2, 4],
+            played: [3],
+        })
     })
 
     it("leaves a match alone once this player's part is done", () => {

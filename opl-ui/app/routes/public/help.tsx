@@ -160,11 +160,19 @@ export const HelpPage: React.FC = () => {
                     width={780}
                 />
                 <ReadingText>
-                    You and your opponent each enter the score separately, by the end of the
-                    match week. If they agree, the score is confirmed. If not, you'll both see
-                    the two versions side by side, and whoever got it wrong taps{' '}
-                    <strong>Fix My Score</strong>. After a day without a fix, the admin
-                    settles it.
+                    Only one of you has to send the score, by the end of the match week. The other
+                    sees it on their own phone, checks every game and taps{' '}
+                    <strong>Accept Score</strong>. If something's wrong, tap{' '}
+                    <strong>Enter My Own</strong> instead.
+                </ReadingText>
+                <ReadingText>
+                    If your two scores don't match, you'll both see them side by side, and
+                    whoever got it wrong taps <strong>Fix My Score</strong>. After a day without
+                    a fix, it's settled by the{' '}
+                    <Link component={RouterLink} to="/about#disputes">
+                        dispute rules
+                    </Link>
+                    .
                 </ReadingText>
             </Section>
 

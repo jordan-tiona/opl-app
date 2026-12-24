@@ -39,7 +39,7 @@ A bye is worth your average points per match, rounded to the nearest point. It's
 Ties go to the better match record, then head-to-head, then whoever got there first.
 
 ### Scores and Dues ###
-Both players enter the score in the app, game by game, before the week is over. If they don't agree, you sort it out between you (see Score Disputes below). Once the score is confirmed, each player pays dues by Cash App, Venmo or Zelle. The match counts for standings and ratings once both players' dues are confirmed.
+One player sends the score in the app, game by game, before the week is over. The other checks it and accepts it, or enters their own if something's wrong. If the two don't match, you sort it out between you (see Score Disputes below). Once the score is confirmed, each player pays dues by Cash App, Venmo or Zelle. The match counts for standings and ratings once both players' dues are confirmed.
 
 You set up each match with your opponent in the app. The [Help page](https://www.csopl.com/help) shows how it all works.
 

@@ -3,12 +3,12 @@ import { Box, Button, Typography } from '@mui/material'
 import { EditIcon } from '~/components/icons'
 import { type GameScore, gameWinner } from '~/lib'
 
-/** The games entered so far, each with a button to fix it. */
+/** The games of a score, each with a button to fix it if they're being entered. */
 export const GameList: React.FC<{
     games: GameScore[]
     weights: [number, number]
     opponent: string
-    onFix: (index: number) => void
+    onFix?: (index: number) => void
 }> = ({ games, weights, opponent, onFix }) => (
     <Box
         component="ol"
@@ -65,15 +65,17 @@ export const GameList: React.FC<{
                             {String(game.player2Score).replace('-', '−')}
                         </Typography>
                     </Box>
-                    <Button
-                        aria-label={`Fix game ${i + 1}`}
-                        startIcon={<EditIcon />}
-                        sx={{ minHeight: 48 }}
-                        variant="outlined"
-                        onClick={() => onFix(i)}
-                    >
-                        Fix
-                    </Button>
+                    {onFix && (
+                        <Button
+                            aria-label={`Fix game ${i + 1}`}
+                            startIcon={<EditIcon />}
+                            sx={{ minHeight: 48 }}
+                            variant="outlined"
+                            onClick={() => onFix(i)}
+                        >
+                            Fix
+                        </Button>
+                    )}
                 </Box>
             )
         })}

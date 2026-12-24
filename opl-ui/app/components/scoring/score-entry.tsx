@@ -53,6 +53,8 @@ interface ScoreEntryProps {
     onSend: (games: GameScore[]) => void
     /** Goes back without sending */
     onLeave: () => void
+    /** Shows the score the opponent sent, to accept it. What's entered here is kept. */
+    onSeeTheirs?: () => void
 }
 
 /**
@@ -69,6 +71,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
     isSending,
     onSend,
     onLeave,
+    onSeeTheirs,
 }) => {
     const [initial] = useState(() => splitDraft(sent ?? loadScoreDraft(matchId), ...weights))
     const [games, setGames] = useState(initial.games)
@@ -220,6 +223,12 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
         </Button>
     )
 
+    const seeTheirs = onSeeTheirs && (
+        <Button size="large" variant="outlined" onClick={onSeeTheirs}>
+            See {opponent}'s Score
+        </Button>
+    )
+
     if (isOver) {
         return (
             <ScoreFrame>
@@ -233,7 +242,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                         {tally.complete
                             ? opponentSent
                                 ? `${opponent} has sent a score too. If they match, it's confirmed.`
-                                : `${opponent} sends their own score. If they match, it's confirmed.`
+                                : `${opponent} can accept your score, or send their own.`
                             : `There's a game too many, or one that isn't finished. The match ends when someone wins ${race}.`}
                     </Typography>
                     <Button
@@ -245,6 +254,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                     >
                         {isSending ? 'Sending...' : 'Send Score'}
                     </Button>
+                    {seeTheirs}
                     {leave}
                 </Stack>
             </ScoreFrame>
@@ -301,7 +311,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
             <Scoreboard
                 flipped={flipped}
                 game={current}
-                note={opponentSent && isFresh ? `${opponent} sent a score. Now enter yours.` : undefined}
+                note={opponentSent && isFresh ? `${opponent} sent a score. Tap Games to see it.` : undefined}
                 opponent={opponent}
                 race={race}
                 weights={weights}
@@ -339,6 +349,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                     <Button size="large" variant="contained" onClick={() => setListOpen(false)}>
                         Back to Game {games.length + 1}
                     </Button>
+                    {seeTheirs}
                     {leave}
                     {!sent && (
                         <Typography align="center" color="text.secondary" variant="body2">

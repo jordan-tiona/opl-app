@@ -8,13 +8,15 @@ import {
     gameInputsToScores,
     type GameScore,
     getWeights,
+    isMatchWeek,
     type Match,
     type Player,
     scoresToGameInputs,
     useSnackbar,
 } from '~/lib'
-import { useMatchScoreSubmission, useSubmitMatchScore } from '~/lib/react-query'
+import { useAcceptScore, useMatchScoreSubmission, useSubmitMatchScore } from '~/lib/react-query'
 
+import { ReceivedScore } from './received-score'
 import { ScoreEntry } from './score-entry'
 import { SentScore } from './sent-score'
 
@@ -24,15 +26,27 @@ interface ScoringPageProps {
     opponent: Player
 }
 
-/** Enters a match's score, or shows what happened to it since. */
+/** Enters a match's score, accepts the opponent's, or shows what happened to it since. */
 export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent }) => {
     const navigate = useNavigate()
     const { showSnackbar } = useSnackbar()
     const submitScore = useSubmitMatchScore()
+    const acceptScore = useAcceptScore()
     const { data: submission, isLoading } = useMatchScoreSubmission(match.match_id)
     const [changing, setChanging] = useState(false)
+    /** Whether the opponent's score is shown, to accept it. Not known until it's loaded. */
+    const [checking, setChecking] = useState<boolean>()
     const weights = getWeights(match, me.player_id)
     const mine = submission?.my_submission
+    const theirs = mine ? null : submission?.opponent_submission
+
+    // Only decided once, so a score that arrives later doesn't replace one being kept at the table
+    if (submission && checking === undefined) {
+        setChecking(!!theirs)
+    }
+
+    const toScores = (gamesJson: string) =>
+        gameInputsToScores(JSON.parse(gamesJson) as GameInput[], me.player_id, ...weights)
 
     if (isLoading) {
         return (
@@ -53,6 +67,16 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
             showSnackbar('Score sent', 'success')
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to send the score', 'error')
+        }
+    }
+
+    const accept = async (submissionId: number) => {
+        try {
+            await acceptScore.mutateAsync({ matchId: match.match_id, submissionId })
+            clearScoreDraft(match.match_id)
+            showSnackbar('Score confirmed', 'success')
+        } catch (err) {
+            showSnackbar(err instanceof Error ? err.message : 'Failed to accept the score', 'error')
         }
     }
 
@@ -80,6 +104,22 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         )
     }
 
+    if (theirs && checking) {
+        return (
+            <ReceivedScore
+                games={toScores(theirs.games_json)}
+                isAccepting={acceptScore.isPending}
+                opponent={opponent.first_name}
+                race={match.race}
+                weights={weights}
+                onAccept={() => accept(theirs.submission_id)}
+                onEnterOwn={
+                    isMatchWeek(match.scheduled_date) ? () => setChecking(false) : undefined
+                }
+            />
+        )
+    }
+
     return (
         <ScoreEntry
             isSending={submitScore.isPending}
@@ -87,15 +127,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
             opponent={opponent.first_name}
             opponentSent={submission?.opponent_submitted ?? false}
             race={match.race}
-            sent={
-                mine
-                    ? gameInputsToScores(
-                          JSON.parse(mine.games_json) as GameInput[],
-                          me.player_id,
-                          ...weights,
-                      )
-                    : undefined
-            }
+            sent={mine ? toScores(mine.games_json) : undefined}
             weights={weights}
             onLeave={() => {
                 if (mine) {
@@ -105,6 +137,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                     navigate('/profile')
                 }
             }}
+            onSeeTheirs={theirs ? () => setChecking(true) : undefined}
             onSend={send}
         />
     )

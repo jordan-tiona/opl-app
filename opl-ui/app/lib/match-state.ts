@@ -127,12 +127,12 @@ export const getMatchState = (
 
             return sentScore
                 ? {
-                      status: { text: `Score sent. Waiting on ${opponent}.`, tone: 'info' },
+                      status: { text: `Score sent. Waiting for ${opponent} to accept it.`, tone: 'info' },
                       action: { label: 'See My Score', opens: 'score', main: true },
                   }
                 : {
-                      status: { text: `${opponent} sent a score. Now enter yours.`, tone: 'info' },
-                      action: { label: 'Start Scoring', opens: 'score', main: true },
+                      status: { text: `${opponent} sent a score for you to accept.`, tone: 'info' },
+                      action: { label: 'Check the Score', opens: 'score', main: true },
                   }
         default:
             return { action: { label: 'Start Scoring', opens: 'score', main: true } }

@@ -52,6 +52,27 @@ export const useResolveDispute = (): UseMutationResult<
     })
 }
 
+/** Agrees to the score the opponent sent, which confirms it. */
+export const useAcceptScore = (): UseMutationResult<
+    ScoreSubmissionResponse,
+    Error,
+    { matchId: number; submissionId: number }
+> => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: ({ matchId, submissionId }) =>
+            api.scoreSubmissions.accept(matchId, submissionId),
+        onSuccess: (response, { matchId }) =>
+            queryClient.setQueryData(queryKeys.scoreSubmission(matchId), response),
+        // Also after an error: the opponent may have changed their score
+        onSettled: (_data, _error, { matchId }) => {
+            queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
+            queryClient.invalidateQueries({ queryKey: ['matches'] })
+        },
+    })
+}
+
 export const useSubmitMatchScore = (): UseMutationResult<ScoreSubmissionResponse, Error, { matchId: number; games: GameInput[] }> => {
     const queryClient = useQueryClient()
 

@@ -91,6 +91,14 @@ describe('match week', () => {
         expect(isAwaitingDues(match({ score_status: 'confirmed', completed: true }))).toBe(false)
     })
 
+    it('never makes a match with a score to accept past due', () => {
+        const waiting = match({ score_status: 'pending' })
+
+        expect(isPastDue(waiting, at(31, 0))).toBe(false)
+        expect(isPastDue({ ...waiting, incompleted: true }, at(31, 0))).toBe(false)
+        expect(getMatchStatus(waiting, at(31, 0)).label).toBe('Score Not Accepted')
+    })
+
     it('shows disputes to the admin, even after the week is over', () => {
         const label = (fields: Partial<Match>, day = 17) => getMatchStatus(match(fields), at(day, 12)).label
 
