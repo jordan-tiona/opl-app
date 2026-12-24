@@ -133,7 +133,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="A chat between two players setting up their match"
-                    height={1040}
+                    height={1240}
                     src="chat"
                     width={780}
                 />
@@ -155,7 +155,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="Keeping score at the table"
-                    height={1990}
+                    height={1688}
                     src="score"
                     width={780}
                 />
@@ -176,7 +176,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="Paying dues by Cash App, Venmo or Zelle"
-                    height={1292}
+                    height={1464}
                     src="pay-dues"
                     width={652}
                 />
@@ -188,7 +188,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="A receipt for paid dues"
-                    height={788}
+                    height={784}
                     src="receipt"
                     width={652}
                 />
@@ -214,9 +214,9 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="Email settings"
-                    height={580}
+                    height={636}
                     src="email-settings"
-                    width={684}
+                    width={780}
                 />
             </Section>
 

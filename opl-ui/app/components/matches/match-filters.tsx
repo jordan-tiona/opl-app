@@ -56,7 +56,9 @@ export const MatchFilters: React.FC<MatchFiltersProps> = ({
                 gap: 1.5,
                 gridTemplateColumns: {
                     xs: 'minmax(0, 1fr)',
-                    md: 'repeat(auto-fit, minmax(190px, 1fr))',
+                    // Wide enough for both dates
+                    md: 'repeat(auto-fit, minmax(235px, 1fr))',
+                    lg: 'minmax(235px, 1.3fr) repeat(4, minmax(0, 1fr))',
                 },
                 mb: { md: 2.5 },
             }}

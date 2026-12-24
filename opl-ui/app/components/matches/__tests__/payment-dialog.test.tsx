@@ -45,7 +45,7 @@ describe('PaymentDialog', () => {
     it('links to the payment apps with the dues filled in', async () => {
         renderDialog()
 
-        expect(await screen.findByRole('link', { name: 'Open CashApp' })).toHaveAttribute(
+        expect(await screen.findByRole('link', { name: 'Open Cash App' })).toHaveAttribute(
             'href',
             'https://cash.app/$LeagueCash/10',
         )
@@ -57,7 +57,7 @@ describe('PaymentDialog', () => {
 
     it('only offers the methods the league takes', async () => {
         renderDialog()
-        await screen.findByRole('tab', { name: 'CashApp' })
+        await screen.findByRole('tab', { name: 'Cash App' })
 
         expect(screen.queryByRole('tab', { name: 'Zelle' })).not.toBeInTheDocument()
     })

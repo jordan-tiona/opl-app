@@ -29,7 +29,7 @@ import {
 import { useMatchPayments, usePaymentMethods, useReportPayment } from '~/lib/react-query'
 
 /** Tab names in the demo, matching the real dialog. */
-const DEMO_NAMES = { cashapp: 'CashApp', venmo: 'Venmo', zelle: 'Zelle' } as const
+const DEMO_NAMES = { cashapp: 'Cash App', venmo: 'Venmo', zelle: 'Zelle' } as const
 
 /** How far a finger has to move sideways to count as a swipe, in pixels. */
 const SWIPE_DISTANCE = 50
@@ -142,10 +142,10 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
         if (cashAppUrl) {
             options.push({
                 key: 'cashapp',
-                name: 'CashApp',
+                name: 'Cash App',
                 url: cashAppUrl,
                 qr: cashAppUrl,
-                caption: `Scan to pay $${dues} via CashApp`,
+                caption: `Scan to pay $${dues} via Cash App`,
             })
         }
 

@@ -121,71 +121,82 @@ export const GameRecorder: React.FC<GameRecorderProps> = ({
                 {onSubmit ? 'Edit Scores' : 'Record Games'}
             </Typography>
 
-            <Stack component="ol" spacing={1.5} sx={{ m: 0, mb: games.length ? 2 : 0, p: 0 }}>
-                {games.map((game, index) => (
-                    <Box
-                        aria-label={`Game ${index + 1}`}
-                        component="li"
-                        key={index}
-                        sx={{ display: 'flex', alignItems: 'center', gap: 1, listStyle: 'none' }}
-                    >
-                        <Typography
-                            aria-hidden
-                            color="text.secondary"
-                            sx={{ width: { xs: 16, sm: 64 }, flexShrink: 0 }}
+            <Box sx={{ display: 'flex', gap: 1, mb: games.length ? 2 : 0 }}>
+                <Stack
+                    component="ol"
+                    spacing={1.5}
+                    sx={{ flexGrow: 1, minWidth: 0, maxWidth: { sm: 480 }, m: 0, p: 0 }}
+                >
+                    {games.map((game, index) => (
+                        <Box
+                            aria-label={`Game ${index + 1}`}
+                            component="li"
+                            key={index}
+                            sx={{ display: 'flex', alignItems: 'center', gap: 1, listStyle: 'none' }}
                         >
-                            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                                Game{' '}
-                            </Box>
-                            {index + 1}
-                        </Typography>
-                        {(
-                            [
-                                ['player1Score', player1, p1Weight],
-                                ['player2Score', player2, p2Weight],
-                            ] as const
-                        ).map(([key, player, weight]) => (
-                            <Autocomplete
-                                autoSelect
-                                disableClearable
-                                freeSolo
-                                key={key}
-                                options={Array.from({ length: weight + 4 }, (_, i) => String(i - 3))}
-                                renderInput={(params) => (
-                                    <TextField
-                                        {...params}
-                                        error={!isValidGame(game) && game[key] > 0}
-                                        inputRef={
-                                            key === 'player1Score' && index === games.length - 1
-                                                ? lastGameRef
-                                                : undefined
+                            <Typography
+                                aria-hidden
+                                color="text.secondary"
+                                sx={{ width: { xs: 16, sm: 64 }, flexShrink: 0 }}
+                            >
+                                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                                    Game{' '}
+                                </Box>
+                                {index + 1}
+                            </Typography>
+                            {(
+                                [
+                                    ['player1Score', player1, p1Weight],
+                                    ['player2Score', player2, p2Weight],
+                                ] as const
+                            ).map(([key, player, weight]) => (
+                                <Autocomplete
+                                    autoSelect
+                                    disableClearable
+                                    freeSolo
+                                    key={key}
+                                    options={Array.from({ length: weight + 4 }, (_, i) => String(i - 3))}
+                                    renderInput={(params) => (
+                                        <TextField
+                                            {...params}
+                                            error={!isValidGame(game) && game[key] > 0}
+                                            inputRef={
+                                                key === 'player1Score' && index === games.length - 1
+                                                    ? lastGameRef
+                                                    : undefined
+                                            }
+                                            label={player.first_name}
+                                        />
+                                    )}
+                                    sx={{ flex: 1, minWidth: 0, maxWidth: 200 }}
+                                    value={String(game[key])}
+                                    onChange={(_, value) => updateScore(index, key, value ?? 0)}
+                                    onInputChange={(_, value, reason) => {
+                                        if (reason === 'input') {
+                                            updateScore(index, key, value)
                                         }
-                                        label={player.first_name}
-                                    />
-                                )}
-                                sx={{ flex: 1, minWidth: 0, maxWidth: 200 }}
-                                value={String(game[key])}
-                                onChange={(_, value) => updateScore(index, key, value ?? 0)}
-                                onInputChange={(_, value, reason) => {
-                                    if (reason === 'input') {
-                                        updateScore(index, key, value)
-                                    }
-                                }}
-                            />
-                        ))}
-                        <IconButton
-                            aria-label={`Remove game ${index + 1}`}
-                            color="error"
-                            sx={{ width: 44, height: 44 }}
-                            // Skipped, so that Tab goes from one score to the next
-                            tabIndex={-1}
-                            onClick={() => removeGame(index)}
-                        >
-                            <DeleteIcon />
-                        </IconButton>
-                    </Box>
-                ))}
-            </Stack>
+                                    }}
+                                />
+                            ))}
+                        </Box>
+                    ))}
+                </Stack>
+                {/* After every score, so that Tab goes from one score to the next */}
+                <Stack spacing={1.5}>
+                    {games.map((_, index) => (
+                        <Box key={index} sx={{ display: 'grid', placeItems: 'center', height: 56 }}>
+                            <IconButton
+                                aria-label={`Remove game ${index + 1}`}
+                                color="error"
+                                sx={{ width: 44, height: 44 }}
+                                onClick={() => removeGame(index)}
+                            >
+                                <DeleteIcon />
+                            </IconButton>
+                        </Box>
+                    ))}
+                </Stack>
+            </Box>
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, '& > *': { minHeight: 48 } }}>
                 <Button startIcon={<AddIcon />} variant="outlined" onClick={addGame}>
