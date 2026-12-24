@@ -37,6 +37,34 @@ test.describe('signed out', () => {
         })
     }
 
+    test('says when a page is missing, with a way out', async ({ page, pageErrors }) => {
+        await page.goto('/no-such-page')
+        await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+        expect(pageErrors.splice(0)).toEqual([expect.stringContaining('404')])
+        await page.getByRole('link', { name: 'Go to the League Site' }).click()
+        await expect(
+            page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
+        ).toBeVisible()
+    })
+
+    for (const path of ['/about', '/help']) {
+        test(`links to every section of ${path}`, async ({ page }) => {
+            await page.goto(path)
+            const links = page.getByRole('navigation', { name: 'On this page' }).getByRole('link')
+
+            for (const link of await links.all()) {
+                const id = (await link.getAttribute('href'))!
+
+                await expect(page.locator(id).getByRole('heading', { level: 2 })).toHaveText(
+                    (await link.textContent())!,
+                )
+            }
+
+            await links.last().click()
+            await expect(page.locator((await links.last().getAttribute('href'))!)).toBeInViewport()
+        })
+    }
+
     // The print page is outside the signed-in layout, so it checks for itself. Signed-out
     // visitors go to /login, which passes them on to the home page and its sign-in button.
     for (const path of [...signedInPaths, '/matches/print?match_id=1']) {

@@ -1,6 +1,7 @@
-import { Alert, Button, CircularProgress, Container, Paper, Typography } from '@mui/material'
+import { Alert, Button, Card, CircularProgress, Typography } from '@mui/material'
 import { useSearchParams } from 'react-router'
 
+import { ReadingPage } from '~/components/common'
 import { type EmailPreference, pageMeta } from '~/lib'
 import { useEmailPreference, useSetEmailPreference } from '~/lib/react-query'
 
@@ -47,6 +48,7 @@ const UnsubscribePage: React.FC = () => {
                 </Typography>
                 <Button
                     disabled={setPreference.isPending}
+                    size="large"
                     variant={preference.subscribed ? 'contained' : 'outlined'}
                     onClick={() => setPreference.mutate(!preference.subscribed)}
                 >
@@ -62,17 +64,9 @@ const UnsubscribePage: React.FC = () => {
     }
 
     return (
-        <Container maxWidth="sm" sx={{ py: { xs: 4, md: 6 } }}>
-            <Typography
-                gutterBottom
-                component="h1"
-                sx={{ fontSize: { xs: '1.75rem', md: '2.5rem' } }}
-                variant="h3"
-            >
-                Email Settings
-            </Typography>
-            <Paper sx={{ p: 4 }}>{renderContent()}</Paper>
-        </Container>
+        <ReadingPage title="Email Settings">
+            <Card sx={{ mt: 2, p: { xs: 2, md: 3 }, borderRadius: 5.5 }}>{renderContent()}</Card>
+        </ReadingPage>
     )
 }
 
