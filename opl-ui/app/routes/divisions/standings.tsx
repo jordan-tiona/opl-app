@@ -13,7 +13,6 @@ import {
 import { useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { MOBILE_BAR_HEIGHT } from '~/components/layout'
 import { PastStandings, StandingsTable, type StandingsRow } from '~/components/standings'
 import { getCurrentSession, getPastSessions, type Player, type PlayerScore, useAuth } from '~/lib'
 import {
@@ -203,8 +202,8 @@ const CurrentStandings: React.FC = () => {
     )
     const showSessionNav = user?.is_admin && adminCombos.length > 1
 
-    // On a phone the top bar and the division chips both stay on screen, so land the division
-    // just below them rather than underneath
+    // The division chips stay on screen, so land the division just below them rather than
+    // underneath
     const scrollToCombo = (key: string) => {
         const section = sectionRefs.current.get(key as unknown as number)
 
@@ -212,7 +211,7 @@ const CurrentStandings: React.FC = () => {
             return
         }
 
-        const covered = (isMobile ? MOBILE_BAR_HEIGHT : 0) + (navRef.current?.offsetHeight ?? 0)
+        const covered = navRef.current?.offsetHeight ?? 0
         const top = window.scrollY + section.getBoundingClientRect().top - covered - 8
 
         window.scrollTo({ top, behavior: 'smooth' })
@@ -229,7 +228,7 @@ const CurrentStandings: React.FC = () => {
                         gap: 1,
                         mb: 3,
                         position: 'sticky',
-                        top: { xs: MOBILE_BAR_HEIGHT, md: 0 },
+                        top: 0,
                         zIndex: 10,
                         bgcolor: 'background.default',
                         py: 1,

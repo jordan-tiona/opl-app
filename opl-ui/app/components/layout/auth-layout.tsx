@@ -1,29 +1,17 @@
-import { Menu as MenuIcon } from '@mui/icons-material'
-import {
-    Alert,
-    AppBar,
-    Box,
-    CircularProgress,
-    IconButton,
-    Toolbar,
-    Typography,
-    useMediaQuery,
-    useTheme,
-} from '@mui/material'
+import { Alert, Avatar, Box, CircularProgress, IconButton, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { DEMO_MODE, isAdminPath, saveReturnPath, useAuth } from '~/lib'
 
+import { BottomTabs } from './bottom-tabs'
+import { MoreSheet } from './more-sheet'
 import { RulesDialog } from './rules-dialog'
-import { MOBILE_BAR_HEIGHT, Sidebar } from './sidebar'
-
+import { Sidebar } from './sidebar'
 
 export const AuthLayout: React.FC = () => {
-    const [sidebarOpen, setSidebarOpen] = useState(false)
+    const [moreOpen, setMoreOpen] = useState(false)
     const { user, loading } = useAuth()
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const location = useLocation()
 
     useEffect(() => {
@@ -69,35 +57,50 @@ export const AuthLayout: React.FC = () => {
     }
 
     return (
-        <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-            <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        <Box sx={{ display: 'flex' }}>
+            <Sidebar />
 
-            <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                {isMobile && (
-                    <AppBar
-                        color="default"
-                        elevation={1}
-                        position="sticky"
-                        sx={{ bgcolor: 'background.nav' }}
-                    >
-                        <Toolbar sx={{ minHeight: MOBILE_BAR_HEIGHT }} variant="dense">
-                            <IconButton
-                                aria-label="Open menu"
-                                edge="start"
-                                sx={{ mr: 1 }}
-                                onClick={() => setSidebarOpen(true)}
-                            >
-                                <MenuIcon />
-                            </IconButton>
-                            <Box
-                                alt="CSOPL"
-                                component="img"
-                                src="/img/csopl-logo-transparent.svg"
-                                sx={{ height: 36 }}
+            <Box
+                sx={{
+                    flexGrow: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    minWidth: 0,
+                    minHeight: '100dvh',
+                }}
+            >
+                <Box
+                    component="header"
+                    sx={{
+                        display: { xs: 'flex', md: 'none' },
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        minHeight: 56,
+                        px: 2,
+                        pt: 1,
+                    }}
+                >
+                    <Box
+                        alt="CSOPL"
+                        component="img"
+                        src="/img/csopl-logo-transparent.svg"
+                        sx={{ height: 40 }}
+                    />
+                    {/* Admins have a More tab for this */}
+                    {!user.is_admin && (
+                        <IconButton
+                            aria-haspopup="dialog"
+                            aria-label="Account and more"
+                            edge="end"
+                            onClick={() => setMoreOpen(true)}
+                        >
+                            <Avatar
+                                src={user.picture ?? undefined}
+                                sx={{ width: 40, height: 40 }}
                             />
-                        </Toolbar>
-                    </AppBar>
-                )}
+                        </IconButton>
+                    )}
+                </Box>
 
                 {DEMO_MODE && (
                     <Alert severity="info" sx={{ borderRadius: 0 }}>
@@ -105,17 +108,11 @@ export const AuthLayout: React.FC = () => {
                     </Alert>
                 )}
 
-                <Box
-                    component="main"
-                    sx={{
-                        flexGrow: 1,
-                        p: 3,
-                        bgcolor: 'background.default',
-                        minHeight: isMobile ? 'auto' : '100vh',
-                    }}
-                >
+                <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, md: 3 } }}>
                     <Outlet />
                 </Box>
+                <BottomTabs onMore={() => setMoreOpen(true)} />
+                <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
                 <RulesDialog />
             </Box>
         </Box>

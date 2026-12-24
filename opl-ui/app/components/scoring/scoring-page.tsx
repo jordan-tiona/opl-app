@@ -23,7 +23,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { DRAWER_WIDTH } from '~/components/layout'
+import { SIDEBAR_WIDTH } from '~/components/layout'
 import {
     clearScoreDraft,
     DISPUTE_RULES,
@@ -388,8 +388,8 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                 <Box
                     sx={{
                         position: 'fixed',
-                        bottom: { xs: 0, md: 16 },
-                        left: { xs: 0, md: DRAWER_WIDTH + 16 },
+                        bottom: { xs: 'var(--bottom-tabs-height, 0px)', md: 16 },
+                        left: { xs: 0, md: SIDEBAR_WIDTH + 16 },
                         right: { xs: 0, md: 16 },
                         bgcolor: 'background.paper',
                         borderTop: { xs: 1, md: 0 },
