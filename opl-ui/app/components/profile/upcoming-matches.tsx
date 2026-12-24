@@ -43,7 +43,6 @@ import {
     type Session,
 } from '~/lib'
 import { useMatchChats } from '~/lib/react-query'
-import { lightBlue } from '~/theme'
 
 /** A couple of pixels bigger than MUI's small icons, so they're easier to tap. */
 const ICON_SIZE = 22
@@ -259,7 +258,7 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
                                             vs. {opponentName} ({currentOppRating})
                                         </Typography>
                                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                            <Typography sx={{ color: lightBlue }} variant="body1">
+                                            <Typography color="text.secondary" variant="body1">
                                                 Weight: {weight}
                                             </Typography>
                                             {renderIcons(match)}

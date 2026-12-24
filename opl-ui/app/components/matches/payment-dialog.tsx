@@ -25,7 +25,6 @@ import {
     useSnackbar,
 } from '~/lib'
 import { useMatchPayments, usePaymentMethods, useReportPayment } from '~/lib/react-query'
-import { lightBlue } from '~/theme'
 
 /** Tab names in the demo, matching the real dialog. */
 const DEMO_NAMES = { cashapp: 'CashApp', venmo: 'Venmo', zelle: 'Zelle' } as const
@@ -231,7 +230,6 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                     <>
                         <Tabs
                             aria-label="Payment method"
-                            sx={{ '& .MuiTabs-indicator': { bgcolor: lightBlue } }}
                             textColor="inherit"
                             value={selected.key}
                             variant="fullWidth"

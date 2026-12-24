@@ -129,23 +129,26 @@ export const ErrorBoundary: React.FC<Route.ErrorBoundaryProps> = ({
     }
 
     return (
-        <main style={{ padding: '2rem', textAlign: 'center' }}>
-            <h1>{message}</h1>
-            <p>{details}</p>
-            {stack && (
-                <pre
-                    style={{
-                        width: '100%',
-                        padding: '1rem',
-                        overflow: 'auto',
-                        background: '#f5f5f5',
-                        textAlign: 'left',
-                    }}
-                >
-                    <code>{stack}</code>
-                </pre>
-            )}
-        </main>
+        <ThemeProvider theme={theme}>
+            <CssBaseline />
+            <main style={{ padding: '2rem', textAlign: 'center' }}>
+                <h1>{message}</h1>
+                <p>{details}</p>
+                {stack && (
+                    <pre
+                        style={{
+                            width: '100%',
+                            padding: '1rem',
+                            overflow: 'auto',
+                            background: theme.palette.background.paper,
+                            textAlign: 'left',
+                        }}
+                    >
+                        <code>{stack}</code>
+                    </pre>
+                )}
+            </main>
+        </ThemeProvider>
     )
 }
 

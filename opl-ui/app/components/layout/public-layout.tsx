@@ -292,7 +292,7 @@ export const PublicLayout: React.FC = () => {
                 color="default"
                 elevation={1}
                 position="sticky"
-                sx={{ bgcolor: 'primary.main' }}
+                sx={{ bgcolor: 'background.nav' }}
             >
                 <Toolbar>
                     {isMobile && (
@@ -320,7 +320,7 @@ export const PublicLayout: React.FC = () => {
                                     sx={{
                                         color:
                                             location.pathname === item.path
-                                                ? 'primary.light'
+                                                ? 'primary.main'
                                                 : 'inherit',
                                     }}
                                     onClick={() => navigate(item.path)}

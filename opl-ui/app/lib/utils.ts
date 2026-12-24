@@ -95,7 +95,7 @@ export const isPastDue = (match: Match, now = new Date()): boolean =>
 
 interface MatchStatus {
     label: string
-    color: 'default' | 'primary' | 'info' | 'success' | 'warning' | 'error'
+    color: 'default' | 'info' | 'success' | 'warning' | 'error'
 }
 
 /** How an admin sees the match in lists. */
@@ -114,7 +114,7 @@ export const getMatchStatus = (match: Match, now = new Date()): MatchStatus => {
 
     if (isAwaitingDues(match)) {return { label: 'Awaiting Dues', color: 'info' }}
 
-    return { label: 'Scheduled', color: 'primary' }
+    return { label: 'Scheduled', color: 'default' }
 }
 
 /** The active session being played now: the latest one to have started, else the next one. */

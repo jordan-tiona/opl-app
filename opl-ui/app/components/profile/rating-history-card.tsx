@@ -28,7 +28,7 @@ export const RatingHistoryCard: React.FC<RatingHistoryCardProps> = ({ ratingHist
                             {
                                 dataKey: 'rating',
                                 label: 'Rating',
-                                color: '#64b5f6',
+                                color: theme.palette.primary.main,
                                 showMark: false,
                                 curve: 'linear',
                             },

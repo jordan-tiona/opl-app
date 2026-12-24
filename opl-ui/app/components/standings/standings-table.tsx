@@ -15,23 +15,10 @@ import {
     TableRow,
     Typography,
 } from '@mui/material'
-import { amber, brown, grey } from '@mui/material/colors'
 import { Link as RouterLink } from 'react-router'
 
 import { useSessionForfeits } from '~/lib/react-query'
-
-const getRankColor = (rank: number) => {
-    switch (rank) {
-        case 1:
-            return { bgcolor: amber[600], color: '#000' } // Gold
-        case 2:
-            return { bgcolor: grey[300], color: '#000' } // Silver
-        case 3:
-            return { bgcolor: brown[500], color: '#fff' } // Bronze
-        default:
-            return undefined
-    }
-}
+import { medalColors } from '~/theme'
 
 export interface StandingsRow {
     player_id: number
@@ -48,15 +35,13 @@ const formatRecord = ({ wins, losses, byes }: StandingsRow['stats']): string =>
     `${wins}-${losses}` + (byes ? `, ${byes} ${byes === 1 ? 'bye' : 'byes'}` : '')
 
 const RankChip: React.FC<{ rank: number }> = ({ rank }) => {
-    const rankColor = getRankColor(rank)
-
     if (rank <= 3) {
         return (
             <Chip
                 icon={rank === 1 ? <EmojiEventsIcon /> : undefined}
                 label={rank}
                 size="small"
-                sx={rankColor}
+                sx={{ ...medalColors[rank - 1], '& .MuiChip-icon': { color: 'inherit' } }}
             />
         )
     }

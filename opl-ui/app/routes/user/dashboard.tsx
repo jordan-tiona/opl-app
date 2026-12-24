@@ -98,10 +98,9 @@ interface StatCardProps {
     title: string
     value: string | number
     icon: React.ReactNode
-    color: string
 }
 
-const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color }: StatCardProps) => {
+const StatCard: React.FC<StatCardProps> = ({ title, value, icon }: StatCardProps) => {
     return (
         <Card>
             <CardContent>
@@ -118,7 +117,8 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color }: StatCa
                     </Box>
                     <Box
                         sx={{
-                            bgcolor: color,
+                            bgcolor: 'background.raised',
+                            color: 'primary.main',
                             borderRadius: 2,
                             p: 1.5,
                             display: 'flex',
@@ -160,32 +160,28 @@ export const Dashboard: React.FC = () => {
             <Grid container spacing={3} sx={{ mt: 2 }}>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                     <StatCard
-                        color="#1976d2"
-                        icon={<PeopleIcon sx={{ color: 'white' }} />}
+                        icon={<PeopleIcon />}
                         title="Total Players"
                         value={isLoading ? '...' : totalPlayers}
                     />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                     <StatCard
-                        color="#9c27b0"
-                        icon={<SportsIcon sx={{ color: 'white' }} />}
+                        icon={<SportsIcon />}
                         title="Games Played"
                         value={isLoading ? '...' : totalGames}
                     />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                     <StatCard
-                        color="#ed6c02"
-                        icon={<EmojiEventsIcon sx={{ color: 'white' }} />}
+                        icon={<EmojiEventsIcon />}
                         title="Top Rating"
                         value={isLoading ? '...' : topRating}
                     />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                     <StatCard
-                        color="#2e7d32"
-                        icon={<TrendingUpIcon sx={{ color: 'white' }} />}
+                        icon={<TrendingUpIcon />}
                         title="Average Rating"
                         value={isLoading ? '...' : avgRating}
                     />
@@ -235,7 +231,8 @@ export const Dashboard: React.FC = () => {
                                         sx={{
                                             textAlign: 'left',
                                             p: 1,
-                                            borderBottom: '1px solid #eee',
+                                            borderBottom: 1,
+                                            borderColor: 'divider',
                                         }}
                                     >
                                         Rank
@@ -245,7 +242,8 @@ export const Dashboard: React.FC = () => {
                                         sx={{
                                             textAlign: 'left',
                                             p: 1,
-                                            borderBottom: '1px solid #eee',
+                                            borderBottom: 1,
+                                            borderColor: 'divider',
                                         }}
                                     >
                                         Player
@@ -255,7 +253,8 @@ export const Dashboard: React.FC = () => {
                                         sx={{
                                             textAlign: 'right',
                                             p: 1,
-                                            borderBottom: '1px solid #eee',
+                                            borderBottom: 1,
+                                            borderColor: 'divider',
                                         }}
                                     >
                                         Rating
@@ -265,7 +264,8 @@ export const Dashboard: React.FC = () => {
                                         sx={{
                                             textAlign: 'right',
                                             p: 1,
-                                            borderBottom: '1px solid #eee',
+                                            borderBottom: 1,
+                                            borderColor: 'divider',
                                         }}
                                     >
                                         Games
@@ -280,13 +280,13 @@ export const Dashboard: React.FC = () => {
                                         <Box component="tr" key={player.player_id}>
                                             <Box
                                                 component="td"
-                                                sx={{ p: 1, borderBottom: '1px solid #eee' }}
+                                                sx={{ p: 1, borderBottom: 1, borderColor: 'divider' }}
                                             >
                                                 {index + 1}
                                             </Box>
                                             <Box
                                                 component="td"
-                                                sx={{ p: 1, borderBottom: '1px solid #eee' }}
+                                                sx={{ p: 1, borderBottom: 1, borderColor: 'divider' }}
                                             >
                                                 {player.first_name} {player.last_name}
                                             </Box>
@@ -295,7 +295,8 @@ export const Dashboard: React.FC = () => {
                                                 sx={{
                                                     textAlign: 'right',
                                                     p: 1,
-                                                    borderBottom: '1px solid #eee',
+                                                    borderBottom: 1,
+                                                    borderColor: 'divider',
                                                 }}
                                             >
                                                 {player.rating}
@@ -305,7 +306,8 @@ export const Dashboard: React.FC = () => {
                                                 sx={{
                                                     textAlign: 'right',
                                                     p: 1,
-                                                    borderBottom: '1px solid #eee',
+                                                    borderBottom: 1,
+                                                    borderColor: 'divider',
                                                 }}
                                             >
                                                 {player.games_played}
