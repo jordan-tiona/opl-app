@@ -15,6 +15,7 @@ from sqlmodel import Session, select
 from models import Match, MatchScoreSubmission, Player
 from models import Session as LeagueSession
 from services.conduct import Outbox, bye_if_out, full_name, give_strike, post_message
+from services.plain_text import plain
 from services.scoring import match_week_bounds
 
 
@@ -123,7 +124,7 @@ def settle_mismatch(
             )
             ended = league_session is not None and not league_session.active
             bye_note = (
-                f' It counts as a bye for {full_name(has_bye)}, because their opponent has '
+                f' It counts as a bye for {plain(full_name(has_bye))}, because their opponent has '
                 'forfeited the rest of the session.'
                 if has_bye
                 else ''
@@ -139,7 +140,7 @@ def settle_mismatch(
             outbox.email_admins(
                 session,
                 f'Match voided: {full_name(player1)} vs {full_name(player2)} - CSOPL',
-                f'{full_name(player1)} and {full_name(player2)} disagreed on who won game '
+                f'{plain(full_name(player1))} and {plain(full_name(player2))} disagreed on who won game '
                 f'{i + 1} of match #{match.match_id}, the week of {week}. It was voided and they '
                 f'each got a strike.{bye_note}\n\nTo overturn it, '
                 + (

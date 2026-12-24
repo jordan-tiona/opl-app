@@ -17,6 +17,8 @@ import { useEffect, useRef, useState } from 'react'
 import { formatMatchWeek, getMatchWeek, useAuth, useSnackbar } from '~/lib'
 import { useMarkMatchChatRead, useMatchChat, useSendMatchMessage } from '~/lib/react-query'
 
+import { MessageText } from './'
+
 const MAX_LENGTH = 1000 // same limit as the API
 
 interface MatchChatDialogProps {
@@ -128,7 +130,7 @@ export const MatchChatDialog: React.FC<MatchChatDialogProps> = ({ matchId, onClo
                                     overflowWrap: 'anywhere',
                                 }}
                             >
-                                {message.body}
+                                <MessageText text={message.body} />
                             </Box>
                             <Typography
                                 color="text.secondary"

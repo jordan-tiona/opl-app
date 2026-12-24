@@ -6,6 +6,7 @@ from models import Player, PlayerRecord, User
 from services.auth import get_current_user, require_admin
 from services.conduct import leave_league, player_record
 from services.database import get_session
+from services.plain_text import looks_like_a_link
 from services.scoring import refresh_upcoming_matches
 
 router = APIRouter(
@@ -77,8 +78,19 @@ def get_player(player_id: int, session: Session = Depends(get_session), user: Us
     return hide_contact_info(player, user)
 
 
+def refuse_links_in_name(*names: str | None) -> None:
+    """Names go into emails to other people, so they can't be used to send a link."""
+    if any(name and looks_like_a_link(name) for name in names):
+        raise HTTPException(
+            status_code=400,
+            detail="Names can't include web addresses. "
+            "In a name like St. John, add a space after the period.",
+        )
+
+
 @router.post("/", response_model=Player)
 def create_player(player: Player, session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
+    refuse_links_in_name(player.first_name, player.last_name)
     player.email = normalize_email(player.email)
     login = find_login(session, player.email)
     session.add(player)
@@ -135,6 +147,14 @@ def update_player(player_id: int, player: Player, session: Session = Depends(get
         for key, value in player.model_dump(exclude={"player_id", "deleted"}, exclude_unset=True).items()
         if not allowed_fields or key in allowed_fields
     }
+    # Only what changed, so that a name saved before this can't block other edits
+    refuse_links_in_name(
+        *(
+            changes[key]
+            for key in ("first_name", "last_name")
+            if key in changes and changes[key] != getattr(db_player, key)
+        )
+    )
     if "email" in changes:
         changes["email"] = normalize_email(changes["email"])
         has_login = session.exec(select(User).where(User.player_id == player_id)).first()

@@ -1,15 +1,31 @@
-from html import escape
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, EmailStr, StringConstraints
+from pydantic import AfterValidator, BaseModel, EmailStr, StringConstraints
+from pydantic_core import PydanticCustomError
 
 from services.email_service import send_email
+from services.plain_text import looks_like_a_link, plain
 from services.recaptcha import verify_recaptcha
 
 router = APIRouter(prefix="/join", tags=["join"])
 
-ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+def _refuse_links(value: str) -> str:
+    if looks_like_a_link(value):
+        raise PydanticCustomError(
+            "link",
+            "Names and phone numbers can't include web addresses. "
+            "In a name like St. John, add a space after the period.",
+        )
+    return value
+
+
+ShortText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    AfterValidator(_refuse_links),
+]
 
 
 class JoinRequest(BaseModel):
@@ -26,9 +42,9 @@ async def submit_join_request(data: JoinRequest):
 
     body = f"""# New CSOPL Join Request
 
-- **Name:** {escape(data.name)}
-- **Google Email:** {escape(data.email)}
-- **Phone:** {escape(data.phone)}
+- **Name:** {plain(data.name)}
+- **Google Email:** {plain(data.email)}
+- **Phone:** {plain(data.phone)}
 """
     await send_email(["joincsopl@csopl.com"], "New Join Request - CSOPL", body)
     return {"message": "Your request has been submitted successfully."}

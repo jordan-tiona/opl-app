@@ -31,6 +31,7 @@ import { useNavigate } from 'react-router'
 import { PaymentDialog } from '~/components/matches'
 import { MatchChatDialog } from '~/components/messages'
 import {
+    formatMatchDate,
     getMatchIcons,
     getWeights,
     type Match,
@@ -236,10 +237,7 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
                     const isPlayer1 = match.player1_id === player.player_id
                     const opponentId = isPlayer1 ? match.player2_id : match.player1_id
                     const oppRating = isPlayer1 ? match.player2_rating : match.player1_rating
-                    const date = new Date(match.scheduled_date)
-                    const formattedDate = match.is_weekly
-                        ? `Week of ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
-                        : `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
+                    const formattedDate = formatMatchDate(match)
                     const opponentName = getPlayerName(opponentId)
                     const currentOppRating = players?.find((p) => p.player_id === opponentId)?.rating ?? oppRating ?? 0
                     const [myWeight, oppWeight] = getWeights(match, player.player_id)
@@ -294,10 +292,7 @@ export const UpcomingMatches: React.FC<UpcomingMatchesProps> = ({
                             const isPlayer1 = match.player1_id === player.player_id
                             const opponentId = isPlayer1 ? match.player2_id : match.player1_id
                             const oppRating = isPlayer1 ? match.player2_rating : match.player1_rating
-                            const date = new Date(match.scheduled_date)
-                            const formattedDate = match.is_weekly
-                                ? `Week of ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
-                                : `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} at ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
+                            const formattedDate = formatMatchDate(match)
                             const opponentName = getPlayerName(opponentId)
                             const currentOppRating = players?.find((p) => p.player_id === opponentId)?.rating ?? oppRating ?? 0
                             const [myWeight, oppWeight] = getWeights(match, player.player_id)

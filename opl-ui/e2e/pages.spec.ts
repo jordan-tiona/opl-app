@@ -173,6 +173,20 @@ test.describe('player on a phone', () => {
         await dialog.getByRole('button', { name: 'Send' }).click()
         await expect(dialog.getByText(text)).toBeVisible()
         await expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+
+        // Links to other sites come with a warning
+        const url = `https://pool-hall.example/tables?t=${Date.now()}`
+
+        await dialog.getByRole('textbox', { name: 'Message' }).fill(`Here? ${url}`)
+        await dialog.getByRole('button', { name: 'Send' }).click()
+        await dialog.getByRole('button', { name: url }).click()
+        const warning = page.getByRole('dialog', { name: 'Open an external site?' })
+
+        await expect(warning).toContainText('This link goes to pool-hall.example')
+        await expect(warning.getByRole('link', { name: 'Open site' })).toHaveAttribute('href', url)
+        await warning.getByRole('button', { name: 'Cancel' }).click()
+        await expect(warning).toBeHidden()
+        await expect(dialog.getByRole('button', { name: url })).toBeVisible()
     })
 })
 
@@ -224,6 +238,86 @@ test.describe('admin', () => {
             await page.goto(path)
             await expect(page.getByText(name).first()).toBeVisible()
         }
+    })
+
+    test('saves a division after a refused name is corrected', async ({
+        page,
+        pageErrors,
+        request,
+    }) => {
+        const [players, divisions] = await Promise.all([
+            apiGet<Player[]>(request, admin(), '/players/'),
+            apiGet<Division[]>(request, admin(), '/divisions/'),
+        ])
+        const { player_id: id, last_name: lastName } = players[0]
+        const own = () => apiGet<Division[]>(request, admin(), `/players/${id}/divisions/`)
+        const before = (await own()).map((d) => d.division_id)
+        const division = divisions.find((d) => !before.includes(d.division_id))!
+        const chip = page.locator('.MuiChip-root').filter({ hasText: division.name })
+        const save = page.getByRole('button', { name: 'Save' })
+        const edit = page.getByRole('button', { name: 'Edit player' })
+
+        await page.goto(`/players/${id}`)
+        await edit.click()
+        await page.getByLabel('Last Name').fill('St.John')
+        await page.getByRole('button', { name: 'Add to a division' }).click()
+        await page.locator('main').getByRole('combobox').click()
+        await page.getByRole('option', { name: division.name, exact: true }).click()
+        await save.click()
+        await expect(page.getByText(/Names can't include web addresses/)).toBeVisible()
+        await expect(chip).toHaveCount(1)
+        expect(await own()).toHaveLength(before.length)
+        // The browser logs the refusal
+        expect(pageErrors.splice(0)).toEqual([expect.stringContaining('400')])
+
+        await page.getByLabel('Last Name').fill(lastName)
+        await save.click()
+        await expect(edit).toBeVisible()
+        await expect(chip).toHaveCount(1)
+        expect(await own()).toHaveLength(before.length + 1)
+
+        // Back to how it was, for the other tests
+        await edit.click()
+        await chip.locator('svg').click()
+        await save.click()
+        await expect(edit).toBeVisible()
+        await expect(chip).toHaveCount(0)
+        expect(await own()).toHaveLength(before.length)
+    })
+
+    test('sends nothing for division changes that were taken back', async ({ page, request }) => {
+        const [players, divisions] = await Promise.all([
+            apiGet<Player[]>(request, admin(), '/players/'),
+            apiGet<Division[]>(request, admin(), '/divisions/'),
+        ])
+        const id = players[0].player_id
+        const own = await apiGet<Division[]>(request, admin(), `/players/${id}/divisions/`)
+        const other = divisions.find((d) => !own.some((o) => o.division_id === d.division_id))!
+        const chip = (name: string) => page.locator('.MuiChip-root').filter({ hasText: name })
+        const add = async (name: string) => {
+            await page.getByRole('button', { name: 'Add to a division' }).click()
+            await page.locator('main').getByRole('combobox').click()
+            await page.getByRole('option', { name, exact: true }).click()
+        }
+        const changes: string[] = []
+
+        page.on('request', (r) => {
+            if (/\/divisions\/.*\/players\//.test(r.url()) && /POST|DELETE/.test(r.method())) {
+                changes.push(`${r.method()} ${r.url()}`)
+            }
+        })
+        await page.goto(`/players/${id}`)
+        await page.getByRole('button', { name: 'Edit player' }).click()
+        await add(other.name)
+        await chip(other.name).locator('svg').click()
+        await expect(chip(other.name)).toHaveCount(0)
+        await chip(own[0].name).locator('svg').click()
+        await expect(chip(own[0].name)).toHaveCount(0)
+        await add(own[0].name)
+        await expect(chip(own[0].name)).toHaveCount(1)
+        await page.getByRole('button', { name: 'Save' }).click()
+        await expect(page.getByRole('button', { name: 'Edit player' })).toBeVisible()
+        expect(changes).toEqual([])
     })
 
     test("shows a division's recent matches and links to the rest", async ({ page, request }) => {

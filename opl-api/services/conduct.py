@@ -26,6 +26,7 @@ from models import (
 )
 from models import Session as LeagueSession
 from services.email_service import UI_URL, player_emails_enabled, send_email
+from services.plain_text import plain
 from services.scoring import (
     LEAGUE_TZ,
     league_now,
@@ -125,7 +126,7 @@ def give_strike(
 def _warn(session: Session, player: Player, strike: Strike, outbox: Outbox) -> None:
     subject = 'Warning: you have two strikes'
     body = (
-        f'Hi {player.first_name},\n\n'
+        f'Hi {plain(player.first_name)},\n\n'
         f'You now have two strikes. The latest was for: {strike.reason}.\n\n'
         'Strikes last six months. A third strike while these are active means forfeiting the '
         'rest of the session, and with it your place in the end of session tournament.\n\n'
@@ -176,9 +177,9 @@ def forfeit_session(
         outbox.email_admins(
             session,
             f'{full_name(player)} got a third strike - CSOPL',
-            f'{full_name(player)} got a third strike ({strike.reason if strike else "no strike"}) '
-            f'after {session_name} ended, so they have not forfeited it. Whether they can play in '
-            'its tournament is up to you.',
+            f'{plain(full_name(player))} got a third strike '
+            f'({strike.reason if strike else "no strike"}) after {session_name} ended, so they have '
+            'not forfeited it. Whether they can play in its tournament is up to you.',
         )
         return None
 
@@ -214,7 +215,7 @@ def forfeit_session(
 
     subject = f'You have forfeited the rest of {session_name}'
     body = (
-        f'Hi {player.first_name},\n\n'
+        f'Hi {plain(player.first_name)},\n\n'
         f'That is your third strike in six months, so you have forfeited the rest of '
         f'{session_name}. Your remaining matches are byes for your opponents, and you are no '
         'longer eligible for the end of session tournament.\n\n'
@@ -227,14 +228,14 @@ def forfeit_session(
         post_message(
             session,
             f'{full_name(player)} has left {session_name}',
-            f'{full_name(player)} has forfeited the rest of {session_name}. Your remaining '
+            f'{plain(full_name(player))} has forfeited the rest of {session_name}. Your remaining '
             f'matches against them are now byes, which count for your average points per match.',
             opponents,
         )
     outbox.email_admins(
         session,
         f'{full_name(player)} forfeited {session_name} - CSOPL',
-        f'{full_name(player)} got a third strike ({strike.reason if strike else "no strike"}) '
+        f'{plain(full_name(player))} got a third strike ({strike.reason if strike else "no strike"}) '
         f'and has forfeited the rest of {session_name}. {len(opponents)} match(es) became byes '
         f'for their opponents.\n\nRemoving one of their strikes puts them back in the session.',
     )
@@ -285,7 +286,7 @@ def leave_league(session: Session, player: Player) -> None:
         post_message(
             session,
             f'{full_name(player)} has left the league',
-            f'{full_name(player)} has left the league. Your remaining matches against them are '
+            f'{plain(full_name(player))} has left the league. Your remaining matches against them are '
             'now byes, which count for your average points per match.',
             opponents,
         )

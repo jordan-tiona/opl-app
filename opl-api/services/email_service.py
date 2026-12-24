@@ -5,6 +5,7 @@ import markdown
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
 from services.email_preferences import EmailKind, create_token
+from services.plain_text import break_links, plain, split_links
 
 conf = ConnectionConfig(
     MAIL_USERNAME=os.environ.get('CSOPL_SMTP_USER', 'noreply@csopl.com'),
@@ -97,11 +98,11 @@ async def send_match_reminder(
     """Tell a player who they play, the opponent's rating and the weight of the match."""
     body = f"""# Match Reminder
 
-Hi {escape(player_name)},
+Hi {plain(player_name)},
 
 You have a match {when}:
 
-vs. {escape(opponent_name)} ({opponent_rating}) | Weight: **{weight}**
+vs. {plain(opponent_name)} ({opponent_rating}) | Weight: **{weight}**
 
 [Message your opponent]({UI_URL}/messages?match={match_id})
 
@@ -133,7 +134,7 @@ async def send_score_mismatch(
     be voided.
     """
     if hours_left is None:
-        news = f"""The score you submitted for your match against {escape(opponent_name)} doesn't \
+        news = f"""The score you submitted for your match against {plain(opponent_name)} doesn't \
 match theirs.
 
 Please check the two scores and resubmit if yours needs fixing. If they still don't match after
@@ -145,13 +146,13 @@ Please check the two scores and resubmit if yours needs fixing. If they still do
     else:
         time = 'less than an hour' if hours_left < 1 else f'about {hours_left} hour'
         time += 's' if hours_left > 1 else ''
-        news = f"""{escape(opponent_name)} changed their score for your match. The only difference \
+        news = f"""{plain(opponent_name)} changed their score for your match. The only difference \
 now is who won one game.
 
 Please check the two scores and resubmit if yours needs fixing. You have {time} left. After that, \
 the match is voided and you both get a strike."""
 
-    body = f"""Hi {escape(player_name)},
+    body = f"""Hi {plain(player_name)},
 
 {news}
 
@@ -179,17 +180,25 @@ async def send_chat_notification(
     match_id: int,
 ) -> None:
     """Email a player the chat messages they haven't read yet."""
+    chat_url = f'{UI_URL}/messages?match={match_id}'
+    # Many email apps make web addresses clickable. These go to the chat instead, which warns
+    # about other sites before opening them, and break_links covers what the chat doesn't link.
+    hidden_link = f'<a href="{chat_url}">link (open the chat to see it)</a>'
+
     # Built as HTML, not markdown, so nothing a player types can become a link or image.
     quotes = ''.join(
         '<blockquote style="margin: 8px 0; padding-left: 12px; border-left: 3px solid #ccc">'
-        + escape(text).replace('\n', '<br>')
+        + ''.join(
+            hidden_link if i % 2 else escape(break_links(part)).replace('\n', '<br>')
+            for i, part in enumerate(split_links(text))
+        )
         + '</blockquote>'
         for text in messages
     )
-    html = f"""<p>Hi {escape(player_name)},</p>
-<p>{escape(sender_name)} sent you a message about your match the week of {week}:</p>
+    html = f"""<p>Hi {escape(break_links(player_name))},</p>
+<p>{escape(break_links(sender_name))} sent you a message about your match the week of {week}:</p>
 {quotes}
-<p><a href="{UI_URL}/messages?match={match_id}">Read and reply</a></p>
+<p><a href="{chat_url}">Read and reply</a></p>
 <p>Please reply on the site, not to this email.</p>
 <p>— CSOPL</p>"""
     await send_player_email(
