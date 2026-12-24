@@ -38,6 +38,7 @@ export const SnackbarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 autoHideDuration={4000}
                 open={open}
+                sx={{ mb: 'var(--bottom-tabs-height, 0px)' }}
                 onClose={() => setOpen(false)}
             >
                 <Alert severity={severity} variant="filled" onClose={() => setOpen(false)}>

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
 import { isAdminPath } from '../app/lib/access'
@@ -60,14 +60,12 @@ test.describe('player opening an admin page', () => {
     }
 })
 
-/** Whether the menu button is still at the top of the screen after scrolling to the bottom. */
-const expectBarStays = async (page: Page) => {
-    const menu = page.getByRole('button', { name: 'Open menu' })
-
-    await expect(menu).toBeInViewport()
+/** Whether part of the navigation is still on screen after scrolling to the bottom. */
+const expectStaysOnScreen = async (page: Page, navigation: Locator) => {
+    await expect(navigation).toBeInViewport({ ratio: 0.95 })
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
-    await expect(menu).toBeInViewport()
+    await expect(navigation).toBeInViewport({ ratio: 0.95 })
 }
 
 test.describe('signed out on a phone', () => {
@@ -76,7 +74,7 @@ test.describe('signed out on a phone', () => {
     test('keeps the top bar on screen while scrolling', async ({ page }) => {
         await page.goto('/about')
         await expect(page.getByRole('heading', { name: 'About CSOPL' })).toBeVisible()
-        await expectBarStays(page)
+        await expectStaysOnScreen(page, page.getByRole('button', { name: 'Open menu' }))
     })
 })
 
@@ -84,10 +82,54 @@ test.describe('player on a phone', () => {
     test.use(PHONE)
     test.beforeEach(({ page }) => signIn(page, demoPlayer()))
 
-    test('keeps the top bar on screen while scrolling', async ({ page }) => {
+    test('keeps the tabs on screen while scrolling', async ({ page }) => {
         await page.goto('/profile?tab=upcoming')
         await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
-        await expectBarStays(page)
+        await expectStaysOnScreen(page, page.getByRole('navigation', { name: 'Main' }))
+    })
+
+    test('gets around with the tabs, and to the rest from their picture', async ({ page }) => {
+        await page.goto('/profile')
+        const tabs = page.getByRole('navigation', { name: 'Main' })
+
+        await tabs.getByRole('link', { name: 'Standings' }).click()
+        await expect(page).toHaveURL(/standings/)
+        await expect(tabs.getByRole('link', { name: 'Standings' })).toHaveAttribute(
+            'aria-current',
+            'page',
+        )
+
+        await page.getByRole('button', { name: 'Account and more' }).click()
+        await page.getByRole('dialog').getByRole('link', { name: 'Contact Us' }).click()
+        await expect(page).toHaveURL(/contact/)
+        await expect(page.getByRole('dialog')).toBeHidden()
+
+        await page.getByRole('button', { name: 'Account and more' }).click()
+        await page.getByRole('dialog').getByRole('button', { name: 'Sign Out' }).click()
+        await expect(
+            page.getByRole('heading', { name: 'Colorado Springs One Pocket League' }),
+        ).toBeVisible()
+    })
+
+    test('can reach Submit Score above the tabs', async ({ page, request }) => {
+        const player = demoPlayer()
+        const matches = await apiGet<Match[]>(
+            request,
+            player,
+            `/matches/?player_id=${player.player_id}`,
+        )
+        const match = matches.find(
+            (m) => !m.completed && !m.incompleted && !m.is_bye && !m.score_status,
+        )!
+
+        await page.goto(`/score/${match.match_id}`)
+        const submit = page.getByRole('button', { name: 'Submit Score' })
+
+        await expect(submit).toBeVisible()
+        const bar = await submit.boundingBox()
+        const tabs = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
+
+        expect(bar!.y + bar!.height).toBeLessThanOrEqual(tabs!.y)
     })
 
     test('shows their profile in tabs', async ({ page }) => {
@@ -474,7 +516,7 @@ test.describe('admin on a phone', () => {
     test.use(PHONE)
     test.beforeEach(({ page }) => signIn(page, admin()))
 
-    test('jumps to a division in the standings without hiding it under the top bar', async ({
+    test('jumps to a division in the standings without hiding it under the division chips', async ({
         page,
     }) => {
         await page.goto('/standings')
@@ -501,12 +543,18 @@ test.describe('admin on a phone', () => {
                 return settled
             })
             .toBe(true)
-        const bar = await page.getByRole('banner').boundingBox()
         const nav = await chips.last().locator('..').boundingBox()
         const box = await heading.boundingBox()
 
-        expect(box!.y).toBeGreaterThanOrEqual(Math.max(bar!.y + bar!.height, nav!.y + nav!.height))
-        await expect(page.getByRole('button', { name: 'Open menu' })).toBeInViewport()
+        expect(box!.y).toBeGreaterThanOrEqual(nav!.y + nav!.height)
+    })
+
+    test('opens the pages without a tab from More', async ({ page }) => {
+        await page.goto('/dashboard')
+        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('dialog').getByRole('link', { name: 'Sessions' }).click()
+        await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
+        await expect(page.getByRole('dialog')).toBeHidden()
     })
 })
 

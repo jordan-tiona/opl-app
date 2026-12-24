@@ -1,179 +1,113 @@
-import {
-    CalendarMonth as CalendarMonthIcon,
-    Dashboard as DashboardIcon,
-    EmojiEvents as EmojiEventsIcon,
-    HelpOutline as HelpIcon,
-    Home as HomeIcon,
-    Leaderboard as LeaderboardIcon,
-    ContactSupport as ContactSupportIcon,
-    Logout as LogoutIcon,
-    Mail as MailIcon,
-    People as PeopleIcon,
-    Person as PersonIcon,
-    Sports as SportsIcon,
-} from '@mui/icons-material'
-import {
-    Avatar,
-    Box,
-    Divider,
-    Drawer,
-    IconButton,
-    List,
-    ListItem,
-    ListItemButton,
-    ListItemIcon,
-    ListItemText,
-    Typography,
-    useMediaQuery,
-    useTheme,
-} from '@mui/material'
-import { useLocation, useNavigate } from 'react-router'
+import { Logout as LogoutIcon } from '@mui/icons-material'
+import { Avatar, Box, ButtonBase, Typography } from '@mui/material'
+import { Link as RouterLink, useLocation } from 'react-router'
 
 import { useAuth } from '~/lib'
-import { useMatchChats, useMessages } from '~/lib/react-query'
 
-export const DRAWER_WIDTH = 240
-/** The height of the app's top bar on phones, which stays at the top of the screen */
-export const MOBILE_BAR_HEIGHT = 48
+import {
+    adminNavigation,
+    isCurrent,
+    navItemLabel,
+    playerNavigation,
+    UnreadCount,
+    useUnreadCount,
+} from './navigation'
 
-const adminNavItems = [
-    { label: 'Home', path: '/', icon: <HomeIcon /> },
-    { label: 'Dashboard', path: '/dashboard', icon: <DashboardIcon /> },
-    { label: 'Players', path: '/players', icon: <PeopleIcon /> },
-    { label: 'Divisions', path: '/divisions', icon: <EmojiEventsIcon /> },
-    { label: 'Sessions', path: '/sessions', icon: <CalendarMonthIcon /> },
-    { label: 'Matches', path: '/matches', icon: <SportsIcon /> },
-    { label: 'Standings', path: '/standings', icon: <LeaderboardIcon /> },
-    { label: 'Message Center', path: '/messages', icon: <MailIcon /> },
-]
+export const SIDEBAR_WIDTH = 232
 
-const playerNavItems = [
-    { label: 'Home', path: '/', icon: <HomeIcon /> },
-    { label: 'My Profile', path: '/profile', icon: <PersonIcon /> },
-    { label: 'Standings', path: '/standings', icon: <LeaderboardIcon /> },
-    { label: 'Messages', path: '/messages', icon: <MailIcon /> },
-    { label: 'Contact Us', path: '/contact', icon: <ContactSupportIcon /> },
-    { label: 'Help', path: '/help', icon: <HelpIcon /> },
-]
+const itemSx = {
+    display: 'flex',
+    justifyContent: 'flex-start',
+    gap: 1.5,
+    width: '100%',
+    minHeight: 46,
+    px: 1.5,
+    borderRadius: 3,
+    color: 'text.secondary',
+    fontFamily: 'inherit',
+    fontSize: '1rem',
+    fontWeight: 600,
+    textAlign: 'left',
+    '&:hover': { bgcolor: 'background.paper', color: 'text.primary' },
+    '&[aria-current]': { bgcolor: 'background.raised', color: 'text.primary' },
+    '&[aria-current] .MuiSvgIcon-root': { color: 'primary.main' },
+} as const
 
-interface SidebarProps {
-    open: boolean
-    onClose: () => void
-}
-
-export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }: SidebarProps) => {
-    const location = useLocation()
-    const navigate = useNavigate()
+/** The signed-in navigation on a desktop. Phones have BottomTabs instead. */
+export const Sidebar: React.FC = () => {
+    const { pathname } = useLocation()
     const { user, logout } = useAuth()
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
-
-    const { data: messages } = useMessages()
-    const { data: chats } = useMatchChats()
-    const hasUnread =
-        !!messages?.some((m) => !m.is_read) || !!chats?.some((c) => c.unread_count > 0)
-    const navItems = user?.is_admin ? adminNavItems : playerNavItems
-
-    const isActive = (path: string) => {
-        if (path === '/' || path === '/dashboard') {
-            return location.pathname === path
-        }
-
-        return location.pathname.startsWith(path)
-    }
-
-    const handleNavigate = (path: string) => {
-        navigate(path)
-
-        if (isMobile) {
-            onClose()
-        }
-    }
-
-    const drawerContent = (
-        <>
-            <Box sx={{ p: 1 }}>
-                <Box
-                    alt="CSOPL"
-                    component="img"
-                    src="/img/csopl-logo-transparent.svg"
-                    sx={{ height: 36 }}
-                />
-            </Box>
-            <Divider />
-            <List sx={{ px: 1, py: 2, flexGrow: 1 }}>
-                {navItems.map((item) => (
-                    <ListItem disablePadding key={item.path} sx={{ mb: 0.5 }}>
-                        <ListItemButton
-                            selected={isActive(item.path)}
-                            sx={{
-                                borderRadius: 2,
-                                '&.Mui-selected': {
-                                    bgcolor: 'background.raised',
-                                    '&:hover': {
-                                        bgcolor: 'background.raised',
-                                    },
-                                    '& .MuiListItemIcon-root': {
-                                        color: 'primary.main',
-                                    },
-                                },
-                            }}
-                            onClick={() => handleNavigate(item.path)}
-                        >
-                            <ListItemIcon sx={{ minWidth: 40 }}>{item.icon}</ListItemIcon>
-                            <ListItemText primary={item.label} />
-                            {item.path === '/messages' && hasUnread && (
-                                <Box
-                                    sx={{
-                                        width: 10,
-                                        height: 10,
-                                        borderRadius: '50%',
-                                        bgcolor: 'error.main',
-                                        flexShrink: 0,
-                                    }}
-                                />
-                            )}
-                        </ListItemButton>
-                    </ListItem>
-                ))}
-            </List>
-
-            {user && (
-                <>
-                    <Divider />
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 2 }}>
-                        <Avatar src={user.picture ?? undefined} sx={{ width: 32, height: 32 }} />
-                        <Typography noWrap sx={{ flexGrow: 1 }} variant="body2">
-                            {user.name ?? user.email}
-                        </Typography>
-                        <IconButton size="small" onClick={logout}>
-                            <LogoutIcon fontSize="small" />
-                        </IconButton>
-                    </Box>
-                </>
-            )}
-        </>
-    )
+    const unread = useUnreadCount()
+    const { sidebar } = user?.is_admin ? adminNavigation : playerNavigation
 
     return (
-        <Drawer
-            ModalProps={{ keepMounted: true }}
-            open={isMobile ? open : true}
+        <Box
+            aria-label="Main"
+            component="nav"
             sx={{
-                width: isMobile ? 0 : DRAWER_WIDTH,
+                display: { xs: 'none', md: 'flex' },
+                flexDirection: 'column',
                 flexShrink: 0,
-                '& .MuiDrawer-paper': {
-                    width: DRAWER_WIDTH,
-                    boxSizing: 'border-box',
-                    bgcolor: 'background.nav',
-                    display: 'flex',
-                    flexDirection: 'column',
-                },
+                width: SIDEBAR_WIDTH,
+                position: 'sticky',
+                top: 0,
+                height: '100dvh',
+                overflowY: 'auto',
+                px: 1.5,
+                py: 2,
+                bgcolor: 'background.nav',
+                borderRight: 1,
+                borderColor: 'divider',
             }}
-            variant={isMobile ? 'temporary' : 'permanent'}
-            onClose={onClose}
         >
-            {drawerContent}
-        </Drawer>
+            <Box
+                alt="CSOPL"
+                component="img"
+                src="/img/csopl-logo-transparent.svg"
+                sx={{ alignSelf: 'flex-start', height: 46, mx: 1, mb: 2 }}
+            />
+            {sidebar.map((item) => (
+                <ButtonBase
+                    aria-current={isCurrent(item, pathname) ? 'page' : undefined}
+                    aria-label={navItemLabel(item, unread)}
+                    component={RouterLink}
+                    key={item.path}
+                    sx={itemSx}
+                    to={item.path}
+                >
+                    <item.icon />
+                    {item.label}
+                    {item.path === '/messages' && unread > 0 && (
+                        <UnreadCount count={unread} sx={{ ml: 'auto' }} />
+                    )}
+                </ButtonBase>
+            ))}
+
+            {user && (
+                <Box sx={{ mt: 'auto', pt: 2 }}>
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.5,
+                            px: 1.5,
+                            pt: 2,
+                            pb: 1,
+                            borderTop: 1,
+                            borderColor: 'divider',
+                        }}
+                    >
+                        <Avatar src={user.picture ?? undefined} sx={{ width: 32, height: 32 }} />
+                        <Typography noWrap fontWeight={600} variant="body2">
+                            {user.name ?? user.email}
+                        </Typography>
+                    </Box>
+                    <ButtonBase sx={itemSx} onClick={logout}>
+                        <LogoutIcon />
+                        Sign Out
+                    </ButtonBase>
+                </Box>
+            )}
+        </Box>
     )
 }

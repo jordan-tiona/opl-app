@@ -177,7 +177,7 @@ export const HelpPage: React.FC = () => {
 
                 <Section id="your-profile">
                     <Text>
-                        Everything for your matches is on <strong>My Profile</strong>. On a phone it
+                        Everything for your matches is on <strong>Home</strong>. On a phone it
                         has three tabs:
                     </Text>
                     <Box component="ul" sx={{ m: 0, pl: 3, color: 'text.secondary' }}>
@@ -304,7 +304,7 @@ export const HelpPage: React.FC = () => {
                         </li>
                     </Box>
                     <Text>
-                        To turn either off, open <strong>My Profile</strong>, tap the pencil by your
+                        To turn either off, open <strong>Home</strong>, tap the pencil by your
                         name, flip the switch and save. Every email also has a link to stop
                         receiving them.
                     </Text>
@@ -319,7 +319,8 @@ export const HelpPage: React.FC = () => {
                 <Section id="questions">
                     <Text>
                         Text the league at <TextUs />. Once you're signed in,{' '}
-                        <strong>Contact Us</strong> in the menu works too.
+                        <strong>Contact Us</strong> works too. On a phone, it's under your picture at
+                        the top.
                     </Text>
                 </Section>
             </Box>
