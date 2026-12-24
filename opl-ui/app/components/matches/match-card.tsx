@@ -143,7 +143,7 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                 </IconButton>
                             </Tooltip>
                         )}
-                        {onDelete && !match.completed && (
+                        {onDelete && !match.completed && match.score_status !== 'confirmed' && (
                             <Tooltip title="Delete match">
                                 <IconButton
                                     color="error"

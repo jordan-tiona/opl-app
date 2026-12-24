@@ -123,16 +123,22 @@ def test_payment_methods_are_hidden_from_the_public(league, monkeypatch):
     assert 'OnePocket' not in response.text
 
 
-def test_a_match_with_confirmed_dues_cannot_be_deleted(setup):
+def test_a_match_with_an_agreed_score_or_dues_cannot_be_deleted(setup):
     league, alice, bob, match = setup
-    url = f'/matches/{match.match_id}/'
+
+    def refusal():
+        response = league.call('DELETE', f'/matches/{match.match_id}/', league.admin)
+        assert (response.status_code, match.deleted) == (400, False)
+        return response.json()['detail']
+
     agree_on_score(league, match, alice, bob)
+    assert 'agreed on a score' in refusal()
     league.pay(match, alice)
-    league.confirm_payment(match, alice)
-    response = league.call('DELETE', url, league.admin)
-    assert response.status_code == 400
-    assert 'Dues' in response.json()['detail']
-    assert match.deleted is False
+    # Dues could be paid before the score was agreed once, so they count on their own too
+    match.score_status = None
+    league.session.add(match)
+    league.session.commit()
+    assert 'Dues have been paid' in refusal()
 
 
 def test_pending_payments_are_listed_until_confirmed(setup):
@@ -141,7 +147,9 @@ def test_pending_payments_are_listed_until_confirmed(setup):
     deleted = league.match(alice, bob, league.paid)
     agree_on_score(league, deleted, alice, bob)
     league.pay(deleted, alice)
-    league.call('DELETE', f'/matches/{deleted.match_id}/', league.admin)
+    deleted.deleted = True
+    league.session.add(deleted)
+    league.session.commit()
 
     def pending():
         rows = league.call('GET', '/payments/pending/', league.admin).json()

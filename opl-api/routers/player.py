@@ -57,8 +57,16 @@ def link_login(session: Session, player: Player, login: User | None) -> None:
 
 
 @router.get("/", response_model=list[Player])
-def get_players(session: Session = Depends(get_session), user: User = Depends(get_current_user)):
-    players = session.exec(select(Player).where(Player.deleted == False)).all()  # noqa: E712
+def get_players(
+    include_deleted: bool = False,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """The league's players. Removed ones can be included to name them in their matches."""
+    query = select(Player)
+    if not include_deleted:
+        query = query.where(Player.deleted == False)  # noqa: E712
+    players = session.exec(query).all()
     return [hide_contact_info(p, user) for p in players]
 
 
@@ -170,8 +178,6 @@ def delete_player(player_id: int, session: Session = Depends(get_session), _admi
     player = session.get(Player, player_id)
     if not player or player.deleted:
         raise HTTPException(status_code=404, detail="Player not found")
-    player.deleted = True
-    session.add(player)
     leave_league(session, player)
     session.commit()
     return {"ok": True}

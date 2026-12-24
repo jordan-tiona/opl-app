@@ -157,6 +157,11 @@ def has_forfeited(session: Session, player_id: int | None, session_id: int | Non
     )
 
 
+def is_out(session: Session, player_id: int, session_id: int | None) -> bool:
+    """Whether the player won't play in the session again: they forfeited it, or left the league."""
+    return session.get(Player, player_id).deleted or has_forfeited(session, player_id, session_id)
+
+
 def forfeit_session(
     session: Session, player: Player, session_id: int, strike: Strike | None, outbox: Outbox
 ) -> Forfeit | None:
@@ -238,10 +243,13 @@ def forfeit_session(
 
 
 def leave_league(session: Session, player: Player) -> None:
-    """Turn a removed player's remaining matches into byes for their opponents, for good.
+    """Remove a player, and turn their remaining matches into byes for their opponents, for good.
 
-    Matches with a score stay, so they can still be settled, and so do ended sessions.
+    Matches with a score stay, so they can still be settled, and so do ended sessions. Those get
+    their byes if they become active again.
     """
+    # The matches are locked before the player changes, in the same order as when a match is
+    # completed. The other way around, the two could wait for each other.
     matches = session.exec(
         select(Match)
         .where(
@@ -255,6 +263,9 @@ def leave_league(session: Session, player: Player) -> None:
         )
         .with_for_update()
     ).all()
+    player.deleted = True
+    session.add(player)
+
     now = league_now()
     opponents: list[int] = []
     for match in matches:
@@ -263,6 +274,10 @@ def leave_league(session: Session, player: Player) -> None:
             if not week_has_started(match.scheduled_date):
                 match.deleted = True
                 session.add(match)
+        elif match.incompleted:
+            # One voided in a dispute, as for a forfeit
+            if opponent := bye_if_out(session, match):
+                opponents.append(opponent.player_id)
         elif _is_unplayed(match) and remaining_week(match, now):
             opponents.append(_make_bye(match, player.player_id))
             session.add(match)
@@ -315,13 +330,13 @@ def unmake_bye(match: Match) -> None:
     match.forfeited_by_player_id = None
 
 
-def bye_if_forfeited(session: Session, match: Match) -> Player | None:
-    """Turn a match just voided in a dispute into a bye if one of its players has forfeited the
-    session, as happens to matches voided before a forfeit. Returns the player with the bye."""
+def bye_if_out(session: Session, match: Match) -> Player | None:
+    """Turn a match voided in a dispute into a bye if one of its players has forfeited the session
+    or left the league. Returns the player with the bye."""
     if match.disputed_at is None:
         return None
     players = (match.player1_id, match.player2_id)
-    out = [p for p in players if has_forfeited(session, p, match.session_id)]
+    out = [p for p in players if is_out(session, p, match.session_id)]
     if len(out) != 1:
         return None
     opponent_id = _make_bye(match, out[0])
@@ -349,7 +364,15 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
             match.deleted = False  # one of their own byes
             match.forfeited_by_player_id = None
         else:
+            opponent = session.get(Player, match.player1_id)
             unmake_bye(match)
+            if opponent.deleted:
+                # They've left since, so it's this player's bye now. A voided one is handled below.
+                match.deleted = False
+                if not match.incompleted:
+                    _make_bye(match, opponent.player_id)
+                session.add(match)
+                continue
             # A voided match keeps its weights, and so does one that had already started. The
             # others missed any rating changes since.
             if not (match.incompleted or week_has_started(match.scheduled_date, forfeited)):
@@ -359,7 +382,7 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
     # Voided matches against someone who is still out are their byes now
     for match in _session_matches(session, player_id, forfeit.session_id):
         if match.incompleted:
-            bye_if_forfeited(session, match)
+            bye_if_out(session, match)
 
 
 def _still_stands(session: Session, forfeit: Forfeit) -> bool:
@@ -397,8 +420,9 @@ def remove_strike(session: Session, strike: Strike) -> None:
             reverse_forfeit(session, forfeit)
 
 
-def recheck_forfeits(session: Session, session_id: int) -> None:
-    """Undo forfeits whose strikes were removed while the session was over."""
+def resume_session(session: Session, session_id: int) -> None:
+    """Catch up on what happened while the session was inactive: undo forfeits whose strikes were
+    removed, and give byes to the opponents of players who left."""
     forfeits = session.exec(
         select(Forfeit).where(Forfeit.session_id == session_id, Forfeit.reversed_at == None)  # noqa: E711
     ).all()
@@ -408,6 +432,20 @@ def recheck_forfeits(session: Session, session_id: int) -> None:
         strikes = active_strikes(session, forfeit.player_id)
         if len(strikes) < FORFEIT_STRIKES and not _still_stands(session, forfeit):
             reverse_forfeit(session, forfeit)
+
+    players = select(Match.player1_id).where(Match.session_id == session_id)
+    opponents = select(Match.player2_id).where(
+        Match.session_id == session_id,
+        Match.player2_id.is_not(None),
+    )
+    left = session.exec(
+        select(Player).where(
+            Player.deleted,
+            or_(Player.player_id.in_(players), Player.player_id.in_(opponents)),
+        )
+    ).all()
+    for player in left:
+        leave_league(session, player)
 
 
 def strike_response(strike: Strike, now: datetime) -> StrikeResponse:

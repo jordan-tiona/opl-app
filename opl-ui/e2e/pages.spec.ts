@@ -351,6 +351,45 @@ test.describe('admin settling a dispute', () => {
     })
 })
 
+test.describe('admin settling a match with a removed player', () => {
+    test('lists it on the dashboard by name', async ({ page, request }) => {
+        await signIn(page, admin())
+        const [matches, players] = await Promise.all([
+            apiGet<Match[]>(request, admin(), '/matches/?start_date=2000-01-01&completed=false'),
+            apiGet<Player[]>(request, admin(), '/players/'),
+        ])
+        const mine = demoPlayer().player_id
+        const match = matches.find(
+            (m) =>
+                m.score_status === 'confirmed' && m.player1_id !== mine && m.player2_id !== mine,
+        )
+
+        if (!match) {
+            throw new Error('The seed data has no match waiting for dues')
+        }
+
+        const [left, opponent] = [match.player1_id, match.player2_id].map(
+            (id) => players.find((p) => p.player_id === id)!,
+        )
+
+        await page.goto(`/players/${left.player_id}`)
+        await page.getByRole('button', { name: 'Delete player' }).click()
+        await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+        await expect(page).toHaveURL(/\/players$/)
+
+        await page.goto('/dashboard')
+        const item = page
+            .locator('.MuiAccordion-root')
+            .filter({ hasText: `${left.first_name} ${left.last_name}` })
+            .filter({ hasText: `${opponent.first_name} ${opponent.last_name}` })
+            .filter({ hasText: 'Awaiting Dues' })
+            .first()
+
+        await item.click()
+        await expect(item.getByRole('button', { name: 'Add Game' })).toBeVisible()
+    })
+})
+
 test.describe('admin on a phone', () => {
     test.use(PHONE)
     test.beforeEach(({ page }) => signIn(page, admin()))

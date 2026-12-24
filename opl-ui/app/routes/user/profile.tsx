@@ -23,7 +23,7 @@ import { groupPlayerMatches, type Match, useAuth, useBack, useHelpHint, useUrlTa
 import {
     usePlayer,
     usePlayerDivisions,
-    usePlayers,
+    useAllPlayers,
     useMatches,
     useGames,
     usePlayerPayments,
@@ -45,7 +45,7 @@ export const ProfilePage: React.FC = () => {
     const effectivePlayerId = impersonateId ?? user?.player_id ?? 0
     const helpHint = useHelpHint()
     const { data: player, isLoading: playerLoading } = usePlayer(effectivePlayerId)
-    const { data: players } = usePlayers()
+    const { data: players } = useAllPlayers()
     const { data: playerDivisions } = usePlayerDivisions(effectivePlayerId, true)
     const division = playerDivisions?.[0]
     const { data: matches, isLoading: matchesLoading } = useMatches({

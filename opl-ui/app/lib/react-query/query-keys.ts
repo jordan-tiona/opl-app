@@ -2,6 +2,7 @@ import type { SessionListParams } from '~/lib'
 
 export const queryKeys = {
     players: ['players'] as const,
+    allPlayers: ['players', 'all'] as const,
     player: (id: number) => ['players', id] as const,
     playerRecord: (id: number) => ['players', id, 'record'] as const,
     matches: (params: {
@@ -13,6 +14,7 @@ export const queryKeys = {
         completed?: boolean
     }) => ['matches', params] as const,
     match: (id: number) => ['matches', id] as const,
+    matchesToSettle: ['matches', 'to-settle'] as const,
     games: (matchId: number) => ['games', matchId] as const,
     divisions: ['divisions'] as const,
     division: (id: number) => ['divisions', id] as const,

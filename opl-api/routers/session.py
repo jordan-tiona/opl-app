@@ -12,7 +12,7 @@ from sqlmodel import select
 from models import Division, Forfeit, Match, Player, Session, SessionDivision, User
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
-from services.conduct import recheck_forfeits
+from services.conduct import resume_session
 from services.database import get_session
 from services.scoring import delete_unplayed_matches, get_started_matches, league_now
 from services.standings import get_counted_byes, get_standings
@@ -288,7 +288,7 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
         db_session.ended_at = league_now()
     db_session.active = body.active
     if resumed:
-        recheck_forfeits(session, session_id)
+        resume_session(session, session_id)
     if body.division_ids is not None:
         _set_divisions(session, session_id, body.division_ids)
 

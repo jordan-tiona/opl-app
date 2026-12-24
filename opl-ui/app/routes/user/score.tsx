@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { ScoringPage } from '~/components/scoring'
 import { getWeights, useAuth } from '~/lib'
-import { useMatch, usePlayers } from '~/lib/react-query'
+import { useMatch, useAllPlayers } from '~/lib/react-query'
 
 export const ScoreRoute: React.FC = () => {
     const { matchId } = useParams<{ matchId: string }>()
@@ -12,7 +12,7 @@ export const ScoreRoute: React.FC = () => {
 
     const matchIdNum = Number(matchId)
     const { data: match, isLoading: matchLoading } = useMatch(matchIdNum)
-    const { data: players, isLoading: playersLoading } = usePlayers()
+    const { data: players, isLoading: playersLoading } = useAllPlayers()
 
     const isLoading = matchLoading || playersLoading
 

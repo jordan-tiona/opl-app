@@ -6,14 +6,14 @@ from datetime import date as date_type
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlmodel import Field, Session, SQLModel, select
 
 from models import Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.conduct import Outbox, bye_if_forfeited, give_strike, unmake_bye
+from services.conduct import Outbox, bye_if_out, give_strike, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.plain_text import plain
 from services.scoring import (
@@ -102,6 +102,40 @@ def get_matches(
         query = query.where(Match.completed == completed)
 
     return session.exec(query.order_by(Match.scheduled_date)).all()
+
+
+# How long a match the rules voided stays on the dashboard, in case the admin overturns it
+VOIDED_SHOWN = timedelta(days=7)
+
+
+@router.get("/to-settle/", response_model=list[Match])
+def get_matches_to_settle(
+    session: Session = Depends(get_session), _admin: User = Depends(require_admin)
+):
+    """Matches waiting on the admin, in any session: disputes, ones the rules voided this past
+    week, and ones with a score that can't be finished because a player left."""
+    left = select(Player.player_id).where(Player.deleted)
+    return session.exec(
+        select(Match)
+        .where(
+            Match.deleted == False,  # noqa: E712
+            Match.completed == False,  # noqa: E712
+            Match.is_bye == False,  # noqa: E712
+            or_(
+                Match.score_status == "disputed",
+                and_(
+                    Match.incompleted,
+                    Match.dispute_outcome == "voided",
+                    Match.disputed_at > datetime.utcnow() - VOIDED_SHOWN,
+                ),
+                and_(
+                    Match.score_status.is_not(None),
+                    or_(Match.player1_id.in_(left), Match.player2_id.in_(left)),
+                ),
+            ),
+        )
+        .order_by(Match.scheduled_date, Match.match_id)
+    ).all()
 
 
 @router.get("/scores/", response_model=list[PlayerScore])
@@ -610,7 +644,7 @@ def resolve_dispute(
     db_match.dispute_outcome = "admin"
     session.add(db_match)
     if voided:
-        bye_if_forfeited(session, db_match)
+        bye_if_out(session, db_match)
 
     outbox = Outbox()
     for player_id in set(body.strike_player_ids):
@@ -901,12 +935,15 @@ def delete_match(match_id: int, session: Session = Depends(get_session), _admin:
             detail="This match has been played, so it can't be deleted. "
             "If the score is wrong, edit it instead.",
         )
-    if session.exec(
-        select(Payment).where(Payment.match_id == match_id, Payment.status == "confirmed")
-    ).first():
+    if db_match.score_status == "confirmed":
         raise HTTPException(
             status_code=400,
-            detail="Dues for this match have been confirmed, so it can't be deleted.",
+            detail="The players agreed on a score for this match, so it can't be deleted.",
+        )
+    if session.exec(select(Payment).where(Payment.match_id == match_id)).first():
+        raise HTTPException(
+            status_code=400,
+            detail="Dues have been paid for this match, so it can't be deleted.",
         )
     db_match.deleted = True
     session.add(db_match)

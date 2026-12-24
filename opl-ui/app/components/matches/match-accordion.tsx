@@ -184,7 +184,7 @@ export const MatchAccordion: React.FC<MatchAccordionProps> = memo(
                                 </IconButton>
                             </Tooltip>
                         )}
-                        {onDelete && !match.completed && (
+                        {onDelete && !match.completed && match.score_status !== 'confirmed' && (
                             <Tooltip title="Delete match">
                                 <IconButton
                                     aria-label="Delete match"
