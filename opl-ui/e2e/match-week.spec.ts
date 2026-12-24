@@ -85,7 +85,7 @@ const payDues = async (page: Page, against: string) => {
 
     await expect(dialog.getByText(formatMatchWeek(match.scheduled_date))).toBeVisible()
     await dialog.getByRole('button', { name: "I've Paid via CashApp" }).click()
-    await expect(dialog.getByText(/has been reported/)).toBeVisible()
+    await expect(dialog.getByText(/You reported paying with/)).toBeVisible()
 }
 
 test('the first player enters the score and waits', async ({ page }) => {

@@ -1,42 +1,16 @@
-import { Box, Button, Card, Chip, Stack, Typography } from '@mui/material'
-import { Link as RouterLink } from 'react-router'
+import { Card, Stack, Typography } from '@mui/material'
 
-import {
-    ChatIcon,
-    CheckCircleIcon,
-    ChevronRightIcon,
-    ClockIcon,
-    type IconComponent,
-    WarningIcon,
-} from '~/components/icons'
-import {
-    countWins,
-    formatMatchDate,
-    formatWeekRange,
-    type Game,
-    getMatchState,
-    getWeights,
-    isChatOpen,
-    type Match,
-    type MatchState,
-    type Payment,
-    submittedResult,
-} from '~/lib'
-import { useMatchScoreSubmission } from '~/lib/react-query'
+import { formatMatchDate, formatWeekRange, getWeights, isChatOpen, type Match } from '~/lib'
 
+import { MatchActionButton, MatchStatus, MessageButton } from './match-status'
+import { useMatchState } from './use-match-state'
+import type { PlayerMatchData } from './use-player-matches'
 import { WeightBoard } from './weight-board'
-
-const STATUS_ICONS: Record<NonNullable<MatchState['status']>['tone'], IconComponent> = {
-    info: ClockIcon,
-    success: CheckCircleIcon,
-    warning: WarningIcon,
-    error: WarningIcon,
-}
 
 export interface HomeMatchCardProps {
     match: Match
     playerId: number
-    opponent: { first_name: string; last_name: string }
+    data: PlayerMatchData
     /** Above the opponent's name, like "This week's match" */
     label: string
     /**
@@ -44,63 +18,30 @@ export interface HomeMatchCardProps {
      * one that can't be played yet
      */
     kind: 'full' | 'small' | 'next'
-    games?: Game[]
-    myPayment?: Payment
-    /** The session's dues, in dollars */
-    dues: number
-    unread: number
-    /** False for an admin viewing the page, who can't load the player's submitted scores */
+    /** False for an admin viewing the page */
     isOwn: boolean
-    onPay: (match: Match) => void
-    onChat: (match: Match) => void
 }
 
 /** One match with where it stands and the next thing to do about it. */
 export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
     match,
     playerId,
-    opponent,
+    data,
     label,
     kind,
-    games,
-    myPayment,
-    dues,
-    unread,
     isOwn,
-    onPay,
-    onChat,
 }) => {
-    const { data: submission } = useMatchScoreSubmission(
-        isOwn && match.score_status && !match.completed ? match.match_id : 0,
-    )
-    const matchGames = games?.filter((g) => g.match_id === match.match_id) ?? []
-    const result =
-        match.completed && matchGames.length > 0
-            ? countWins(matchGames, playerId)
-            : submittedResult(match, submission, playerId)
-    const { status, action } =
-        kind === 'next'
-            ? {}
-            : getMatchState(match, {
-                  opponent: opponent.first_name,
-                  myPayment,
-                  dues,
-                  result,
-                  won: match.completed ? match.winner_id === playerId : undefined,
-                  sentScore: submission && !!submission.my_submission,
-              })
+    const opponent = data.opponentOf(match)
+    const { result, status, action } = useMatchState(match, {
+        playerId,
+        opponent: opponent.first_name,
+        games: data.gamesOf(match),
+        myPayment: data.paymentFor(match),
+        dues: data.duesFor(match),
+        isOwn,
+    })
     const isSmall = kind === 'small'
     const headingId = `match-${match.match_id}`
-    const StatusIcon = status && STATUS_ICONS[status.tone]
-
-    const actionProps = action && {
-        ...(action.opens === 'score'
-            ? { component: RouterLink, to: `/score/${match.match_id}` }
-            : { onClick: () => onPay(match) }),
-        ...(action.main
-            ? ({ size: isSmall ? 'large' : 'hero', variant: 'contained' } as const)
-            : ({ size: 'large', variant: 'outlined' } as const)),
-    }
 
     return (
         <Card
@@ -119,7 +60,7 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
                         sx={{ mt: 0.5, overflowWrap: 'anywhere' }}
                         variant={isSmall ? 'h5' : 'h3'}
                     >
-                        vs {opponent.first_name} {opponent.last_name}
+                        vs {data.nameOf(match)}
                     </Typography>
                     {!isSmall && (
                         <Typography fontWeight={700} sx={{ mt: 0.5, fontSize: '1.1rem' }}>
@@ -129,7 +70,6 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
                         </Typography>
                     )}
                 </div>
-
                 {!isSmall && (
                     <WeightBoard
                         opponent={opponent.first_name}
@@ -137,40 +77,22 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
                         values={result ?? getWeights(match, playerId)}
                     />
                 )}
-
-                {status && StatusIcon && (
-                    <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
-                        <StatusIcon color={status.tone} sx={{ fontSize: 22, mt: '1px' }} />
-                        <Typography fontWeight={600}>{status.text}</Typography>
-                    </Box>
+                {kind !== 'next' && status && <MatchStatus status={status} />}
+                {kind !== 'next' && action && (
+                    <MatchActionButton
+                        action={action}
+                        match={match}
+                        size={action.main && !isSmall ? 'hero' : 'large'}
+                        onPay={data.openPayment}
+                    />
                 )}
-
-                {action && (
-                    <Button
-                        {...actionProps}
-                        endIcon={action.main && action.opens === 'score' ? <ChevronRightIcon /> : undefined}
-                    >
-                        {action.label}
-                    </Button>
-                )}
-
                 {isChatOpen(match) && (
-                    <Button
+                    <MessageButton
+                        name={opponent.first_name}
                         size="large"
-                        startIcon={<ChatIcon />}
-                        variant="outlined"
-                        onClick={() => onChat(match)}
-                    >
-                        Message {opponent.first_name}
-                        {unread > 0 && (
-                            <Chip
-                                color="error"
-                                label={`${unread} new`}
-                                size="small"
-                                sx={{ ml: 1.25, cursor: 'inherit' }}
-                            />
-                        )}
-                    </Button>
+                        unread={data.unreadOf(match)}
+                        onClick={() => data.openChat(match)}
+                    />
                 )}
             </Stack>
         </Card>

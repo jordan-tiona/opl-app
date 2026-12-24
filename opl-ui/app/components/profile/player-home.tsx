@@ -1,15 +1,10 @@
 import { Alert, Box, Card, CircularProgress, Link, Stack, Typography } from '@mui/material'
-import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 
-import { PaymentDialog } from '~/components/matches'
-import { MatchChatDialog } from '~/components/messages'
 import {
     countWins,
     describeResult,
-    formatWeekStart,
     getCurrentWeek,
-    getWeekNumber,
     getWeights,
     groupHomeMatches,
     isChatOpen,
@@ -17,18 +12,11 @@ import {
     type Player,
     useHelpHint,
 } from '~/lib'
-import {
-    useAllPlayers,
-    useGames,
-    useMatchChats,
-    useMatches,
-    usePlayerPayments,
-    useSessions,
-} from '~/lib/react-query'
 
 import { HomeMatchCard } from './home-match-card'
 import { HomeMatchList, type HomeMatchRow } from './home-match-list'
 import { SeasonStrip } from './season-strip'
+import { usePlayerMatches } from './use-player-matches'
 import { useSeason } from './use-season'
 
 /** How many matches the short lists show */
@@ -44,66 +32,29 @@ interface PlayerHomeProps {
 export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo }) => {
     const playerId = player.player_id
     const helpHint = useHelpHint()
-    const [paying, setPaying] = useState<Match | null>(null)
-    const [chatting, setChatting] = useState<Match | null>(null)
-    const { data: players, isLoading: playersLoading } = useAllPlayers()
-    const { data: matches, isLoading: matchesLoading } = useMatches({ player_id: playerId })
-    const { data: payments, isLoading: paymentsLoading } = usePlayerPayments(playerId)
-    const { data: games } = useGames({ player_id: playerId })
-    const { data: chats } = useMatchChats()
-    const { data: sessions } = useSessions({ include_deleted: true })
+    const data = usePlayerMatches(player)
+    const { gamesOf, isLoading, nameOf, openChat, weekOf } = data
     const { session, division, season } = useSeason(playerId)
-
-    const myPayments = payments?.filter((p) => p.player_id === playerId) ?? []
     const { needsYou, thisWeek, next, played, comingUp } = groupHomeMatches(
-        matches ?? [],
-        myPayments,
+        data.matches,
+        data.myPayments,
     )
-
-    const sessionOf = (match: Match) => sessions?.find((s) => s.session_id === match.session_id)
-    const duesFor = (match: Match) => sessionOf(match)?.dues ?? 10
-    const paymentFor = (match: Match) => myPayments.find((p) => p.match_id === match.match_id)
-    const opponentOf = (match: Match) => {
-        const id = match.player1_id === playerId ? match.player2_id : match.player1_id
-
-        return (
-            players?.find((p) => p.player_id === id) ?? { first_name: 'Player', last_name: `#${id}` }
-        )
-    }
-    const nameOf = (match: Match) => {
-        const { first_name, last_name } = opponentOf(match)
-
-        return `${first_name} ${last_name}`
-    }
-    /** "Week 5", or for a session without a start date, "Dec 14" */
-    const weekOf = (match: Match) => {
-        const number = getWeekNumber(match.scheduled_date, sessionOf(match))
-
-        return number ? `Week ${number}` : formatWeekStart(match.scheduled_date)
-    }
-
     const week = getCurrentWeek(session)
 
     const renderCard = (match: Match, kind: 'full' | 'small' | 'next', label: string) => (
         <HomeMatchCard
-            dues={duesFor(match)}
-            games={games}
+            data={data}
             isOwn={isOwn}
             key={match.match_id}
             kind={kind}
             label={label}
             match={match}
-            myPayment={paymentFor(match)}
-            opponent={opponentOf(match)}
             playerId={playerId}
-            unread={chats?.find((c) => c.match_id === match.match_id)?.unread_count ?? 0}
-            onChat={setChatting}
-            onPay={setPaying}
         />
     )
 
     const playedRow = (match: Match): HomeMatchRow => {
-        const matchGames = games?.filter((g) => g.match_id === match.match_id) ?? []
+        const matchGames = gamesOf(match)
         const detail = match.completed
             ? matchGames.length > 0
                 ? describeResult(countWins(matchGames, playerId))
@@ -133,7 +84,7 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
                   week: weekOf(match),
                   title: nameOf(match),
                   detail: `Weight ${getWeights(match, playerId).join(':')}`,
-                  onMessage: isChatOpen(match) ? () => setChatting(match) : undefined,
+                  onMessage: isChatOpen(match) ? () => openChat(match) : undefined,
               }
 
     const playable = thisWeek.filter((m) => !m.is_bye)
@@ -156,19 +107,7 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
 
     return (
         <>
-            {paying && (
-                <PaymentDialog
-                    open
-                    currentPlayer={player}
-                    dues={duesFor(paying)}
-                    match={paying}
-                    opponentName={nameOf(paying)}
-                    onClose={() => setPaying(null)}
-                />
-            )}
-            {chatting && (
-                <MatchChatDialog matchId={chatting.match_id} onClose={() => setChatting(null)} />
-            )}
+            {data.dialogs}
 
             <Box sx={{ mb: 2.5 }}>
                 <Typography component="h1" variant="h4">
@@ -199,7 +138,7 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
                 }}
             >
                 <Stack spacing={2}>
-                    {matchesLoading || playersLoading || paymentsLoading ? (
+                    {isLoading ? (
                         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
                             <CircularProgress />
                         </Box>
@@ -219,7 +158,7 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
                         ratingPath={pathTo('/profile/rating')}
                         season={season}
                     />
-                    {!matchesLoading && !playersLoading && (
+                    {!isLoading && (
                         <>
                             <HomeMatchList
                                 all={{
