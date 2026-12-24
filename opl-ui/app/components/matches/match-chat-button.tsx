@@ -1,4 +1,4 @@
-import { Box, Button } from '@mui/material'
+import { Button } from '@mui/material'
 import { useState } from 'react'
 
 import { ChatIcon } from '~/components/icons'
@@ -9,11 +9,11 @@ export const MatchChatButton: React.FC<{ matchId: number }> = ({ matchId }) => {
     const [open, setOpen] = useState(false)
 
     return (
-        <Box sx={{ mt: 2 }}>
-            <Button color="inherit" size="small" startIcon={<ChatIcon />} onClick={() => setOpen(true)}>
+        <>
+            <Button color="inherit" startIcon={<ChatIcon />} sx={{ alignSelf: 'flex-start', minHeight: 44 }} onClick={() => setOpen(true)}>
                 View Chat
             </Button>
             {open && <MatchChatDialog matchId={matchId} onClose={() => setOpen(false)} />}
-        </Box>
+        </>
     )
 }

@@ -129,9 +129,9 @@ test('the admin confirms both payments, which completes the match', async ({ pag
         [opponentName, playerName],
     ]) {
         const row = page
-            .getByText(`${name} sent`)
-            .locator('xpath=ancestor::div[contains(@class, "MuiBox-root")][2]')
-            .filter({ hasText: `vs. ${against}` })
+            .getByRole('listitem')
+            .filter({ hasText: `${name} sent` })
+            .filter({ hasText: `vs ${against}` })
 
         await row.getByRole('button', { name: 'Confirm' }).click()
         await expect(row).toHaveCount(0)

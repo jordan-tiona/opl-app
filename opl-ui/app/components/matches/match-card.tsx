@@ -275,7 +275,9 @@ export const MatchCard: React.FC<MatchCardProps> = memo(
                                 ) : null}
 
                                 {expanded && <PaymentStatus match={match} players={players} />}
-                                <MatchChatButton matchId={match.match_id} />
+                                <Box sx={{ mt: 2 }}>
+<MatchChatButton matchId={match.match_id} />
+</Box>
                             </>
                         )}
                     </CardContent>

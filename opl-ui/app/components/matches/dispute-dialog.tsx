@@ -3,13 +3,9 @@ import {
     Button,
     Checkbox,
     CircularProgress,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Divider,
     FormControl,
     FormControlLabel,
+    type FormControlLabelProps,
     FormGroup,
     FormLabel,
     Radio,
@@ -17,14 +13,13 @@ import {
     Stack,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
+import { SheetDialog } from '~/components/common'
 import {
     describeRecord,
-    differingGames,
-    formatMatchWeek,
+    formatWeekRange,
     isVoidedByRule,
-    type GameInput,
     type Match,
     type MatchScoreSubmission,
     type Player,
@@ -32,19 +27,91 @@ import {
 } from '~/lib'
 import { usePlayerRecord, useRemoveStrike, useResolveDispute } from '~/lib/react-query'
 
+import { getEntries, ScoreComparison } from './score-comparison'
+
 interface DisputeDialogProps {
     match: Match
     player1: Player
     player2: Player
     weights: [number, number]
     submissions: MatchScoreSubmission[]
-    open: boolean
     onClose: () => void
 }
 
 const VOID = 'void'
 
-const fullName = (player: Player) => `${player.first_name} ${player.last_name}`
+const labelSx = {
+    mb: 1,
+    fontWeight: 700,
+    '&, &.Mui-focused': { color: 'text.primary' },
+} as const
+
+/** A choice as wide as the dialog, with an edge that shows when it's picked. */
+const Option: React.FC<FormControlLabelProps> = (props) => (
+    <FormControlLabel
+        {...props}
+        sx={{
+            m: 0,
+            minHeight: 54,
+            px: 1,
+            py: 0.5,
+            border: 2,
+            borderColor: 'divider',
+            borderRadius: 3.5,
+            '&:has(input:checked)': { borderColor: 'primary.main', bgcolor: 'background.raised' },
+            '&:has(input:focus-visible)': { outline: 3, outlineOffset: 2 },
+        }}
+    />
+)
+
+/** How often the player's scores have been in question, and any strike this match gave them. */
+const PlayerRecordLine: React.FC<{ player: Player; matchId: number }> = ({ player, matchId }) => {
+    const { showSnackbar } = useSnackbar()
+    const { data: record } = usePlayerRecord(player.player_id)
+    const removeStrike = useRemoveStrike()
+
+    const handleRemove = async (strikeId: number) => {
+        try {
+            await removeStrike.mutateAsync(strikeId)
+            showSnackbar('Strike removed', 'success')
+        } catch (err) {
+            showSnackbar(err instanceof Error ? err.message : 'Failed to remove the strike', 'error')
+        }
+    }
+
+    return (
+        <div>
+            <Typography color="text.secondary" component="div" variant="body2">
+                <Box component="strong" sx={{ color: 'text.primary' }}>
+                    {player.first_name}:
+                </Box>{' '}
+                {record ? describeRecord(record) : <CircularProgress size={14} />}
+            </Typography>
+            {record?.strikes
+                .filter((s) => s.active && s.match_id === matchId)
+                .map((strike) => (
+                    <Box
+                        key={strike.strike_id}
+                        sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}
+                    >
+                        <Typography color="error" variant="body2">
+                            Has a strike from this match
+                        </Typography>
+                        <Button
+                            aria-label={`Remove ${player.first_name}'s strike`}
+                            color="error"
+                            disabled={removeStrike.isPending}
+                            sx={{ minHeight: 44 }}
+                            variant="outlined"
+                            onClick={() => handleRemove(strike.strike_id)}
+                        >
+                            Remove
+                        </Button>
+                    </Box>
+                ))}
+        </div>
+    )
+}
 
 /**
  * Lets an admin settle a score: compare what each player entered, with how often each has been
@@ -54,71 +121,22 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
     match,
     player1,
     player2,
-    weights: [p1Weight, p2Weight],
+    weights,
     submissions,
-    open,
     onClose,
 }) => {
     const { showSnackbar } = useSnackbar()
     const resolve = useResolveDispute()
-    const removeStrike = useRemoveStrike()
-    const { data: record1 } = usePlayerRecord(open ? player1.player_id : 0)
-    const { data: record2 } = usePlayerRecord(open ? player2.player_id : 0)
     // A submission id, or VOID
     const [decision, setDecision] = useState('')
     const [strikes, setStrikes] = useState<number[]>([])
-
-    useEffect(() => {
-        if (open) {
-            setDecision('')
-            setStrikes([])
-        }
-    }, [open])
-
-    const entries = [
-        { player: player1, record: record1 },
-        { player: player2, record: record2 },
-    ].map((entry) => {
-        const submission = submissions.find(
-            (s) => s.submitted_by_player_id === entry.player.player_id,
-        )
-
-        return {
-            ...entry,
-            submission,
-            games: submission ? (JSON.parse(submission.games_json) as GameInput[]) : [],
-        }
-    })
+    const players: [Player, Player] = [player1, player2]
     const voided = isVoidedByRule(match)
-    const different =
-        entries[0].submission && entries[1].submission
-            ? differingGames(entries[0].games, entries[1].games)
-            : []
-
-    const formatGame = (game: GameInput) => {
-        const p1Won = game.winner_id === player1.player_id
-        const p1Score = p1Won ? p1Weight : p1Weight - game.balls_remaining
-        const p2Score = p1Won ? p2Weight - game.balls_remaining : p2Weight
-
-        return `${player1.first_name} ${p1Score} – ${p2Score} ${player2.first_name}`
-    }
 
     const toggleStrike = (playerId: number) =>
         setStrikes((prev) =>
             prev.includes(playerId) ? prev.filter((id) => id !== playerId) : [...prev, playerId],
         )
-
-    const handleRemoveStrike = async (strikeId: number) => {
-        try {
-            await removeStrike.mutateAsync(strikeId)
-            showSnackbar('Strike removed', 'success')
-        } catch (err) {
-            showSnackbar(
-                err instanceof Error ? err.message : 'Failed to remove the strike',
-                'error',
-            )
-        }
-    }
 
     const handleSettle = async () => {
         try {
@@ -137,120 +155,75 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
     }
 
     return (
-        <Dialog
-            fullWidth
-            aria-labelledby="dispute-title"
-            maxWidth="md"
-            open={open}
+        <SheetDialog
+            maxWidth="sm"
+            subtitle={
+                <>
+                    {voided && 'Voided by the rules · '}
+                    {formatWeekRange(match.scheduled_date)} · Race to {match.race} · Weight{' '}
+                    {weights.join(':')}
+                </>
+            }
+            title={players.map((p) => `${p.first_name} ${p.last_name}`).join(' vs ')}
             onClose={onClose}
         >
-            <DialogTitle id="dispute-title">Settle the Score</DialogTitle>
-            <DialogContent>
-                <Typography color="text.secondary" sx={{ mb: 2 }} variant="body2">
-                    {voided && 'Voided by the rules · '}
-                    {formatMatchWeek(match.scheduled_date)} · Race to {match.race}
-                    {different.length > 0 &&
-                        ` · ${different.length} ${different.length === 1 ? 'game differs' : 'games differ'}`}
-                </Typography>
+            <ScoreComparison
+                entries={getEntries(submissions, [player1.player_id, player2.player_id])}
+                players={players}
+                weights={weights}
+            />
 
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
-                    {entries.map(({ player, record, submission, games }) => (
-                        <Box key={player.player_id} sx={{ flex: 1 }}>
-                            <Typography fontWeight={600}>{fullName(player)}</Typography>
-                            {record ? (
-                                <Typography
-                                    color={
-                                        record.strikes.some((s) => s.active)
-                                            ? 'warning.main'
-                                            : 'text.secondary'
-                                    }
-                                    variant="body2"
-                                >
-                                    {describeRecord(record)}
-                                </Typography>
-                            ) : (
-                                <CircularProgress size={14} />
-                            )}
-                            {record?.strikes
-                                .filter((s) => s.active && s.match_id === match.match_id)
-                                .map((strike) => (
-                                    <Box
-                                        key={strike.strike_id}
-                                        sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-                                    >
-                                        <Typography color="error" variant="body2">
-                                            Has a strike from this match
-                                        </Typography>
-                                        <Button
-                                            color="error"
-                                            disabled={removeStrike.isPending}
-                                            size="small"
-                                            onClick={() => handleRemoveStrike(strike.strike_id)}
-                                        >
-                                            Remove
-                                        </Button>
-                                    </Box>
-                                ))}
-                            <Box sx={{ mt: 1 }}>
-                                {submission ? (
-                                    games.map((game, i) => (
-                                        <Typography
-                                            color={
-                                                different.includes(i) ? 'warning.main' : undefined
-                                            }
-                                            fontWeight={different.includes(i) ? 600 : undefined}
-                                            key={i}
-                                            variant="body2"
-                                        >
-                                            Game {i + 1}: {formatGame(game)}
-                                        </Typography>
-                                    ))
-                                ) : (
-                                    <Typography color="text.secondary" variant="body2">
-                                        Hasn't entered a score
-                                    </Typography>
-                                )}
-                            </Box>
-                        </Box>
-                    ))}
-                </Stack>
+            <Stack spacing={0.75}>
+                {players.map((player) => (
+                    <PlayerRecordLine
+                        key={player.player_id}
+                        matchId={match.match_id}
+                        player={player}
+                    />
+                ))}
+            </Stack>
 
-                <Divider sx={{ my: 2 }} />
+            <FormControl>
+                <FormLabel id="dispute-decision" sx={labelSx}>
+                    Decision
+                </FormLabel>
+                <RadioGroup
+                    aria-labelledby="dispute-decision"
+                    sx={{ gap: 1 }}
+                    value={decision}
+                    onChange={(e) => setDecision(e.target.value)}
+                >
+                    {players.map((player) => {
+                        const submission = submissions.find(
+                            (s) => s.submitted_by_player_id === player.player_id,
+                        )
 
-                <FormControl>
-                    <FormLabel id="dispute-decision">Decision</FormLabel>
-                    <RadioGroup
-                        aria-labelledby="dispute-decision"
-                        value={decision}
-                        onChange={(e) => setDecision(e.target.value)}
-                    >
-                        {entries.map(
-                            ({ player, submission }) =>
-                                submission && (
-                                    <FormControlLabel
-                                        control={<Radio />}
-                                        key={player.player_id}
-                                        label={`Use ${player.first_name}'s score`}
-                                        value={String(submission.submission_id)}
-                                    />
-                                ),
-                        )}
-                        <FormControlLabel
-                            control={<Radio />}
-                            label={
-                                voided
-                                    ? 'Keep it void: no points or rating change for either player'
-                                    : 'Void the match: no points or rating change for either player'
-                            }
-                            value={VOID}
-                        />
-                    </RadioGroup>
-                </FormControl>
+                        return (
+                            submission && (
+                                <Option
+                                    control={<Radio />}
+                                    key={player.player_id}
+                                    label={`Use ${player.first_name}'s score`}
+                                    value={String(submission.submission_id)}
+                                />
+                            )
+                        )
+                    })}
+                    <Option
+                        control={<Radio />}
+                        label={`${voided ? 'Keep it void' : 'Void the match'}: no points or rating change for either player`}
+                        value={VOID}
+                    />
+                </RadioGroup>
+            </FormControl>
 
-                <FormGroup sx={{ mt: 2 }}>
-                    <FormLabel>If it looks like cheating</FormLabel>
-                    {entries.map(({ player }) => (
-                        <FormControlLabel
+            <FormControl component="fieldset">
+                <FormLabel component="legend" sx={labelSx}>
+                    If it looks like cheating
+                </FormLabel>
+                <FormGroup sx={{ gap: 1 }}>
+                    {players.map((player) => (
+                        <Option
                             control={
                                 <Checkbox
                                     checked={strikes.includes(player.player_id)}
@@ -262,17 +235,21 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
                         />
                     ))}
                 </FormGroup>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
+            </FormControl>
+
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 1.25, pt: 0.5 }}>
+                <Button size="large" variant="outlined" onClick={onClose}>
+                    Cancel
+                </Button>
                 <Button
                     disabled={!decision || resolve.isPending}
+                    size="large"
                     variant="contained"
                     onClick={handleSettle}
                 >
                     {resolve.isPending ? 'Settling...' : 'Settle'}
                 </Button>
-            </DialogActions>
-        </Dialog>
+            </Box>
+        </SheetDialog>
     )
 }

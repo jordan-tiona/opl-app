@@ -52,15 +52,16 @@ export const SubmittedScores: React.FC<SubmittedScoresProps> = ({
                 {isVoidedByRule(match) ? 'Review' : 'Settle Score'}
             </Button>
             <Divider sx={{ my: 2 }} />
-            <DisputeDialog
-                match={match}
-                open={open}
-                player1={player1}
-                player2={player2}
-                submissions={submissions}
-                weights={weights}
-                onClose={() => setOpen(false)}
-            />
+            {open && (
+                <DisputeDialog
+                    match={match}
+                    player1={player1}
+                    player2={player2}
+                    submissions={submissions}
+                    weights={weights}
+                    onClose={() => setOpen(false)}
+                />
+            )}
         </>
     )
 }
