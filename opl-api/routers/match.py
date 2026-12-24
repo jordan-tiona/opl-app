@@ -900,12 +900,15 @@ def delete_match(match_id: int, session: Session = Depends(get_session), _admin:
             detail="This match has been played, so it can't be deleted. "
             "If the score is wrong, edit it instead.",
         )
-    if session.exec(
-        select(Payment).where(Payment.match_id == match_id, Payment.status == "confirmed")
-    ).first():
+    if db_match.score_status == "confirmed":
         raise HTTPException(
             status_code=400,
-            detail="Dues for this match have been confirmed, so it can't be deleted.",
+            detail="The players agreed on a score for this match, so it can't be deleted.",
+        )
+    if session.exec(select(Payment).where(Payment.match_id == match_id)).first():
+        raise HTTPException(
+            status_code=400,
+            detail="Dues have been paid for this match, so it can't be deleted.",
         )
     db_match.deleted = True
     session.add(db_match)
