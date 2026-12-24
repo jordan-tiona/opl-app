@@ -1,4 +1,4 @@
-import { Autocomplete, Box, MenuItem, TextField } from '@mui/material'
+import { Autocomplete, Box, MenuItem, TextField, useMediaQuery, useTheme } from '@mui/material'
 import { useMemo } from 'react'
 import DatePicker from 'react-datepicker'
 
@@ -34,6 +34,8 @@ export const MatchFilters: React.FC<MatchFiltersProps> = ({
     onCompletionFilterChange,
     players,
 }: MatchFiltersProps) => {
+    const theme = useTheme()
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const { data: sessions } = useSessions()
     const { data: divisions } = useDivisions()
 
@@ -63,21 +65,33 @@ export const MatchFilters: React.FC<MatchFiltersProps> = ({
                 mb: { md: 2.5 },
             }}
         >
-            <DatePicker
-                selectsRange
-                customInput={<input aria-label="Dates" className="date-range-picker-input" />}
-                dateFormat="MMM d, yyyy"
-                endDate={dateRange.end ? new Date(dateRange.end + 'T00:00:00') : null}
-                placeholderText="Any dates"
-                startDate={dateRange.start ? new Date(dateRange.start + 'T00:00:00') : null}
-                wrapperClassName="date-range-picker"
-                onChange={([start, end]) => {
-                    onDateRangeChange({
-                        start: start ? toLocalDateString(start) : '',
-                        end: end ? toLocalDateString(end) : '',
-                    })
-                }}
-            />
+            {/* The open calendar is placed next to the input, so without this it would take a column */}
+            <div>
+                <DatePicker
+                    selectsRange
+                    customInput={
+                        <input
+                            aria-label="Dates"
+                            className="date-range-picker-input"
+                            // A phone's keyboard would cover the calendar. Real keyboards still work.
+                            inputMode="none"
+                        />
+                    }
+                    dateFormat="MMM d, yyyy"
+                    endDate={dateRange.end ? new Date(dateRange.end + 'T00:00:00') : null}
+                    placeholderText="Any dates"
+                    startDate={dateRange.start ? new Date(dateRange.start + 'T00:00:00') : null}
+                    // Over the whole screen, because the sheet the filters are in would cut it off
+                    withPortal={isMobile}
+                    wrapperClassName="date-range-picker"
+                    onChange={([start, end]) => {
+                        onDateRangeChange({
+                            start: start ? toLocalDateString(start) : '',
+                            end: end ? toLocalDateString(end) : '',
+                        })
+                    }}
+                />
+            </div>
 
             <Autocomplete
                 filterOptions={(options, { inputValue }) => {
