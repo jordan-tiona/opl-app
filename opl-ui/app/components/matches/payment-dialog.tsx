@@ -8,13 +8,14 @@ import {
     DialogContent,
     DialogTitle,
     Divider,
-    Tab,
-    Tabs,
+    Stack,
     Typography,
 } from '@mui/material'
 import { QRCodeSVG } from 'qrcode.react'
 import { useRef, useState } from 'react'
 
+import { PageTabs } from '~/components/common'
+import { CheckCircleIcon } from '~/components/icons'
 import {
     DEMO_MODE,
     formatMatchWeek,
@@ -44,7 +45,7 @@ interface PaymentOption {
 /** A scannable QR code on a white tile so it stays readable in dark mode. */
 const QrTile: React.FC<{ value: string; caption: string; blurred?: boolean }> = ({ value, caption, blurred }) => (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, my: 1 }}>
-        <Box sx={{ p: 1, bgcolor: '#fff', borderRadius: 1, lineHeight: 0, filter: blurred ? 'blur(6px)' : undefined }}>
+        <Box sx={{ p: 1, bgcolor: '#fff', borderRadius: 3, lineHeight: 0, filter: blurred ? 'blur(6px)' : undefined }}>
             <QRCodeSVG level="M" marginSize={2} size={148} value={value} />
         </Box>
         <Typography color="text.secondary" textAlign="center" variant="caption">
@@ -86,16 +87,19 @@ const Receipt: React.FC<{ payment: Payment; match: Match; opponentName?: string 
 
     return (
         <Box sx={{ py: 1 }}>
-            <Typography color="success.main" fontWeight={600} sx={{ mb: 2 }}>
-                ✓ Your dues for this match have been paid and confirmed.
-            </Typography>
+            <Box sx={{ display: 'flex', gap: 1.25, mb: 2.5 }}>
+                <CheckCircleIcon color="success" sx={{ fontSize: 22, mt: '1px' }} />
+                <Typography fontWeight={600}>
+                    Your dues for this match have been paid and confirmed.
+                </Typography>
+            </Box>
             <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 3, rowGap: 1, m: 0 }}>
                 {rows
                     .filter(([, value]) => value)
                     .map(([label, value]) => (
                         <Box key={label} sx={{ display: 'contents' }}>
                             <Typography color="text.secondary" component="dt">{label}</Typography>
-                            <Typography component="dd" sx={{ m: 0 }}>{value}</Typography>
+                            <Typography component="dd" fontWeight={600} sx={{ m: 0 }}>{value}</Typography>
                         </Box>
                     ))}
             </Box>
@@ -185,7 +189,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     const handleReport = async (method: string) => {
         try {
             await reportPayment.mutateAsync({ matchId: match.match_id, paymentMethod: method })
-            showSnackbar("Payment reported — the admin will confirm once received.", 'success')
+            showSnackbar('Payment reported. The admin will confirm it once it arrives.', 'success')
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to report payment', 'error')
         }
@@ -212,8 +216,11 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
             return (
                 <Box sx={{ py: 2 }}>
                     <Typography color="text.secondary">
-                        Your payment via <strong>{myPayment.payment_method}</strong> has been reported
-                        and is awaiting admin confirmation.
+                        You reported paying with{' '}
+                        <strong>
+                            {METHOD_NAMES[myPayment.payment_method ?? ''] ?? myPayment.payment_method}
+                        </strong>
+                        . The admin will confirm it once it arrives.
                     </Typography>
                 </Box>
             )
@@ -221,35 +228,25 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
 
         return (
             <Box>
-                <Typography sx={{ mb: 2 }} variant="body2">
-                    Send <strong>${dues}</strong> for league dues, then tap the button for the
-                    method you used to notify the admin.
+                <Typography sx={{ mb: 2 }}>
+                    Send <strong>${dues}</strong> for league dues, then tap{' '}
+                    <strong>I&apos;ve Paid</strong> so the admin knows to look for it.
                 </Typography>
 
                 {selected ? (
                     <>
-                        <Tabs
-                            aria-label="Payment method"
-                            textColor="inherit"
+                        <PageTabs
+                            fullWidth
+                            label="Payment method"
+                            tabs={options.map(({ key, name }) => ({ value: key, label: name }))}
                             value={selected.key}
-                            variant="fullWidth"
-                            onChange={(_, key) => setSelectedKey(key)}
-                        >
-                            {options.map((option) => (
-                                <Tab
-                                    key={option.key}
-                                    label={option.name}
-                                    sx={{ textTransform: 'none' }}
-                                    value={option.key}
-                                />
-                            ))}
-                        </Tabs>
+                            onChange={setSelectedKey}
+                        />
                         <Box
                             sx={{
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'center',
-                                pt: 2,
                                 touchAction: 'pan-y',
                             }}
                             onTouchEnd={handleTouchEnd}
@@ -258,18 +255,18 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                             }}
                         >
                             {selected.key === 'zelle' && (
-                                <Typography sx={{ overflowWrap: 'anywhere' }} variant="body2">
+                                <Typography sx={{ overflowWrap: 'anywhere' }}>
                                     Send to <strong>{DEMO_MODE ? "the league's Zelle" : zelleInfo}</strong>
                                 </Typography>
                             )}
                             <QrTile blurred={DEMO_MODE} caption={selected.caption} value={selected.qr} />
-                            <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+                            <Stack spacing={1.25} sx={{ width: '100%', mt: 1.5 }}>
                                 {selected.url && (
                                     <Button
                                         disabled={DEMO_MODE}
                                         href={selected.url}
                                         rel="noopener noreferrer"
-                                        size="small"
+                                        size="large"
                                         target="_blank"
                                         variant="outlined"
                                     >
@@ -278,13 +275,13 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                                 )}
                                 <Button
                                     disabled={DEMO_MODE || reportPayment.isPending}
-                                    size="small"
+                                    size="large"
                                     variant="contained"
                                     onClick={() => handleReport(selected.key)}
                                 >
                                     I&apos;ve Paid via {selected.name}
                                 </Button>
-                            </Box>
+                            </Stack>
                         </Box>
                     </>
                 ) : (
@@ -323,7 +320,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                         {!match.completed && (
                             <>
                                 <Divider sx={{ my: 2 }} />
-                                <Typography color="text.secondary" variant="caption">
+                                <Typography color="text.secondary" variant="body2">
                                     Both players must pay and have their payments confirmed before the match
                                     is officially scored and ratings update.
                                 </Typography>

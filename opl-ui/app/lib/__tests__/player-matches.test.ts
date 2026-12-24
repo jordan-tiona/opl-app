@@ -1,4 +1,4 @@
-import { groupPlayerMatches } from '~/lib'
+import { groupBySession, groupPlayerMatches } from '~/lib'
 import { createMatch } from '~/test'
 
 // Wednesday of the week of Dec 14, 2026
@@ -21,42 +21,42 @@ describe('groupPlayerMatches', () => {
     const all = [inTwoWeeks, lastWeek, thisWeek, nextWeek, notPlayed, awaitingDues]
 
     it('lists upcoming matches soonest first', () => {
-        expect(ids(groupPlayerMatches(all, NOW).upcoming)).toEqual([3, 4, 5, 6])
+        expect(ids(groupPlayerMatches(all, NOW).upcoming)).toEqual([4, 5, 6])
     })
 
-    it('keeps a past match upcoming while it waits for dues', () => {
-        expect(ids(groupPlayerMatches(all, NOW).upcoming)).toContain(3)
+    it('lists played ones most recent first, also while they wait for dues', () => {
+        expect(ids(groupPlayerMatches(all, NOW).played)).toEqual([3, 2, 1])
     })
 
-    it("keeps a past match upcoming while its scores don't match, so they can be corrected", () => {
-        for (const score_status of ['needs_review', 'disputed'] as const) {
-            const { upcoming, current } = groupPlayerMatches([{ ...notPlayed, score_status }], NOW)
+    it("keeps this week's match upcoming until it's complete", () => {
+        const scored = { ...thisWeek, score_status: 'confirmed' } as const
 
-            expect(ids(upcoming)).toEqual([2])
-            expect(ids(current)).toEqual([2])
-        }
+        expect(ids(groupPlayerMatches([scored], NOW).upcoming)).toEqual([4])
+        expect(ids(groupPlayerMatches([{ ...scored, completed: true }], NOW).played)).toEqual([4])
     })
 
-    it('moves a match that was voided or marked as not played to completed right away', () => {
-        const { upcoming, completed } = groupPlayerMatches([{ ...nextWeek, incompleted: true }], NOW)
-
-        expect(ids(upcoming)).toEqual([])
-        expect(ids(completed)).toEqual([5])
-    })
-
-    it('moves a match to completed when it is played, or its week ends', () => {
-        expect(ids(groupPlayerMatches(all, NOW).completed)).toEqual([2, 1])
-    })
-
-    it('shows what needs doing now on the overview, then the next match', () => {
-        expect(ids(groupPlayerMatches(all, NOW).current)).toEqual([3, 4, 5])
-    })
-
-    it('shows just the next match on the overview between weeks', () => {
-        expect(ids(groupPlayerMatches([nextWeek, inTwoWeeks], NOW).current)).toEqual([5])
+    it('moves a match that was voided or marked as not played right away', () => {
+        expect(ids(groupPlayerMatches([{ ...nextWeek, incompleted: true }], NOW).played)).toEqual([
+            5,
+        ])
     })
 
     it('handles a player with no matches', () => {
-        expect(groupPlayerMatches([], NOW)).toEqual({ upcoming: [], completed: [], current: [] })
+        expect(groupPlayerMatches([], NOW)).toEqual({ upcoming: [], played: [] })
+    })
+})
+
+describe('groupBySession', () => {
+    it('keeps the order of the matches', () => {
+        const matches = [
+            createMatch({ match_id: 1, session_id: 9 }),
+            createMatch({ match_id: 2, session_id: 4 }),
+            createMatch({ match_id: 3, session_id: 9 }),
+        ]
+
+        expect(groupBySession(matches).map((g) => [g.sessionId, ids(g.matches)])).toEqual([
+            [9, [1, 3]],
+            [4, [2]],
+        ])
     })
 })

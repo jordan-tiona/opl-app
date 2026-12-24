@@ -1,78 +1,13 @@
-import { Box, Container, Divider, Link, Paper, Stack, Typography } from '@mui/material'
+import { Box, Container, Divider, Link, Typography } from '@mui/material'
 import type React from 'react'
 import { useEffect } from 'react'
 import { Link as RouterLink } from 'react-router'
 
-import {
-    ChatIcon,
-    CheckCircleIcon,
-    ClockIcon,
-    DuesIcon,
-    EditIcon,
-    ErrorIcon,
-    PaidIcon,
-} from '~/components/icons'
 import { LEAGUE_PHONE, LEAGUE_SMS, markHelpSeen, pageMeta } from '~/lib'
 
 import type { Route } from './+types/help'
 
 export const meta: Route.MetaFunction = () => pageMeta('Help')
-
-type IconColor = 'inherit' | 'info' | 'warning' | 'error' | 'success'
-
-// The same icons and colors as in the player's list of upcoming matches
-const ICONS: { icon: React.ElementType; color: IconColor; name: string; meaning: string }[] = [
-    { icon: ChatIcon, color: 'inherit', name: 'Message', meaning: 'Chat with your opponent.' },
-    {
-        icon: EditIcon,
-        color: 'inherit',
-        name: 'Enter score',
-        meaning: 'Enter the score after you play.',
-    },
-    {
-        icon: ClockIcon,
-        color: 'info',
-        name: 'Score pending',
-        meaning: 'Yours is in, waiting on your opponent. Tap to view or change it.',
-    },
-    {
-        icon: ErrorIcon,
-        color: 'warning',
-        name: "Scores don't match",
-        meaning: 'Tap to compare the two.',
-    },
-    {
-        icon: ErrorIcon,
-        color: 'error',
-        name: 'Disputed',
-        meaning:
-            'Not sorted out in time, and too different to settle by the rules. The admin will settle it.',
-    },
-    {
-        icon: CheckCircleIcon,
-        color: 'success',
-        name: 'Score confirmed',
-        meaning: 'Both scores agree.',
-    },
-    {
-        icon: DuesIcon,
-        color: 'success',
-        name: 'Pay dues',
-        meaning: 'Pay for this match.',
-    },
-    {
-        icon: ClockIcon,
-        color: 'warning',
-        name: 'Payment pending',
-        meaning: 'Paid, waiting for the admin to confirm.',
-    },
-    {
-        icon: PaidIcon,
-        color: 'success',
-        name: 'Dues paid',
-        meaning: 'Confirmed. Tap for a receipt.',
-    },
-]
 
 const SECTIONS = [
     { id: 'signing-in', title: 'Signing In' },
@@ -189,35 +124,16 @@ export const HelpPage: React.FC = () => {
                         has changed.
                     </Text>
                     <Text>
-                        In the full list of upcoming matches, icons show where each one stands. Tap
-                        one to see its name.
+                        In every list, a pair of numbers like{' '}
+                        <Box component="strong" sx={{ color: 'primary.main' }}>
+                            7
+                        </Box>
+                        :
+                        <Box component="strong" sx={{ color: 'info.main' }}>
+                            8
+                        </Box>{' '}
+                        is the weight: how many balls you need to win a game, then your opponent.
                     </Text>
-                    <Screenshot
-                        alt="Two match cards with their icons"
-                        height={610}
-                        src="match-icons"
-                        width={716}
-                    />
-                    <Paper sx={{ p: 2 }} variant="outlined">
-                        <Stack spacing={1.5}>
-                            {ICONS.map(({ icon: Icon, color, name, meaning }) => (
-                                <Stack
-                                    alignItems="flex-start"
-                                    direction="row"
-                                    key={name}
-                                    spacing={1.5}
-                                >
-                                    <Icon color={color} sx={{ fontSize: 22, mt: 0.25 }} />
-                                    <Typography color="text.secondary" variant="body2">
-                                        <Box component="strong" sx={{ color: 'text.primary' }}>
-                                            {name}:
-                                        </Box>{' '}
-                                        {meaning}
-                                    </Typography>
-                                </Stack>
-                            ))}
-                        </Stack>
-                    </Paper>
                 </Section>
 
                 <Section id="setting-up">
@@ -228,7 +144,7 @@ export const HelpPage: React.FC = () => {
                     <Text>
                         Tap <strong>Message</strong> to chat with your opponent, no phone numbers
                         needed. The chat opens the week before your match and closes when the match
-                        week ends, unless your scores don&apos;t match yet. A red dot means an unread message. League admins can read these
+                        week ends, unless your scores don&apos;t match yet. A red label counts the messages you haven't read. League admins can read these
                         chats.
                     </Text>
                     <Screenshot
@@ -275,9 +191,9 @@ export const HelpPage: React.FC = () => {
                         width={652}
                     />
                     <Text>
-                        The match says it's waiting for the admin until they confirm. Then your
-                        receipt is on the match, or under its green <strong>Dues paid</strong> icon
-                        in your list of played matches. The match counts once both players' dues are
+                        The match says it's waiting for the admin until they confirm. After
+                        that, tap the match in your list of played matches and then{' '}
+                        <strong>See Receipt</strong>. The match counts once both players' dues are
                         confirmed.
                     </Text>
                     <Screenshot

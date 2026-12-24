@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
 import { isAdminPath } from '../app/lib/access'
 import { recentMatches } from '../app/lib/division-matches'
+import { formatWeekRange } from '../app/lib/utils'
 import routes from '../app/routes'
 
 import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test } from './helpers'
@@ -233,11 +234,19 @@ test.describe('player on a phone', () => {
         })
     }
 
-    test('says which session each completed match is from', async ({ page, request }) => {
+    test('says which session played matches are from', async ({ page, request }) => {
         const [session] = await apiGet<Session[]>(request, demoPlayer(), '/sessions/')
 
         await page.goto('/profile/matches?tab=played')
-        await expect(page.getByText(session.name, { exact: true }).first()).toBeVisible()
+        await expect(page.getByRole('heading', { name: session.name })).toBeVisible()
+    })
+
+    test('opens a played match for its games and receipt', async ({ page }) => {
+        await page.goto('/profile/matches?tab=played')
+        await page.getByRole('button', { name: /(Won|Lost)$/ }).first().click()
+        await expect(page.getByText(/^Your rating went from \d+ to \d+$/)).toBeVisible()
+        await page.getByRole('button', { name: 'See Receipt' }).click()
+        await expect(page.getByRole('dialog', { name: 'Dues Receipt' })).toBeVisible()
     })
 
     test('sends a message in a match chat', async ({ page, request }) => {
@@ -268,17 +277,12 @@ test.describe('player on a phone', () => {
 
         await page.goto('/profile/matches')
         const opponent = open!.players.find((p) => p.player_id !== player.player_id)!
-        const card = page
-            .locator('.MuiCard-root')
-            .filter({ hasText: `vs. ${opponent.name}` })
-            .filter({
-                hasText: new Date(match.scheduled_date).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                }),
-            })
+        const row = page
+            .getByRole('listitem')
+            .filter({ hasText: opponent.name })
+            .filter({ hasText: formatWeekRange(match.scheduled_date) })
 
-        await card.getByRole('button', { name: 'Message' }).click()
+        await row.getByRole('button', { name: /^Message/ }).click()
         const dialog = page.getByRole('dialog')
         const text = `See you at 7? (${Date.now()})`
 

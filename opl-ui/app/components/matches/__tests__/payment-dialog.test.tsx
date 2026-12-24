@@ -68,7 +68,7 @@ describe('PaymentDialog', () => {
         fireEvent.click(screen.getByRole('button', { name: "I've Paid via Venmo" }))
 
         await waitFor(() => expect(report).toHaveBeenCalledWith(7, 'venmo'))
-        expect(await screen.findByText(/the admin will confirm/)).toBeInTheDocument()
+        expect(await screen.findByText(/^Payment reported/)).toBeInTheDocument()
     })
 
     it('shows a receipt once the admin confirms', async () => {
