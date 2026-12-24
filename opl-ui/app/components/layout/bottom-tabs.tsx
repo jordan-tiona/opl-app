@@ -26,6 +26,9 @@ const tabSx = {
     fontFamily: 'inherit',
     fontSize: '0.8rem',
     fontWeight: 600,
+    // Cancels the scroll padding below. It would count the tabs as covered, so the page would jump
+    // to its end each time one gets the focus, such as when More closes.
+    scrollMarginBottom: `calc(-1 * ${HEIGHT})`,
     // Inside the tab, where the edge of the screen can't cut it off
     '&.Mui-focusVisible': { outlineOffset: -3 },
     '&[aria-current]': { color: 'text.primary' },
@@ -33,7 +36,7 @@ const tabSx = {
 } as const
 
 interface BottomTabsProps {
-    /** Opens the rest of the navigation, which only an admin has a tab for */
+    /** Opens the rest of the navigation */
     onMore: () => void
 }
 
@@ -94,17 +97,15 @@ export const BottomTabs: React.FC<BottomTabsProps> = ({ onMore }: BottomTabsProp
                         )}
                     </ButtonBase>
                 ))}
-                {user?.is_admin && (
-                    <ButtonBase
-                        aria-current={more.some((item) => isCurrent(item, pathname)) || undefined}
-                        aria-haspopup="dialog"
-                        sx={tabSx}
-                        onClick={onMore}
-                    >
-                        <MoreIcon />
-                        More
-                    </ButtonBase>
-                )}
+                <ButtonBase
+                    aria-current={more.some((item) => isCurrent(item, pathname)) || undefined}
+                    aria-haspopup="dialog"
+                    sx={tabSx}
+                    onClick={onMore}
+                >
+                    <MoreIcon />
+                    More
+                </ButtonBase>
             </Box>
         </>
     )

@@ -121,7 +121,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="A player's home page, with this week's match at the top"
-                    height={2480}
+                    height={2464}
                     src="home"
                     width={780}
                 />
@@ -223,9 +223,9 @@ export const HelpPage: React.FC = () => {
                     ]}
                 />
                 <ReadingText>
-                    To turn either off, tap your profile at the top of the app, or your name on
-                    desktop. Flip the switch and save. Every email also has a link to stop
-                    receiving them.
+                    To turn either off, tap <strong>More</strong> and then{' '}
+                    <strong>Your Account</strong>, or your name on desktop. Flip the switch and save.
+                    Every email also has a link to stop receiving them.
                 </ReadingText>
                 <Screenshot
                     alt="Email settings"
@@ -238,7 +238,8 @@ export const HelpPage: React.FC = () => {
             <Section id="questions">
                 <ReadingText>
                     Text the league at <TextUs />. Once you're signed in,{' '}
-                    <strong>Contact Us</strong> found in your profile at the top of the app works too.
+                    <strong>Contact Us</strong> works too. On a phone, it's under{' '}
+                    <strong>More</strong>.
                 </ReadingText>
             </Section>
         </ReadingPage>

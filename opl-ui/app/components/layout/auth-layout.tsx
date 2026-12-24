@@ -1,8 +1,7 @@
-import { Alert, Avatar, Box, CircularProgress, IconButton, Typography } from '@mui/material'
+import { Alert, Box, CircularProgress, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
-import { Link as RouterLink, Navigate, Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 
-import { PersonIcon } from '~/components/icons'
 import { DEMO_MODE, isAdminPath, saveReturnPath, useAuth } from '~/lib'
 
 import { BottomTabs } from './bottom-tabs'
@@ -79,7 +78,6 @@ export const AuthLayout: React.FC = () => {
                     sx={{
                         display: { xs: 'flex', md: 'none' },
                         alignItems: 'center',
-                        justifyContent: 'space-between',
                         minHeight: 56,
                         px: 2,
                         pt: 1,
@@ -91,22 +89,6 @@ export const AuthLayout: React.FC = () => {
                         src="/img/csopl-logo-transparent.svg"
                         sx={{ height: 40 }}
                     />
-                    {/* Admins have a More tab for this */}
-                    {!user.is_admin && (
-                        <IconButton
-                            aria-label="Your account"
-                            component={RouterLink}
-                            edge="end"
-                            to="/account"
-                        >
-                            <Avatar
-                                src={user.picture ?? undefined}
-                                sx={{ width: 40, height: 40 }}
-                            >
-                                <PersonIcon />
-                            </Avatar>
-                        </IconButton>
-                    )}
                 </Box>
 
                 {DEMO_MODE && (

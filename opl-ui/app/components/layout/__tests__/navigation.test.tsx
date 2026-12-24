@@ -17,7 +17,7 @@ jest.unstable_mockModule('~/lib/react-query', () => ({
 }))
 
 // Imported after the mocks, so they get the mocked hooks
-const { BottomTabs, MoreSheet, playerNavigation, Sidebar } = await import('~/components/layout')
+const { BottomTabs, MoreSheet, Sidebar } = await import('~/components/layout')
 const { createMockUser, renderWithProviders, screen, userEvent } = await import('~/test')
 
 const renderAt = (path: string, ui: React.ReactElement) =>
@@ -94,12 +94,21 @@ describe('Sidebar', () => {
 })
 
 describe('BottomTabs', () => {
-    it('gives a player three tabs, with no More', () => {
+    it('gives a player two tabs and More', () => {
         renderAt('/score/5', <BottomTabs onMore={jest.fn()} />)
 
-        expect(linkNames()).toEqual(['Home', 'Standings', 'Messages'])
-        expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
+        expect(linkNames()).toEqual(['Home', 'Messages'])
+        expect(screen.getByRole('button', { name: 'More' })).not.toHaveAttribute('aria-current')
         expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Home')
+    })
+
+    it("marks More on a player's standings and account", () => {
+        const standings = renderAt('/standings', <BottomTabs onMore={jest.fn()} />)
+
+        expect(screen.getByRole('button', { name: 'More', current: true })).toBeInTheDocument()
+        standings.unmount()
+        renderAt('/account', <BottomTabs onMore={jest.fn()} />)
+        expect(screen.getByRole('button', { name: 'More', current: true })).toBeInTheDocument()
     })
 
     it('gives an admin a More tab, marked on the pages it leads to', async () => {
@@ -117,27 +126,31 @@ describe('BottomTabs', () => {
 })
 
 describe('MoreSheet', () => {
-    // Between them, a phone has to reach everything a desktop does. Players have the rest on their
-    // account page instead.
-    it('has every page the tabs leave out', () => {
-        user = createMockUser({ is_admin: true })
-        const sidebar = renderAt('/dashboard', <Sidebar />)
-        const everything = linkNames()
+    const linkPaths = () => screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+
+    // Between them, a phone has to reach everything a desktop does
+    it.each([
+        ['an admin', true],
+        ['a player', false],
+    ])('has every page the tabs leave out for %s', (_, is_admin) => {
+        user = createMockUser({ is_admin })
+        const sidebar = renderAt('/', <Sidebar />)
+        const everything = linkPaths()
 
         sidebar.unmount()
-        const tabs = renderAt('/dashboard', <BottomTabs onMore={jest.fn()} />)
-        const inTabs = linkNames()
+        const tabs = renderAt('/', <BottomTabs onMore={jest.fn()} />)
+        const inTabs = linkPaths()
 
         tabs.unmount()
-        renderAt('/dashboard', <MoreSheet open onClose={jest.fn()} />)
+        renderAt('/', <MoreSheet open onClose={jest.fn()} />)
 
-        expect([...inTabs, ...linkNames()].sort()).toEqual([...everything].sort())
-        expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument()
+        expect([...inTabs, ...linkPaths()].sort()).toEqual([...everything].sort())
     })
-})
 
-it('leaves no player page out of both the tabs and their account page', () => {
-    const { sidebar, tabs, more } = playerNavigation
+    it('signs out', async () => {
+        renderAt('/profile', <MoreSheet open onClose={jest.fn()} />)
 
-    expect([...tabs, ...more].map((i) => i.path).sort()).toEqual(sidebar.map((i) => i.path).sort())
+        await userEvent.click(screen.getByRole('button', { name: 'Sign Out' }))
+        expect(logout).toHaveBeenCalled()
+    })
 })
