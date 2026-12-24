@@ -181,7 +181,7 @@ export const LandingPage: React.FC = () => {
                 <Box sx={{ order: 2 }}>
                     <HeroTable />
                 </Box>
-                <Box sx={{ position: 'relative', mt: { xs: '-38%', md: 0 } }}>
+                <Box sx={{ position: 'relative', mt: { xs: 'max(-30%, -156px)', md: 0 } }}>
                     <Typography
                         sx={{
                             mt: { xs: 1.5, md: 0 },
@@ -196,11 +196,11 @@ export const LandingPage: React.FC = () => {
                         }}
                         variant="h1"
                     >
-                        Finally, a{' '}
+                        Colorado Springs{' '}
                         <Box component="span" sx={{ display: 'inline-block', maxWidth: '100%' }}>
-                            one-pocket
+                            One-Pocket
                         </Box>{' '}
-                        league in Colorado Springs
+                        League
                     </Typography>
                     <Typography sx={{ mb: 2.25, maxWidth: '44ch', fontSize: '1.2rem', lineHeight: 1.45 }}>
                         One match a week, any day you and your opponent like. Every match is a race to

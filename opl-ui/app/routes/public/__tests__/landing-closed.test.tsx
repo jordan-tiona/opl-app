@@ -17,6 +17,8 @@ beforeEach(() => {
         observe() {}
         disconnect() {}
     } as never
+    // The break on the landing page's table, which jsdom can't animate
+    Element.prototype.animate = () => ({ cancel: () => {} }) as Animation
 })
 
 it('says sign-ups are closed, with nothing that offers to join', () => {
