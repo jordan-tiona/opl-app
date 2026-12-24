@@ -48,4 +48,4 @@ export function createMockUser(overrides: Partial<User> = {}): User {
 
 export { render } from '@testing-library/react'
 export { default as userEvent } from '@testing-library/user-event'
-export { screen, within, waitFor } from '@testing-library/react'
+export { act, screen, within, waitFor } from '@testing-library/react'
