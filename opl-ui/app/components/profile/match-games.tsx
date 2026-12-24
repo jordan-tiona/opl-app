@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material'
 
-import { type Game, getWeights, type Match } from '~/lib'
+import { describeGame, type Game, getWeights, type Match } from '~/lib'
 
 const signed = (change: number) => (change > 0 ? `+${change}` : `${change}`.replace('-', '−'))
 
@@ -13,18 +13,14 @@ export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: numbe
     games,
     playerId,
 }) => {
-    const [myWeight, theirWeight] = getWeights(match, playerId)
+    const weights = getWeights(match, playerId)
     const before = match.player1_id === playerId ? match.player1_rating : match.player2_rating
     const rows = games.map((game) => {
-        const won = game.winner_id === playerId
+        const { won, text } = describeGame(game, playerId, weights)
 
         return {
             id: game.game_id,
-            won,
-            // The winner reached their weight, and the loser was this many balls short
-            balls: won
-                ? [myWeight, theirWeight - game.balls_remaining]
-                : [myWeight - game.balls_remaining, theirWeight],
+            text,
             change: won ? game.winner_rating_change : game.loser_rating_change,
         }
     })
@@ -33,7 +29,7 @@ export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: numbe
     return (
         <>
             <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-                {rows.map(({ id, won, balls, change }, i) => (
+                {rows.map(({ id, text, change }, i) => (
                     <Box
                         component="li"
                         key={id}
@@ -43,7 +39,7 @@ export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: numbe
                             Game {i + 1}
                         </Typography>
                         <Typography fontWeight={600} sx={{ flexGrow: 1 }}>
-                            {won ? 'Won' : 'Lost'} {balls.join(' to ').replaceAll('-', '−')}
+                            {text}
                         </Typography>
                         <Typography color={changeColor(change)} fontWeight={600}>
                             {signed(change)}

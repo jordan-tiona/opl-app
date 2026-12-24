@@ -57,22 +57,23 @@ test.beforeAll(async ({ request }) => {
     opponentName = nameOf(opponentId)
 })
 
-/** Enters a score where `winner` takes every game, then submits it. */
+/** Enters a score where `winner`, "you" or the opponent's first name, takes every game, and sends it. */
 const enterScore = async (page: Page, winner: string) => {
     await page.goto(`/score/${match.match_id}`)
-    const submit = page.getByRole('button', { name: 'Submit Score' })
+    const more = page.getByRole('button', { name: `One ball more for ${winner}`, exact: true })
+    const next = page.getByRole('button', { name: /^(Start Game \d|Check and Send)$/ })
+    const send = page.getByRole('button', { name: 'Send Score' })
 
-    for (let game = 0; game < 10 && (await submit.isDisabled()); game++) {
-        await page.getByRole('button', { name: 'Add Game' }).click()
-        const more = page.getByRole('button', { name: `One ball more for ${winner}` }).nth(game)
-
-        while (await more.isEnabled()) {
+    for (let game = 0; game < 10 && !(await send.isVisible()); game++) {
+        while (!(await next.isVisible())) {
             await more.click()
         }
+
+        await next.click()
+        await expect(next).toBeHidden()
     }
 
-    await expect(submit).toBeEnabled()
-    await submit.click()
+    await send.click()
 }
 
 const payDues = async (page: Page, against: string) => {
@@ -90,8 +91,10 @@ const payDues = async (page: Page, against: string) => {
 
 test('the first player enters the score and waits', async ({ page }) => {
     await signIn(page, player)
-    await enterScore(page, playerName)
-    await expect(page.getByText(`Score submitted — waiting for ${opponentName}`)).toBeVisible()
+    await enterScore(page, 'you')
+    await expect(
+        page.getByText(`Score sent. Waiting for ${opponentName} to send theirs.`),
+    ).toBeVisible()
 
     await page.goto('/profile')
     const card = page.getByRole('region', { name: `vs ${opponentName}` })
@@ -103,8 +106,10 @@ test('the first player enters the score and waits', async ({ page }) => {
 test('the opponent enters the same score, which confirms it', async ({ page }) => {
     await signIn(page, opponent)
     await page.goto(`/score/${match.match_id}`)
-    await expect(page.getByText(/has already submitted their score/)).toBeVisible()
-    await enterScore(page, playerName)
+    const firstName = playerName.split(' ')[0]
+
+    await expect(page.getByText(`${firstName} sent a score. Now enter yours.`)).toBeVisible()
+    await enterScore(page, firstName)
     await expect(page.getByText('Score confirmed. You can now pay your dues.')).toBeVisible()
 })
 

@@ -74,6 +74,19 @@ export const gameInputsToScores = (
             : { player1Score: p1Weight - g.balls_remaining, player2Score: p2Weight },
     )
 
+/** How a stored game went for one player: whether they won, and both ball counts, theirs first. */
+export const describeGame = (
+    game: Pick<GameInput, 'winner_id' | 'balls_remaining'>,
+    playerId: number,
+    [mine, theirs]: [number, number],
+): { won: boolean; text: string } => {
+    const won = game.winner_id === playerId
+    // The winner reached their weight, and the loser was this many balls short
+    const balls = won ? [mine, theirs - game.balls_remaining] : [mine - game.balls_remaining, theirs]
+
+    return { won, text: `${won ? 'Won' : 'Lost'} ${balls.join(' to ').replaceAll('-', '−')}` }
+}
+
 const HOUR_MS = 60 * 60 * 1000
 
 /** Scores that don't match go to the admin a day later. Null when there's no such time. */
@@ -89,6 +102,29 @@ export const hoursUntilAdminNotified = (
 
     return Math.max(0, Math.ceil((deadline - now.getTime()) / HOUR_MS))
 }
+
+const isStarted = (game: GameScore): boolean => game.player1Score !== 0 || game.player2Score !== 0
+
+/**
+ * Splits a draft into the games on the list and the one being played, which is the last one if
+ * nobody has won it yet. Drafts from before the scoreboard can have others that aren't finished.
+ */
+export const splitDraft = (
+    draft: GameScore[],
+    p1Weight: number,
+    p2Weight: number,
+): { games: GameScore[]; current: GameScore } => {
+    const started = draft.filter(isStarted)
+    const last = started.at(-1)
+
+    return last && gameWinner(last, p1Weight, p2Weight) === null
+        ? { games: started.slice(0, -1), current: last }
+        : { games: started, current: { player1Score: 0, player2Score: 0 } }
+}
+
+/** The reverse of splitDraft. */
+export const joinDraft = (games: GameScore[], current: GameScore): GameScore[] =>
+    isStarted(current) ? [...games, current] : games
 
 // A score being entered is kept on the phone, so leaving the page doesn't lose it
 const draftKey = (matchId: number): string => `scoring-draft-${matchId}`
