@@ -220,6 +220,20 @@ def test_email_apps_cannot_link_what_the_chat_does_not(league, game, outbox):
     assert 'Pay at evil.\u200cio &lt;now&gt;' in html
 
 
+def test_a_name_saved_before_is_not_a_link_in_chat_emails(league, game, outbox):
+    match, alice, bob = game
+    for player in (alice, bob):
+        player.last_name = 'evil.io'
+        league.session.add(player)
+    league.session.commit()
+    send(league, match, alice, 'Hi')
+    age_messages(league, minutes=3)
+    notify()
+    html = outbox[0][-1]
+    assert 'evil.io' not in html
+    assert 'evil.\u200cio sent you a message' in html
+
+
 def test_removed_players_are_not_emailed(league, game, outbox):
     match, alice, bob = game
     send(league, match, alice)

@@ -195,8 +195,8 @@ async def send_chat_notification(
         + '</blockquote>'
         for text in messages
     )
-    html = f"""<p>Hi {escape(player_name)},</p>
-<p>{escape(sender_name)} sent you a message about your match the week of {week}:</p>
+    html = f"""<p>Hi {escape(break_links(player_name))},</p>
+<p>{escape(break_links(sender_name))} sent you a message about your match the week of {week}:</p>
 {quotes}
 <p><a href="{chat_url}">Read and reply</a></p>
 <p>Please reply on the site, not to this email.</p>

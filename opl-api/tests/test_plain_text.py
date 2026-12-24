@@ -22,8 +22,13 @@ HTML = '<a href="https://evil.example">Hi</a>'
     'text', [LINK, IMAGE, HTML, '# Big', '1. One', '- a', '**b** _c_ `d`', '&lt;']
 )
 def test_plain_text_shows_exactly_what_was_typed(text):
-    assert unescape(markdown.markdown(plain(text))) == f'<p>{text}</p>'
+    assert unescape(markdown.markdown(plain(text))) == f'<p>{break_links(text)}</p>'
     assert '<p>Hi ' in markdown.markdown(f'Hi {plain(text)}')
+
+
+def test_plain_text_is_not_a_link_but_an_email_address_still_works():
+    html = unescape(markdown.markdown(plain('Bob evil.example, bob.b@mail.example.com')))
+    assert html == '<p>Bob evil.\u200cexample, bob.b@mail.example.com</p>'
 
 
 def test_plain_text_stays_on_one_line():
@@ -188,4 +193,5 @@ def test_names_already_saved_never_become_links(league, monkeypatch):
     assert len(messages) == 7
     for html in sent + [markdown.markdown(body) for body in messages]:
         assert 'href="https://evil' not in html
+        assert 'evil.example' not in unescape(html)
         assert '<img' not in html

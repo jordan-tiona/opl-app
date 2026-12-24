@@ -67,9 +67,9 @@ def looks_like_a_link(text: str) -> bool:
 
 
 def plain(text: str) -> str:
-    """The text for use inside Markdown, where it shows up exactly as it was typed.
+    """The text for use inside Markdown, where it shows up as it was typed, and not as a link.
 
     Subject lines and HTML don't need this: they aren't Markdown.
     """
-    line = ' '.join(text.split())
+    line = break_links(' '.join(text.split()))
     return ''.join(c if c.isalnum() or c == ' ' else f'&#{ord(c)};' for c in line)
