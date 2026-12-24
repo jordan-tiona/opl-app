@@ -43,7 +43,7 @@ const UnsubscribePage: React.FC = () => {
                         ? `You're getting ${description}.`
                         : `You won't get ${description} anymore.`}
                     {preference.kind === 'notifications' &&
-                        ' Messages always show in the Message Center on the site.'}
+                        ' You can always read them under Messages on the site.'}
                 </Typography>
                 <Button
                     disabled={setPreference.isPending}
