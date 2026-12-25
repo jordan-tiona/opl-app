@@ -185,7 +185,7 @@ export const JoinForm: React.FC = () => {
                             value={values[name]}
                             onChange={(e) => {
                                 const value =
-                                    name === 'phone' ? formatPhoneInput(e.target) : e.target.value
+                                    name === 'phone' ? formatPhoneInput(e) : e.target.value
 
                                 setValues({ ...values, [name]: value })
                                 setInvalid(invalid.filter((n) => n !== name))

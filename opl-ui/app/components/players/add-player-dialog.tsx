@@ -116,7 +116,7 @@ export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ onClose, divis
                         type="tel"
                         value={formData.phone}
                         onChange={(e) => {
-                            const phone = formatPhoneInput(e.target)
+                            const phone = formatPhoneInput(e)
 
                             setFormData((prev) => ({ ...prev, phone }))
                         }}

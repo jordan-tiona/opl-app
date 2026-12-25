@@ -8,12 +8,6 @@ const scheduleRoundRobin = jest.fn<(input: ScheduleInput) => Promise<Match[]>>()
 jest.unstable_mockModule('~/lib/env', () => ({ env: {}, DEMO_MODE: false }))
 jest.unstable_mockModule('~/lib/api', () => ({
     api: {
-        players: {
-            listAll: async () =>
-                ['Ann', 'Ben', 'Cal', 'Dee', 'Eve'].map((first_name, i) =>
-                    createPlayer({ player_id: i + 1, first_name, last_name: 'Lee' }),
-                ),
-        },
         divisions: {
             getPlayers: async () => [1, 2, 3, 4, 5].map((player_id) => createPlayer({ player_id })),
         },
@@ -31,6 +25,8 @@ const { createPlayer, renderWithProviders, screen, userEvent, waitFor, within } 
 const division = (division_id: number, name: string) =>
     ({ division_id, name, active: true }) as Division
 
+const nameOf = (id: number) => `${['Ann', 'Ben', 'Cal', 'Dee', 'Eve'][id - 1]} Lee`
+
 const match = (
     day: string,
     player1_id: number,
@@ -39,13 +35,20 @@ const match = (
 ): PreviewMatch => ({
     division_id,
     player1_id,
+    player1_name: nameOf(player1_id),
     player2_id,
+    player2_name: player2_id === null ? null : nameOf(player2_id),
+    week: day === '2027-02-15' ? 6 : 7,
     is_bye: player2_id === null,
     is_weekly: true,
     scheduled_date: `${day}T00:00:00`,
 })
 
+const tuesday = { division_id: 1, name: 'Tuesday' }
+const friday = { division_id: 2, name: 'Friday' }
+
 const preview: SchedulePreview = {
+    divisions: [tuesday],
     matches: [
         match('2027-02-15', 3, null),
         match('2027-02-15', 1, 2),
@@ -110,8 +113,8 @@ describe('ScheduleRoundRobinDialog', () => {
 
         expect(screen.getByText('Feb 15, 2027 – Feb 22, 2027, race to 3')).toBeInTheDocument()
         expect(within(list).getAllByRole('heading').map((h) => h.textContent)).toEqual([
-            'Week 1 Feb 15 – Feb 21',
-            'Week 2 Feb 22 – Feb 28',
+            'Week 6 Feb 15 – Feb 21',
+            'Week 7 Feb 22 – Feb 28',
         ])
         expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
             'Ann Lee vs Ben Lee',
@@ -193,8 +196,12 @@ describe('ScheduleRoundRobinDialog', () => {
     })
 
     it('warns about what it replaces, and divisions it leaves out', async () => {
-        previewRoundRobin.mockResolvedValue({ ...preview, replaced: 45 })
-        await userEvent.click(await open([division(1, 'Tuesday'), division(2, 'Empty')]))
+        previewRoundRobin.mockResolvedValue({
+            ...preview,
+            divisions: [tuesday, { division_id: 2, name: 'Empty' }],
+            replaced: 45,
+        })
+        await userEvent.click(await open())
         expect(await screen.findByText(/45 unplayed matches, counting byes/)).toBeInTheDocument()
         expect(screen.getByText('Not enough players to schedule: Empty')).toBeInTheDocument()
         expect(screen.queryByLabelText('Division')).not.toBeInTheDocument()
@@ -203,9 +210,11 @@ describe('ScheduleRoundRobinDialog', () => {
     it('shows one division at a time', async () => {
         previewRoundRobin.mockResolvedValue({
             ...preview,
+            divisions: [tuesday, friday],
             matches: [...preview.matches, match('2027-02-15', 4, 5, 2)],
         })
-        await userEvent.click(await open([division(1, 'Tuesday'), division(2, 'Friday')]))
+        // Friday was added since the page loaded, so only the preview knows about it
+        await userEvent.click(await open())
         expect(await screen.findByText('Ann Lee vs Ben Lee')).toBeInTheDocument()
         expect(screen.queryByText('Dee Lee vs Eve Lee')).not.toBeInTheDocument()
 
@@ -215,5 +224,11 @@ describe('ScheduleRoundRobinDialog', () => {
         expect(screen.queryByText('Ann Lee vs Ben Lee')).not.toBeInTheDocument()
         // The button counts every division
         expect(screen.getByRole('button', { name: 'Schedule 3 Matches' })).toBeInTheDocument()
+
+        // Without enough players any more
+        previewRoundRobin.mockResolvedValue({ ...preview, divisions: [tuesday, friday] })
+        await click('Shuffle')
+        expect(await screen.findByText('Ann Lee vs Ben Lee')).toBeInTheDocument()
+        expect(screen.getByText('Not enough players to schedule: Friday')).toBeInTheDocument()
     })
 })

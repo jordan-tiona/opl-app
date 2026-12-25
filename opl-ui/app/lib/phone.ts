@@ -55,7 +55,13 @@ export const formatPartialPhone = (phone: string): string => {
  * It changes the field itself so that the cursor stays after the same digit. If React changed it,
  * the cursor would jump to the end when a digit in the middle is edited.
  */
-export const formatPhoneInput = (input: HTMLInputElement | HTMLTextAreaElement): string => {
+export const formatPhoneInput = ({
+    target: input,
+    nativeEvent,
+}: Pick<
+    React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    'target' | 'nativeEvent'
+>): string => {
     const typed = input.value
     const cursor = input.selectionStart ?? typed.length
     const formatted = formatPartialPhone(typed)
@@ -76,6 +82,14 @@ export const formatPhoneInput = (input: HTMLInputElement | HTMLTextAreaElement):
             }
 
             position++
+        }
+
+        // Delete can't remove a bracket, space or dash, because it's put back. Moving past it lets
+        // the next press delete a digit.
+        if ((nativeEvent as InputEvent).inputType?.endsWith('Forward')) {
+            while (position < formatted.length && !/\d/.test(formatted[position])) {
+                position++
+            }
         }
 
         input.setSelectionRange(position, position)

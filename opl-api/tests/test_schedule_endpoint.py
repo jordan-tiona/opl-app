@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 from sqlmodel import select
 
-from models import Forfeit, Match
+from models import Division, Forfeit, Match, SessionDivision
 from services.conduct import Outbox, forfeit_session, reverse_forfeit
 from services.scoring import league_now
 from tests.conftest import games
@@ -325,3 +325,30 @@ def test_undoing_a_forfeit_does_not_bring_back_the_old_schedule(league):
     league.session.commit()
     current = league.session.exec(select(Match.match_id).where(Match.deleted == False)).all()  # noqa: E712
     assert set(current) <= new
+
+
+def test_a_preview_names_everyone_and_every_division(league):
+    for name in ('Alice', 'Bob', 'Cara'):
+        league.player(name)
+    empty = league._save(Division(name='Empty'))
+    league._save(SessionDivision(session_id=league.free.session_id, division_id=empty.division_id))
+    seen = preview(league, weeks=1).json()
+    assert [d['name'] for d in seen['divisions']] == ['Tuesday', 'Empty']
+    names = {(m['player1_name'], m['player2_name']) for m in seen['matches']}
+    assert {n for pair in names for n in pair} == {'Alice Test', 'Bob Test', 'Cara Test', None}
+
+
+def test_a_preview_counts_weeks_from_the_sessions_first_match(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    now, week = league_now(), timedelta(weeks=1)
+
+    def weeks_shown(**params):
+        return [m['week'] for m in preview(league, weeks=2, **params).json()['matches']]
+
+    # Nothing else is left once these are replaced
+    league.match(alice, bob, scheduled_date=now + week)
+    assert weeks_shown(start_date=(now + 3 * week).isoformat()) == [1, 2]
+
+    played = league.match(alice, bob, scheduled_date=now - 4 * week)
+    league.admin_score(played, games(*[(alice, bob, 1)] * 3))
+    assert weeks_shown(start_date=(now + week).isoformat()) == [6, 7]

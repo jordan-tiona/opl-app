@@ -12,7 +12,6 @@ import {
     useSnackbar,
 } from '~/lib'
 import {
-    useAllPlayers,
     useDivisionPlayers,
     usePreviewRoundRobin,
     useScheduleRoundRobin,
@@ -72,7 +71,6 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
 }) => {
     const scheduleRoundRobin = useScheduleRoundRobin()
     const previewRoundRobin = usePreviewRoundRobin()
-    const { data: players } = useAllPlayers()
     const { data: forfeits } = useSessionForfeits(sessionId)
     const forfeited = new Set(forfeits?.map((f) => f.player_id))
     const { showSnackbar } = useSnackbar()
@@ -119,7 +117,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
         }
     }
 
-    if (preview && players) {
+    if (preview) {
         return (
             <SheetDialog
                 maxWidth="sm"
@@ -128,10 +126,8 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                 onClose={onClose}
             >
                 <SchedulePreview
-                    divisions={divisions}
                     isBusy={previewRoundRobin.isPending || scheduleRoundRobin.isPending}
                     isSaving={scheduleRoundRobin.isPending}
-                    players={players}
                     preview={preview}
                     sendEmail={sendEmail}
                     onBack={() => setPreview(null)}
@@ -188,7 +184,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                     ))}
             </Stack>
             <Button
-                disabled={previewRoundRobin.isPending || !players || !startDate}
+                disabled={previewRoundRobin.isPending || !startDate}
                 size="large"
                 variant="contained"
                 onClick={handlePreview}

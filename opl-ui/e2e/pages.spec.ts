@@ -292,6 +292,11 @@ test.describe('player on a phone', () => {
         }
         await page.getByLabel('Phone').press('Backspace')
         await page.getByLabel('Phone').pressSequentially('5')
+        // Delete gets past the bracket, then takes the 7
+        await page.getByLabel('Phone').press('Home')
+        await page.getByLabel('Phone').press('Delete')
+        await page.getByLabel('Phone').press('Delete')
+        await page.getByLabel('Phone').pressSequentially('7')
         await reminders.click()
         await save.click()
         await expect(page.getByText('Changes saved')).toBeVisible()
@@ -630,7 +635,7 @@ test.describe('admin', () => {
 
         const list = page.getByRole('region', { name: 'Matches by week' })
 
-        await expect(list.getByRole('heading', { name: 'Week 1 Jan 7 – Jan 13' })).toBeVisible()
+        await expect(list.getByRole('heading', { name: /^Week \d{3} Jan 7 – Jan 13$/ })).toBeVisible()
         await expect(list.getByRole('listitem').filter({ hasText: ' vs ' }).first()).toBeVisible()
 
         const first = await list.textContent()

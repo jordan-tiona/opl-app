@@ -27,6 +27,7 @@ from services.scoring import (
     refresh_upcoming_matches,
     set_match_weights,
     week_has_started,
+    week_number,
 )
 from services.standings import get_counted_byes, get_standings
 
@@ -63,16 +64,27 @@ class ScheduleInput(SQLModel):
     send_email: bool = False
 
 
+class PreviewDivision(SQLModel):
+    division_id: int
+    name: str
+
+
 class PreviewMatch(SQLModel):
     division_id: int
     player1_id: int
+    player1_name: str
     player2_id: int | None
+    player2_name: str | None
+    # Counted from the session's first match, like everywhere else
+    week: int
     is_bye: bool
     is_weekly: bool
     scheduled_date: datetime
 
 
 class SchedulePreview(SQLModel):
+    # Every division that gets scheduled. One without enough players has no matches.
+    divisions: list[PreviewDivision]
     matches: list[PreviewMatch]
     # How many unplayed matches it would replace
     replaced: int
@@ -185,6 +197,7 @@ def get_scores(
 class SchedulePlan(NamedTuple):
     """What a new schedule changes. Nothing is saved yet."""
 
+    divisions: list[Division]
     new: list[Match]
     # Unplayed matches that the new ones replace
     replaced: list[Match]
@@ -318,7 +331,7 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
     if not all_matches:
         raise HTTPException(status_code=404, detail="No players found in this session's divisions")
 
-    return SchedulePlan(all_matches, old_matches, voided_byes, forfeited_byes)
+    return SchedulePlan(divisions, all_matches, old_matches, voided_byes, forfeited_byes)
 
 
 @router.get("/schedule-round-robin/preview/", response_model=SchedulePreview)
@@ -330,8 +343,32 @@ def preview_round_robin(
     """A schedule to look at first. Saving it with its seed and fingerprint gives the same one."""
     seed = random.randrange(2**31) if body.seed is None else body.seed
     plan = _plan_schedule(session, body, seed)
+    ids = {p for m in plan.new for p in (m.player1_id, m.player2_id)}
+    names = {
+        p.player_id: f"{p.first_name} {p.last_name}"
+        for p in session.exec(select(Player).where(Player.player_id.in_(ids)))
+    }
+    # The session starts with whatever stays from before, if anything does
+    kept = select(func.min(Match.scheduled_date)).where(
+        Match.session_id == body.session_id,
+        Match.deleted == False,  # noqa: E712
+        Match.match_id.not_in([m.match_id for m in plan.replaced]),
+    )
+    dates = [m.scheduled_date for m in plan.new]
+    if first_kept := session.exec(kept).one():
+        dates.append(first_kept)
+    session_start = min(dates)
     return SchedulePreview(
-        matches=[m.model_dump() for m in plan.new],
+        divisions=[d.model_dump() for d in plan.divisions],
+        matches=[
+            {
+                **m.model_dump(),
+                "player1_name": names[m.player1_id],
+                "player2_name": names.get(m.player2_id),
+                "week": week_number(m.scheduled_date, session_start),
+            }
+            for m in plan.new
+        ],
         replaced=len(plan.replaced),
         emails=len(get_recipients(session, plan.new)),
         seed=seed,
