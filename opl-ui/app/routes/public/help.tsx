@@ -105,8 +105,9 @@ export const HelpPage: React.FC = () => {
                     <strong>I've Paid</strong> so the admin knows to look for it.
                 </ReadingText>
                 <ReadingText>
-                    Add your Cash App, Venmo or Zelle name to <strong>Your Account</strong> first, so
-                    the admin knows which payments are yours. Other players can't see it.
+                    The first time you use Cash App, Venmo or Zelle, the app asks for your name
+                    there, so the admin knows the payment is yours. Other players can't see it. You
+                    can change it in <strong>Your Account</strong>.
                 </ReadingText>
                 <Screenshot
                     alt="A new player's home page, asking for their buy-in"
@@ -241,7 +242,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="Paying dues by Cash App, Venmo or Zelle"
-                    height={1560}
+                    height={1464}
                     src="pay-dues"
                     width={652}
                 />

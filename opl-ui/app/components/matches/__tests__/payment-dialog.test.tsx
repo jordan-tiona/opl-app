@@ -1,13 +1,15 @@
 import { jest } from '@jest/globals'
 import { fireEvent } from '@testing-library/react'
 
-import type { Payment } from '~/lib'
+import type { Payment, Player } from '~/lib'
 
+const update = jest.fn<(id: number, data: Partial<Player>) => Promise<Partial<Player>>>()
 const report = jest.fn<(matchId: number, method: string) => Promise<Partial<Payment>>>()
 let myPayments: Partial<Payment>[] = []
 
 jest.unstable_mockModule('~/lib/api', () => ({
     api: {
+        players: { update },
         payments: {
             methods: async () => ({ cashapp: 'LeagueCash', venmo: 'League-Venmo', zelle: null }),
             listForMatch: async () => myPayments,
@@ -23,11 +25,11 @@ const { PaymentDialog } = await import('~/components/matches')
 const { createMatch, createPayment, createPlayer, renderWithProviders, screen, waitFor } =
     await import('~/test')
 
-const renderDialog = () =>
+const renderDialog = (player: Partial<Player> = { cashapp_name: '$sam', venmo_name: '@sam' }) =>
     renderWithProviders(
         <PaymentDialog
             open
-            currentPlayer={createPlayer({ player_id: 1 })}
+            currentPlayer={createPlayer({ player_id: 1, ...player })}
             dues={10}
             match={createMatch({ match_id: 7, score_status: 'confirmed' })}
             opponentName="Dana Ruiz"
@@ -38,6 +40,8 @@ const renderDialog = () =>
 describe('PaymentDialog', () => {
     beforeEach(() => {
         myPayments = []
+        update.mockReset()
+        update.mockResolvedValue({ player_id: 1 })
         report.mockReset()
         report.mockResolvedValue({ match_id: 7 })
     })
@@ -69,6 +73,35 @@ describe('PaymentDialog', () => {
 
         await waitFor(() => expect(report).toHaveBeenCalledWith(7, 'venmo'))
         expect(await screen.findByText(/^Payment reported/)).toBeInTheDocument()
+    })
+
+    it('asks for a missing payment name first, and saves it', async () => {
+        renderDialog({ cashapp_name: '$sam' })
+        fireEvent.click(await screen.findByRole('tab', { name: 'Venmo' }))
+        fireEvent.click(screen.getByRole('button', { name: "I've Paid via Venmo" }))
+
+        const name = await screen.findByLabelText('Venmo Name')
+
+        expect(screen.getByRole('button', { name: 'Save and Send' })).toBeDisabled()
+        fireEvent.change(name, { target: { value: ' @sam-keller ' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save and Send' }))
+
+        await waitFor(() => expect(report).toHaveBeenCalledWith(7, 'venmo'))
+        expect(update).toHaveBeenCalledWith(1, { venmo_name: '@sam-keller' })
+    })
+
+    it("doesn't send the payment if the name isn't saved", async () => {
+        update.mockRejectedValue(new Error('No connection'))
+        renderDialog({})
+        fireEvent.click(await screen.findByRole('button', { name: "I've Paid via Cash App" }))
+        fireEvent.change(await screen.findByLabelText('Cash App Name'), {
+            target: { value: '$sam' },
+        })
+        fireEvent.click(screen.getByRole('button', { name: 'Save and Send' }))
+
+        expect(await screen.findByText('No connection')).toBeInTheDocument()
+        expect(screen.getByLabelText('Cash App Name')).toHaveValue('$sam')
+        expect(report).not.toHaveBeenCalled()
     })
 
     it('shows a receipt once the admin confirms', async () => {

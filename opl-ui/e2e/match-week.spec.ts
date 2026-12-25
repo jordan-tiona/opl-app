@@ -82,10 +82,13 @@ const payDues = async (page: Page, against: string) => {
         .getByRole('region', { name: `vs ${against}` })
         .getByRole('button', { name: /^Pay \$\d+ Dues$/ })
         .click()
-    const dialog = page.getByRole('dialog')
+    const dialog = page.getByRole('dialog', { name: 'Pay Dues' })
 
     await expect(dialog.getByText(formatMatchWeek(match.scheduled_date))).toBeVisible()
     await dialog.getByRole('button', { name: "I've Paid via Cash App" }).click()
+    // Their first time paying with it
+    await page.getByRole('textbox', { name: 'Cash App Name' }).fill('$e2e-player')
+    await page.getByRole('button', { name: 'Save and Send' }).click()
     await expect(dialog.getByText(/You reported paying with/)).toBeVisible()
 }
 
@@ -140,6 +143,7 @@ test('the admin confirms both payments, which completes the match', async ({ pag
             .filter({ hasText: `${name} sent` })
             .filter({ hasText: `vs ${against}` })
 
+        await expect(row).toContainText('From $e2e-player')
         await row.getByRole('button', { name: 'Confirm' }).click()
         await expect(row).toHaveCount(0)
     }

@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { SheetDialog } from '~/components/common'
 import { PaymentOptions } from '~/components/matches'
-import { formatPaymentMethod, useSnackbar } from '~/lib'
+import { formatPaymentMethod, type Player, useSnackbar } from '~/lib'
 import { useMyBuyIn, useReportBuyIn } from '~/lib/react-query'
 
 import { BuyInSection } from './buy-in-card.styles'
@@ -18,7 +18,7 @@ const formatDueDate = (date: string): string =>
     })
 
 /** Asks a new player for their buy-in, and says when it's arrived. Nothing for anyone else. */
-export const BuyInCard: React.FC = () => {
+export const BuyInCard: React.FC<{ player: Player }> = ({ player }) => {
     const { data: buyIn } = useMyBuyIn()
     const report = useReportBuyIn()
     const { showSnackbar } = useSnackbar()
@@ -79,6 +79,7 @@ export const BuyInCard: React.FC = () => {
                         amount={amount}
                         isReporting={report.isPending}
                         note="CSOPL Buy-In"
+                        player={player}
                         what="your buy-in"
                         onReport={handleReport}
                     />

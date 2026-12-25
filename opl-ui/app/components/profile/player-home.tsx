@@ -120,7 +120,7 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
                 </Typography>
             </Box>
 
-            {isOwn && <BuyInCard />}
+            {isOwn && <BuyInCard player={player} />}
 
             {helpHint.show && isOwn && (
                 <Alert severity="info" sx={{ mb: 2.5 }} onClose={helpHint.dismiss}>

@@ -1,7 +1,15 @@
 import { Box, Button, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 
-import { formatPhone, formatPhoneInput, LEAGUE_PHONE, type Player, useSnackbar } from '~/lib'
+import {
+    formatPhone,
+    formatPhoneInput,
+    LEAGUE_PHONE,
+    PAYMENT_NAME_INPUT,
+    PAYMENT_NAMES,
+    type Player,
+    useSnackbar,
+} from '~/lib'
 import { useUpdatePlayer } from '~/lib/react-query'
 
 const EMAILS = [
@@ -15,12 +23,6 @@ const EMAILS = [
         label: 'Email notifications',
         text: "Your session schedule, unread messages from your opponent, scores that don't match, and league announcements.",
     },
-] as const
-
-const PAYMENT_NAMES = [
-    { field: 'cashapp_name', label: 'Cash App', placeholder: '$yourname' },
-    { field: 'venmo_name', label: 'Venmo', placeholder: '@your-name' },
-    { field: 'zelle_name', label: 'Zelle', placeholder: 'The name on your bank account' },
 ] as const
 
 /** The details, payment names and email settings a player can change themselves. */
@@ -94,7 +96,7 @@ export const AccountForm: React.FC<{ player: Player }> = ({ player }) => {
                         key={field}
                         label={label}
                         placeholder={placeholder}
-                        slotProps={{ htmlInput: { maxLength: 100, autoCapitalize: 'none' } }}
+                        slotProps={{ htmlInput: PAYMENT_NAME_INPUT }}
                         value={form[field] ?? ''}
                         onChange={(e) => change({ [field]: e.target.value })}
                     />

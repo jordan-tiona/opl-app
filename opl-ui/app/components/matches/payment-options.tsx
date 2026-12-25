@@ -3,8 +3,10 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useRef, useState } from 'react'
 
 import { PageTabs } from '~/components/common'
-import { DEMO_MODE } from '~/lib'
+import { DEMO_MODE, PAYMENT_NAMES, type PaymentName, paymentNameOf, type Player } from '~/lib'
 import { usePaymentMethods } from '~/lib/react-query'
+
+import { PaymentNameDialog } from './payment-name-dialog'
 
 /** Tab names in the demo, matching the real dialog. */
 const DEMO_NAMES = { cashapp: 'Cash App', venmo: 'Venmo', zelle: 'Zelle' } as const
@@ -34,6 +36,8 @@ const QrTile: React.FC<{ value: string; caption: string; blurred?: boolean }> = 
 )
 
 interface PaymentOptionsProps {
+    /** Who's paying */
+    player: Player
     /** In dollars */
     amount: number
     /** What it's for, e.g. "league dues" */
@@ -46,6 +50,7 @@ interface PaymentOptionsProps {
 
 /** The ways to pay, each with a code to scan and a button to say it's been sent. */
 export const PaymentOptions: React.FC<PaymentOptionsProps> = ({
+    player,
     amount,
     what,
     note,
@@ -105,6 +110,16 @@ export const PaymentOptions: React.FC<PaymentOptionsProps> = ({
     const [selectedKey, setSelectedKey] = useState<PaymentOption['key'] | null>(null)
     const selected = options.find((option) => option.key === selectedKey) ?? options[0]
     const touchStartX = useRef(0)
+    // Set while asking for the name they paid from
+    const [missingName, setMissingName] = useState<PaymentName | null>(null)
+
+    const handlePaid = () => {
+        if (paymentNameOf(player, selected.key)) {
+            onReport(selected.key)
+        } else {
+            setMissingName(PAYMENT_NAMES.find((n) => n.method === selected.key)!)
+        }
+    }
 
     const handleTouchEnd = (e: React.TouchEvent) => {
         const distance = e.changedTouches[0].clientX - touchStartX.current
@@ -128,9 +143,7 @@ export const PaymentOptions: React.FC<PaymentOptionsProps> = ({
         <Box>
             <Typography sx={{ mb: 2 }}>
                 Send <strong>${amount}</strong> for {what}, then tap{' '}
-                <strong>I&apos;ve Paid</strong> so the admin knows to look for it.{' '}
-                {!DEMO_MODE &&
-                    'Put the name you pay from in Your Account, so they can tell it\'s yours.'}
+                <strong>I&apos;ve Paid</strong> so the admin knows to look for it.
             </Typography>
 
             {selected ? (
@@ -177,7 +190,7 @@ export const PaymentOptions: React.FC<PaymentOptionsProps> = ({
                                 disabled={DEMO_MODE || isReporting}
                                 size="large"
                                 variant="contained"
-                                onClick={() => onReport(selected.key)}
+                                onClick={handlePaid}
                             >
                                 I&apos;ve Paid via {selected.name}
                             </Button>
@@ -190,6 +203,18 @@ export const PaymentOptions: React.FC<PaymentOptionsProps> = ({
                         ? "Couldn't load the payment options. Please try again."
                         : 'Payment info not configured. Contact the admin.'}
                 </Typography>
+            )}
+
+            {missingName && (
+                <PaymentNameDialog
+                    paymentName={missingName}
+                    player={player}
+                    onClose={() => setMissingName(null)}
+                    onSaved={() => {
+                        setMissingName(null)
+                        onReport(missingName.method)
+                    }}
+                />
             )}
         </Box>
     )

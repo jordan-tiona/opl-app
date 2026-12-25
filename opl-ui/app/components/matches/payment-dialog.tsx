@@ -137,6 +137,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
                 amount={dues}
                 isReporting={reportPayment.isPending}
                 note="OPL Dues"
+                player={currentPlayer}
                 what="league dues"
                 onReport={handleReport}
             />
