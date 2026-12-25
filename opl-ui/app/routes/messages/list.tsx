@@ -2,6 +2,7 @@ import { Box, Button, Stack, Typography, useMediaQuery, useTheme } from '@mui/ma
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
+import { PageHeader } from '~/components/common'
 import { AddIcon } from '~/components/icons'
 import {
     Announcements,
@@ -12,6 +13,8 @@ import {
     MatchChatDialog,
 } from '~/components/messages'
 import { DEMO_MODE, useAuth } from '~/lib'
+
+import { ChatPane, ListPane, NoChat, SplitView } from './list.styles'
 
 /** A player's match chats and the league's announcements, or for an admin just those. */
 export const MessageCenter: React.FC = () => {
@@ -28,14 +31,7 @@ export const MessageCenter: React.FC = () => {
 
     const list = (
         <Stack spacing={2.75}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                }}
-            >
+            <PageHeader>
                 <Typography component="h1" variant="h4">
                     Messages
                 </Typography>
@@ -49,7 +45,7 @@ export const MessageCenter: React.FC = () => {
                         Compose
                     </Button>
                 )}
-            </Box>
+            </PageHeader>
             {playerId && (
                 <Inbox
                     currentId={isSplit ? chatId : null}
@@ -82,28 +78,20 @@ export const MessageCenter: React.FC = () => {
     }
 
     return (
-        <Box
-            sx={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(300px, 400px) minmax(0, 1fr)',
-                // The whole page next to the sidebar, below the demo's banner
-                height: DEMO_MODE ? 'calc(100dvh - 50px)' : '100dvh',
-                m: -3,
-            }}
-        >
-            <Box sx={{ px: 2, py: 3, overflowY: 'auto', borderRight: 1, borderColor: 'divider' }}>
+        <SplitView hasBanner={DEMO_MODE}>
+            <ListPane>
                 {list}
-            </Box>
-            <Box aria-label="Chat" component="section" sx={{ minWidth: 0, minHeight: 0 }}>
+            </ListPane>
+            <ChatPane aria-label="Chat">
                 {chatId ? (
                     <MatchChat key={chatId} matchId={chatId} />
                 ) : (
-                    <Box sx={{ display: 'grid', placeItems: 'center', height: '100%', p: 3 }}>
+                    <NoChat>
                         <Typography color="text.secondary">Pick a chat to read it.</Typography>
-                    </Box>
+                    </NoChat>
                 )}
-            </Box>
-        </Box>
+            </ChatPane>
+        </SplitView>
     )
 }
 

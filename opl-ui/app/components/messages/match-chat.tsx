@@ -1,7 +1,5 @@
 import {
-    Box,
     CircularProgress,
-    IconButton,
     TextField,
     Typography,
     useMediaQuery,
@@ -19,6 +17,21 @@ import {
     useSendMatchMessage,
 } from '~/lib/react-query'
 
+import {
+    Chat,
+    ChatHeader,
+    ChatName,
+    ChatTitle,
+    ChatWeight,
+    ClosedNote,
+    Composer,
+    Message,
+    MessageBubble,
+    MessageLog,
+    MessageTime,
+    PrivacyNote,
+    SendButton,
+} from './match-chat.styles'
 import { MessageText } from './message-text'
 
 const MAX_LENGTH = 1000 // same limit as the API
@@ -84,73 +97,35 @@ export const MatchChat: React.FC<MatchChatProps> = ({ matchId, titleId, start, e
         !!chat && !chat.is_open && new Date() < getMatchWeek(chat.scheduled_date)[0]
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    flexShrink: 0,
-                    minHeight: 76,
-                    pl: start ? 1 : { xs: 2, md: 3 },
-                    pr: end ? 1 : { xs: 2, md: 3 },
-                    py: 1.25,
-                    pt: 'max(10px, env(safe-area-inset-top))',
-                    borderBottom: 1,
-                    borderColor: 'divider',
-                }}
-            >
+        <Chat>
+            <ChatHeader hasEnd={!!end} hasStart={!!start}>
                 {start}
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                    <Typography
-                        component="h2"
-                        id={titleId}
-                        sx={{ lineHeight: 1.1, overflowWrap: 'anywhere' }}
-                        variant="h5"
-                    >
-                        {title ?? 'Match Chat'}
-                    </Typography>
+                <ChatTitle>
+                    <ChatName id={titleId}>{title ?? 'Match Chat'}</ChatName>
                     {chat && (
                         <Typography color="text.secondary" variant="body2">
                             Week of {formatWeekRange(chat.scheduled_date)}
                         </Typography>
                     )}
-                </Box>
+                </ChatTitle>
                 {isPlaying && match && (
-                    <Box sx={{ textAlign: 'right', lineHeight: 1 }}>
+                    <ChatWeight>
                         <Typography aria-hidden color="text.secondary" variant="body2">
                             Weight
                         </Typography>
                         <WeightPair weights={getWeights(match, user!.player_id!)} />
-                    </Box>
+                    </ChatWeight>
                 )}
                 {end}
-            </Box>
+            </ChatHeader>
             {/* Not in the messages, which open scrolled to the newest one */}
             {isPlaying && (
-                <Typography
-                    align="center"
-                    color="text.secondary"
-                    sx={{ flexShrink: 0, px: 2, py: 1, bgcolor: 'background.raised' }}
-                    variant="body2"
-                >
-                    League admins can also read this chat.
-                </Typography>
+                <PrivacyNote>League admins can also read this chat.</PrivacyNote>
             )}
-            <Box
+            <MessageLog
                 aria-label={title ? `Messages with ${title}` : 'Messages'}
                 ref={logRef}
                 role="log"
-                sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flexGrow: 1,
-                    gap: 1.5,
-                    minHeight: 0,
-                    px: { xs: 2, md: 3 },
-                    py: 2,
-                    overflowY: 'auto',
-                }}
                 // To scroll it with the keyboard
                 tabIndex={0}
             >
@@ -170,44 +145,15 @@ export const MatchChat: React.FC<MatchChatProps> = ({ matchId, titleId, start, e
                 {chat?.messages.map((message) => {
                     // An admin reading along sees player 1 on the left and player 2 on the right
                     const rightSide = isPlaying ? user?.player_id : chat.players[1]?.player_id
-                    const isRight = message.sender_id === rightSide
+                    const side = message.sender_id === rightSide ? 'right' : 'left'
                     const sender = chat.players.find((p) => p.player_id === message.sender_id)
 
                     return (
-                        <Box
-                            key={message.message_id}
-                            sx={{
-                                alignSelf: isRight ? 'flex-end' : 'flex-start',
-                                maxWidth: { xs: '80%', md: 'min(75%, 560px)' },
-                            }}
-                        >
-                            <Box
-                                sx={{
-                                    px: 1.75,
-                                    py: 1.25,
-                                    borderRadius: isRight
-                                        ? '18px 18px 5px 18px'
-                                        : '18px 18px 18px 5px',
-                                    bgcolor: isRight ? 'primary.main' : 'background.raised',
-                                    color: isRight ? 'primary.contrastText' : 'text.primary',
-                                    fontWeight: isRight ? 500 : undefined,
-                                    lineHeight: 1.4,
-                                    whiteSpace: 'pre-wrap',
-                                    overflowWrap: 'anywhere',
-                                }}
-                            >
+                        <Message key={message.message_id} side={side}>
+                            <MessageBubble side={side}>
                                 <MessageText text={message.body} />
-                            </Box>
-                            <Typography
-                                color="text.secondary"
-                                sx={{
-                                    display: 'block',
-                                    mt: 0.5,
-                                    mx: 0.5,
-                                    textAlign: isRight ? 'right' : 'left',
-                                }}
-                                variant="caption"
-                            >
+                            </MessageBubble>
+                            <MessageTime>
                                 {!isPlaying && `${sender?.name}, `}
                                 {new Date(message.created_at).toLocaleString('en-US', {
                                     weekday: 'short',
@@ -216,25 +162,13 @@ export const MatchChat: React.FC<MatchChatProps> = ({ matchId, titleId, start, e
                                     hour: 'numeric',
                                     minute: '2-digit',
                                 })}
-                            </Typography>
-                        </Box>
+                            </MessageTime>
+                        </Message>
                     )
                 })}
-            </Box>
+            </MessageLog>
             {chat && isPlaying && (
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'flex-end',
-                        gap: 1,
-                        flexShrink: 0,
-                        px: { xs: 1.75, md: 3 },
-                        pt: 1.5,
-                        pb: 'max(12px, env(safe-area-inset-bottom))',
-                        borderTop: 1,
-                        borderColor: 'divider',
-                    }}
-                >
+                <Composer>
                     {chat.is_open ? (
                         <>
                             <TextField
@@ -260,33 +194,23 @@ export const MatchChat: React.FC<MatchChatProps> = ({ matchId, titleId, start, e
                                     }
                                 }}
                             />
-                            <IconButton
+                            <SendButton
                                 aria-label="Send"
                                 disabled={!draft.trim() || sendMessage.isPending}
-                                sx={{
-                                    width: 56,
-                                    height: 56,
-                                    flexShrink: 0,
-                                    borderRadius: 3,
-                                    bgcolor: 'primary.main',
-                                    color: 'primary.contrastText',
-                                    '&:hover': { bgcolor: 'primary.dark' },
-                                    '&.Mui-disabled': { bgcolor: 'background.raised' },
-                                }}
                                 onClick={handleSend}
                             >
                                 <SendIcon />
-                            </IconButton>
+                            </SendButton>
                         </>
                     ) : (
-                        <Typography align="center" color="text.secondary" sx={{ flexGrow: 1, py: 1 }}>
+                        <ClosedNote>
                             {isUpcoming
                                 ? 'This chat opens the week before your match.'
                                 : 'This chat closed at the end of the match week.'}
-                        </Typography>
+                        </ClosedNote>
                     )}
-                </Box>
+                </Composer>
             )}
-        </Box>
+        </Chat>
     )
 }

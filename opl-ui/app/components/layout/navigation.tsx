@@ -1,5 +1,3 @@
-import { Box, type SxProps, type Theme } from '@mui/material'
-
 import {
     CalendarIcon,
     ChatIcon,
@@ -16,6 +14,8 @@ import {
     WebsiteIcon,
 } from '~/components/icons'
 import { useMatchChats, useMessages } from '~/lib/react-query'
+
+import { UnreadBadge } from './navigation.styles'
 
 export interface NavItem {
     label: string
@@ -83,26 +83,11 @@ export const navItemLabel = ({ label, path }: NavItem, unread: number): string |
     path === '/messages' && unread > 0 ? `${label}, ${unread} unread` : undefined
 
 /** The red number on Messages. Its link says the same through navItemLabel. */
-export const UnreadCount: React.FC<{ count: number; sx?: SxProps<Theme> }> = ({ count, sx }) => (
-    <Box
-        aria-hidden
-        component="span"
-        sx={[
-            {
-                minWidth: 20,
-                height: 20,
-                px: '5px',
-                borderRadius: '10px',
-                bgcolor: 'error.main',
-                color: 'error.contrastText',
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                lineHeight: '20px',
-                textAlign: 'center',
-            },
-            ...(Array.isArray(sx) ? sx : [sx]),
-        ]}
-    >
+export const UnreadCount: React.FC<{ count: number; className?: string }> = ({
+    count,
+    className,
+}) => (
+    <UnreadBadge aria-hidden className={className}>
         {count > 99 ? '99+' : count}
-    </Box>
+    </UnreadBadge>
 )

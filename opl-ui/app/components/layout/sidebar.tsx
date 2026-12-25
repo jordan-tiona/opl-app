@@ -1,4 +1,4 @@
-import { Avatar, Box, ButtonBase, Typography } from '@mui/material'
+import { Avatar, Typography } from '@mui/material'
 import { Link as RouterLink, useLocation } from 'react-router'
 
 import { LogoutIcon, PersonIcon } from '~/components/icons'
@@ -9,29 +9,17 @@ import {
     isCurrent,
     navItemLabel,
     playerNavigation,
-    UnreadCount,
     useUnreadCount,
 } from './navigation'
-
-export const SIDEBAR_WIDTH = 232
-
-const itemSx = {
-    display: 'flex',
-    justifyContent: 'flex-start',
-    gap: 1.5,
-    width: '100%',
-    minHeight: 46,
-    px: 1.5,
-    borderRadius: 3,
-    color: 'text.secondary',
-    fontFamily: 'inherit',
-    fontSize: '1rem',
-    fontWeight: 600,
-    textAlign: 'left',
-    '&:hover': { bgcolor: 'background.paper', color: 'text.primary' },
-    '&[aria-current]': { bgcolor: 'background.raised', color: 'text.primary' },
-    '&[aria-current] .MuiSvgIcon-root': { color: 'primary.main' },
-} as const
+import {
+    Account,
+    AdminName,
+    Logo,
+    SidebarEnd,
+    SidebarItem,
+    SidebarNav,
+    SidebarUnread,
+} from './sidebar.styles'
 
 /** The signed-in navigation on a desktop. Phones have BottomTabs instead. */
 export const Sidebar: React.FC = () => {
@@ -52,71 +40,46 @@ export const Sidebar: React.FC = () => {
     )
 
     return (
-        <Box
-            aria-label="Main"
-            component="nav"
-            sx={{
-                display: { xs: 'none', md: 'flex' },
-                flexDirection: 'column',
-                flexShrink: 0,
-                width: SIDEBAR_WIDTH,
-                position: 'sticky',
-                top: 0,
-                height: '100dvh',
-                overflowY: 'auto',
-                px: 1.5,
-                py: 2,
-                bgcolor: 'background.nav',
-                borderRight: 1,
-                borderColor: 'divider',
-            }}
-        >
-            <Box
-                alt="CSOPL"
-                component="img"
-                src="/img/csopl-logo-transparent.svg"
-                sx={{ alignSelf: 'flex-start', height: 46, mx: 1, mb: 2 }}
-            />
+        <SidebarNav aria-label="Main">
+            <Logo alt="CSOPL" src="/img/csopl-logo-transparent.svg" />
             {sidebar.map((item) => (
-                <ButtonBase
+                <SidebarItem
                     aria-current={isCurrent(item, pathname) ? 'page' : undefined}
                     aria-label={navItemLabel(item, unread)}
                     component={RouterLink}
                     key={item.path}
-                    sx={itemSx}
                     to={item.path}
                 >
                     <item.icon />
                     {item.label}
                     {item.path === '/messages' && unread > 0 && (
-                        <UnreadCount count={unread} sx={{ ml: 'auto' }} />
+                        <SidebarUnread count={unread} />
                     )}
-                </ButtonBase>
+                </SidebarItem>
             ))}
 
             {user && (
-                <Box sx={{ mt: 'auto', pt: 2 }}>
-                    <Box sx={{ pt: 1, borderTop: 1, borderColor: 'divider' }}>
+                <SidebarEnd>
+                    <Account>
                         {user.is_admin ? (
-                            <Box sx={{ ...itemSx, alignItems: 'center', '&:hover': undefined }}>{who}</Box>
+                            <AdminName>{who}</AdminName>
                         ) : (
-                            <ButtonBase
+                            <SidebarItem
                                 aria-current={pathname === '/account' ? 'page' : undefined}
                                 aria-label={`Your account, ${name}`}
                                 component={RouterLink}
-                                sx={itemSx}
                                 to="/account"
                             >
                                 {who}
-                            </ButtonBase>
+                            </SidebarItem>
                         )}
-                    </Box>
-                    <ButtonBase sx={itemSx} onClick={logout}>
+                    </Account>
+                    <SidebarItem onClick={logout}>
                         <LogoutIcon />
                         Sign Out
-                    </ButtonBase>
-                </Box>
+                    </SidebarItem>
+                </SidebarEnd>
             )}
-        </Box>
+        </SidebarNav>
     )
 }

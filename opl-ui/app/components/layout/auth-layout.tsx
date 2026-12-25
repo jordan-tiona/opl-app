@@ -1,9 +1,10 @@
-import { Alert, Box, CircularProgress, Typography } from '@mui/material'
+import { Alert, CircularProgress, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { DEMO_MODE, isAdminPath, saveReturnPath, useAuth } from '~/lib'
 
+import { Content, Frame, Logo, Page, PhoneHeader, Starting } from './auth-layout.styles'
 import { BottomTabs } from './bottom-tabs'
 import { MoreSheet } from './more-sheet'
 import { RulesDialog } from './rules-dialog'
@@ -22,16 +23,7 @@ export const AuthLayout: React.FC = () => {
 
     if (loading) {
         return (
-            <Box
-                sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    minHeight: '100vh',
-                    gap: 2,
-                }}
-            >
+            <Starting>
                 <CircularProgress />
                 {DEMO_MODE && (
                     <>
@@ -43,7 +35,7 @@ export const AuthLayout: React.FC = () => {
                         </Typography>
                     </>
                 )}
-            </Box>
+            </Starting>
         )
     }
 
@@ -57,39 +49,13 @@ export const AuthLayout: React.FC = () => {
     }
 
     return (
-        <Box sx={{ display: 'flex' }}>
+        <Frame>
             <Sidebar />
 
-            <Box
-                sx={{
-                    flexGrow: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    minWidth: 0,
-                    minHeight: '100dvh',
-                    // The scoreboard covers these on a phone, so Tab shouldn't reach them
-                    '&:has([data-scoreboard]) > header, &:has([data-scoreboard]) > nav': {
-                        visibility: { xs: 'hidden', md: 'visible' },
-                    },
-                }}
-            >
-                <Box
-                    component="header"
-                    sx={{
-                        display: { xs: 'flex', md: 'none' },
-                        alignItems: 'center',
-                        minHeight: 56,
-                        px: 2,
-                        pt: 1,
-                    }}
-                >
-                    <Box
-                        alt="CSOPL"
-                        component="img"
-                        src="/img/csopl-logo-transparent.svg"
-                        sx={{ height: 40 }}
-                    />
-                </Box>
+            <Page>
+                <PhoneHeader>
+                    <Logo alt="CSOPL" src="/img/csopl-logo-transparent.svg" />
+                </PhoneHeader>
 
                 {DEMO_MODE && (
                     <Alert severity="info" sx={{ borderRadius: 0 }}>
@@ -97,14 +63,14 @@ export const AuthLayout: React.FC = () => {
                     </Alert>
                 )}
 
-                <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, md: 3 } }}>
+                <Content>
                     <Outlet />
-                </Box>
+                </Content>
                 <BottomTabs onMore={() => setMoreOpen(true)} />
                 <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
                 <RulesDialog />
-            </Box>
-        </Box>
+            </Page>
+        </Frame>
     )
 }
 

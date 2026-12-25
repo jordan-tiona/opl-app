@@ -1,7 +1,5 @@
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import CssBaseline from '@mui/material/CssBaseline'
-import LinearProgress from '@mui/material/LinearProgress'
 import { ThemeProvider } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
 import { GoogleOAuthProvider } from '@react-oauth/google'
@@ -13,6 +11,7 @@ import { AuthProvider, pageMeta, SnackbarProvider, useSnackbar } from '~/lib'
 import { theme } from '~/theme'
 
 import type { Route } from './+types/root'
+import { ErrorActions, ErrorPage, ErrorStack, LoadingBar } from './root.styles'
 import './app.css'
 
 // Pages without their own title use this one
@@ -57,18 +56,7 @@ const GlobalLoadingIndicator: React.FC = () => {
         return null
     }
 
-    return (
-        <LinearProgress
-            sx={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                zIndex: (theme) => theme.zIndex.drawer + 2,
-                height: 3,
-            }}
-        />
-    )
+    return <LoadingBar />
 }
 
 /**
@@ -122,19 +110,8 @@ export const ErrorBoundary: React.FC<Route.ErrorBoundaryProps> = ({
     return (
         <ThemeProvider theme={theme}>
             <CssBaseline />
-            <Box
-                component="main"
-                sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: '100dvh',
-                    p: 3,
-                    textAlign: 'center',
-                }}
-            >
-                <Box alt="CSOPL" component="img" height={72} src="/img/csopl-logo-transparent.svg" />
+            <ErrorPage>
+                <img alt="CSOPL" height={72} src="/img/csopl-logo-transparent.svg" />
                 <Typography component="h1" sx={{ mt: 4, mb: 1 }} variant="h3">
                     {isMissing ? 'Page Not Found' : 'Something Went Wrong'}
                 </Typography>
@@ -144,7 +121,7 @@ export const ErrorBoundary: React.FC<Route.ErrorBoundaryProps> = ({
                         : (devError?.message ??
                           'Try loading the page again. If it keeps happening, let the league know.')}
                 </Typography>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1.5 }}>
+                <ErrorActions>
                     {!isMissing && (
                         <Button
                             size="large"
@@ -162,23 +139,13 @@ export const ErrorBoundary: React.FC<Route.ErrorBoundaryProps> = ({
                     >
                         Go to the League Site
                     </Button>
-                </Box>
+                </ErrorActions>
                 {devError && (
-                    <Box
-                        component="pre"
-                        sx={{
-                            width: '100%',
-                            mt: 4,
-                            p: 2,
-                            overflow: 'auto',
-                            bgcolor: 'background.paper',
-                            textAlign: 'left',
-                        }}
-                    >
+                    <ErrorStack>
                         <code>{devError.stack}</code>
-                    </Box>
+                    </ErrorStack>
                 )}
-            </Box>
+            </ErrorPage>
         </ThemeProvider>
     )
 }

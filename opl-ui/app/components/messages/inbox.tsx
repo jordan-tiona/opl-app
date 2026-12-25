@@ -1,20 +1,12 @@
-import { Box, ButtonBase, Chip, Typography } from '@mui/material'
+import { Chip, Typography } from '@mui/material'
 
+import { CardList } from '~/components/common'
 import { formatWeekRange, getWeekNumber, groupChats, type InboxChat } from '~/lib'
 import { useAllPlayers, useMatchChats, useMatches, useSessions } from '~/lib/react-query'
 
-/** Named above each group in the inbox. */
-export const InboxHeading: React.FC<{ children: string }> = ({ children }) => (
-    <Typography
-        color="text.secondary"
-        component="h2"
-        fontWeight={700}
-        sx={{ mb: 1.25, letterSpacing: '0.09em', textTransform: 'uppercase' }}
-        variant="body2"
-    >
-        {children}
-    </Typography>
-)
+import { ChatButton, ChatName, ChatTop, ChatWeek, InboxHeading, LastMessage } from './inbox.styles'
+
+export { InboxHeading }
 
 interface ChatRowProps {
     name: string
@@ -28,50 +20,16 @@ interface ChatRowProps {
 }
 
 const ChatRow: React.FC<ChatRowProps> = ({ name, when, chat, isOpen, isCurrent, onClick }) => (
-    <Box component="li">
-        <ButtonBase
+    <li>
+        <ChatButton
             aria-current={isCurrent || undefined}
-            sx={{
-                position: 'relative',
-                display: 'block',
-                width: '100%',
-                minHeight: 76,
-                py: 1.5,
-                pl: 2.5,
-                pr: 1.75,
-                border: 1,
-                borderColor: isCurrent ? 'text.secondary' : 'divider',
-                borderRadius: 4,
-                bgcolor: isCurrent
-                    ? 'background.raised'
-                    : isOpen
-                      ? 'background.paper'
-                      : 'transparent',
-                textAlign: 'left',
-                '&:hover': { bgcolor: 'background.raised' },
-                '&::before': {
-                    content: '""',
-                    position: 'absolute',
-                    left: 0,
-                    top: 12,
-                    bottom: 12,
-                    width: 5,
-                    borderRadius: '0 4px 4px 0',
-                    bgcolor: isOpen ? 'info.main' : 'divider',
-                },
-            }}
+            closed={!isOpen}
             onClick={onClick}
         >
-            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography
-                    noWrap
-                    color={isOpen ? 'text.primary' : 'text.secondary'}
-                    component="span"
-                    fontWeight={chat.unread > 0 ? 700 : 600}
-                    sx={{ flexGrow: 1, fontSize: '1.15rem' }}
-                >
+            <ChatTop>
+                <ChatName closed={!isOpen} unread={chat.unread > 0}>
                     {name}
-                </Typography>
+                </ChatName>
                 {chat.unread > 0 && (
                     <Chip
                         color="error"
@@ -80,29 +38,19 @@ const ChatRow: React.FC<ChatRowProps> = ({ name, when, chat, isOpen, isCurrent, 
                         sx={{ cursor: 'inherit' }}
                     />
                 )}
-            </Box>
-            <Typography
-                color="text.secondary"
-                component="span"
-                sx={{ display: 'block' }}
-                variant="body2"
-            >
+            </ChatTop>
+            <ChatWeek>
                 {when}
                 {!isOpen && ' · Closed'}
-            </Typography>
-            <Typography
-                noWrap
-                color={chat.unread > 0 ? 'text.primary' : 'text.secondary'}
-                component="span"
-                sx={{ display: 'block' }}
-            >
+            </ChatWeek>
+            <LastMessage unread={chat.unread > 0}>
                 {chat.lastMessage ??
                     (chat.match?.score_status
                         ? 'No messages yet'
                         : 'Say hi and pick a time to play')}
-            </Typography>
-        </ButtonBase>
-    </Box>
+            </LastMessage>
+        </ChatButton>
+    </li>
 )
 
 /** A player's match chats: the ones they can write in, then the closed ones. */
@@ -152,17 +100,7 @@ export const Inbox: React.FC<{
     return (
         <section>
             <InboxHeading>Chats</InboxHeading>
-            <Box
-                component="ul"
-                sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 1,
-                    m: 0,
-                    p: 0,
-                    listStyle: 'none',
-                }}
-            >
+            <CardList>
                 {[...open, ...past].map((chat) => (
                     <ChatRow
                         chat={chat}
@@ -174,7 +112,7 @@ export const Inbox: React.FC<{
                         onClick={() => onOpen(chat.matchId)}
                     />
                 ))}
-            </Box>
+            </CardList>
         </section>
     )
 }

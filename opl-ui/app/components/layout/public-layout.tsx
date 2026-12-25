@@ -1,9 +1,21 @@
-import { Alert, Backdrop, Box, Button, CircularProgress, Link, Typography } from '@mui/material'
+import { Alert, Backdrop, Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useGoogleOAuth } from '@react-oauth/google'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link as RouterLink, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { appHome, DEMO_MODE, JOIN_OPEN, takeReturnPath, useAuth, type User, useSnackbar } from '~/lib'
+
+import {
+    Content,
+    Footer,
+    FooterLink,
+    GoogleButton,
+    Header,
+    Logo,
+    LogoLink,
+    Page,
+    SignIn,
+} from './public-layout.styles'
 
 const isInAppBrowser = () => {
     if (typeof navigator === 'undefined') {return false}
@@ -78,32 +90,12 @@ const PlayerSignIn: React.FC<{ googleRef: React.RefObject<HTMLDivElement | null>
     }, [googleRef])
 
     return (
-        <Box
-            sx={{
-                position: 'relative',
-                display: 'inline-flex',
-                alignItems: 'center',
-                minHeight: 48,
-                px: 1,
-                borderRadius: 3,
-                '&:hover': { textDecoration: 'underline', textUnderlineOffset: 3 },
-                outline: focused ? '3px solid' : undefined,
-            }}
-        >
+        <SignIn focused={focused}>
             <Typography aria-hidden component="span" fontWeight={700}>
                 Player Sign In
             </Typography>
-            <Box
-                ref={googleRef}
-                sx={{
-                    position: 'absolute',
-                    inset: 0,
-                    opacity: 0,
-                    overflow: 'hidden',
-                    '& iframe': { width: '100% !important', height: '100% !important' },
-                }}
-            />
-        </Box>
+            <GoogleButton ref={googleRef} />
+        </SignIn>
     )
 }
 
@@ -192,78 +184,33 @@ export const PublicLayout: React.FC = () => {
     }
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
+        <Page>
             {isInAppBrowser() && !user && <InAppBrowserBanner />}
-            <Box
-                component="header"
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    width: '100%',
-                    maxWidth: 1120,
-                    mx: 'auto',
-                    px: { xs: 2, md: 4 },
-                    pt: { xs: 1, md: 2 },
-                }}
-            >
-                <Link component={RouterLink} sx={{ display: 'flex', minWidth: 0 }} to="/">
-                    <Box
-                        alt="CSOPL"
-                        component="img"
-                        src="/img/csopl-logo-transparent.svg"
-                        sx={{
-                            height: { xs: 40, md: 56 },
-                            // Gives way to the demo's two buttons on the narrowest phones
-                            minWidth: 0,
-                            objectFit: 'contain',
-                        }}
-                    />
-                </Link>
+            <Header>
+                <LogoLink component={RouterLink} to="/">
+                    <Logo alt="CSOPL" src="/img/csopl-logo-transparent.svg" />
+                </LogoLink>
                 {renderAccount()}
-            </Box>
+            </Header>
 
-            <Box component="main" sx={{ flexGrow: 1 }}>
+            <Content>
                 <Outlet />
-            </Box>
+            </Content>
 
-            <Box
-                component="footer"
-                sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    columnGap: 1.5,
-                    px: 2,
-                    pt: 3,
-                    pb: 5,
-                    color: 'text.secondary',
-                }}
-            >
+            <Footer>
                 {footerLinks.map(({ label, path }) => (
-                    <Link
+                    <FooterLink
                         aria-current={pathname === path ? 'page' : undefined}
                         component={RouterLink}
                         key={path}
-                        sx={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            minHeight: 48,
-                            px: 1,
-                            color: 'inherit',
-                            fontWeight: 700,
-                            '&[aria-current]': { color: 'text.primary' },
-                        }}
                         to={path}
                         underline="hover"
                     >
                         {label}
-                    </Link>
+                    </FooterLink>
                 ))}
                 {!user && !DEMO_MODE && <PlayerSignIn googleRef={footerGoogleRef} />}
-            </Box>
+            </Footer>
 
             <Backdrop
                 open={demoLoading}
@@ -277,7 +224,7 @@ export const PublicLayout: React.FC = () => {
                     This may take a few seconds on first visit
                 </Typography>
             </Backdrop>
-        </Box>
+        </Page>
     )
 }
 

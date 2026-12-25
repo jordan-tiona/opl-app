@@ -1,11 +1,19 @@
-import { Box, Button, ButtonBase, Chip, Collapse, Typography } from '@mui/material'
+import { Button, Chip, Collapse, Typography } from '@mui/material'
 import { useState } from 'react'
 import Markdown from 'react-markdown'
 
-import { DeleteConfirmDialog } from '~/components/common'
-import { DeleteIcon, ExpandMoreIcon } from '~/components/icons'
+import { CardList, DeleteConfirmDialog, ExpandArrow } from '~/components/common'
+import { DeleteIcon } from '~/components/icons'
 import { type Message, parseUtc, useAuth, useSnackbar } from '~/lib'
 import { useDeleteMessage, useMarkMessageRead, useMessages } from '~/lib/react-query'
+
+import {
+    Announcement,
+    AnnouncementBody,
+    AnnouncementButton,
+    AnnouncementDate,
+    Subject,
+} from './announcements.styles'
 
 const formatDate = (timestamp: string) => {
     const date = parseUtc(timestamp)
@@ -56,10 +64,7 @@ export const Announcements: React.FC = () => {
     }
 
     return (
-        <Box
-            component="ul"
-            sx={{ display: 'flex', flexDirection: 'column', gap: 1, m: 0, p: 0, listStyle: 'none' }}
-        >
+        <CardList>
             {messages.map((message) => {
                 const { message_id: id, subject, body, created_at, is_read } = message
                 const isOpen = openId === id
@@ -67,40 +72,13 @@ export const Announcements: React.FC = () => {
                 const isNew = !is_read && !!user?.player_id
 
                 return (
-                    <Box
-                        component="li"
-                        key={id}
-                        sx={{
-                            overflow: 'hidden',
-                            border: 1,
-                            borderColor: 'divider',
-                            borderRadius: 4,
-                            bgcolor: 'background.paper',
-                        }}
-                    >
-                        <ButtonBase
+                    <Announcement key={id}>
+                        <AnnouncementButton
                             aria-controls={isOpen ? `announcement-${id}` : undefined}
                             aria-expanded={isOpen}
-                            sx={{
-                                display: 'flex',
-                                gap: 1.5,
-                                width: '100%',
-                                minHeight: 60,
-                                px: 1.75,
-                                py: 1.25,
-                                textAlign: 'left',
-                                '&:hover': { bgcolor: 'background.raised' },
-                                '&.Mui-focusVisible': { outlineOffset: -3 },
-                            }}
                             onClick={() => handleToggle(message)}
                         >
-                            <Typography
-                                component="span"
-                                fontWeight={isNew ? 700 : 600}
-                                sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}
-                            >
-                                {subject}
-                            </Typography>
+                            <Subject unread={isNew}>{subject}</Subject>
                             {isNew && (
                                 <Chip
                                     color="error"
@@ -109,35 +87,11 @@ export const Announcements: React.FC = () => {
                                     sx={{ cursor: 'inherit' }}
                                 />
                             )}
-                            <Typography
-                                color="text.secondary"
-                                component="span"
-                                sx={{ flexShrink: 0 }}
-                                variant="body2"
-                            >
-                                {formatDate(created_at)}
-                            </Typography>
-                            <ExpandMoreIcon
-                                fontSize="small"
-                                sx={{
-                                    transform: isOpen ? 'rotate(180deg)' : undefined,
-                                    transition: 'transform 0.2s',
-                                }}
-                            />
-                        </ButtonBase>
+                            <AnnouncementDate>{formatDate(created_at)}</AnnouncementDate>
+                            <ExpandArrow fontSize="small" open={isOpen} />
+                        </AnnouncementButton>
                         <Collapse unmountOnExit id={`announcement-${id}`} in={isOpen}>
-                            <Box
-                                sx={{
-                                    px: 1.75,
-                                    pb: 1.75,
-                                    maxWidth: '65ch',
-                                    lineHeight: 1.5,
-                                    overflowWrap: 'anywhere',
-                                    '& > :first-of-type': { mt: 0 },
-                                    '& > :last-child': { mb: 0 },
-                                    '& a': { color: 'inherit' },
-                                }}
-                            >
+                            <AnnouncementBody>
                                 <Markdown>{body}</Markdown>
                                 {user?.is_admin && (
                                     <Button
@@ -150,9 +104,9 @@ export const Announcements: React.FC = () => {
                                         Delete
                                     </Button>
                                 )}
-                            </Box>
+                            </AnnouncementBody>
                         </Collapse>
-                    </Box>
+                    </Announcement>
                 )
             })}
             {deleting && (
@@ -165,6 +119,6 @@ export const Announcements: React.FC = () => {
                     onConfirm={handleDelete}
                 />
             )}
-        </Box>
+        </CardList>
     )
 }

@@ -3,6 +3,7 @@ import { Box, Button, Typography } from '@mui/material'
 import { DeleteIcon } from '~/components/icons'
 
 import { BackButton } from './back-button'
+import { PageHeader } from './page.styles'
 
 /** The top of a page about one thing: the way back, its name, and Delete for those who can. */
 export const DetailHeader: React.FC<{
@@ -16,15 +17,7 @@ export const DetailHeader: React.FC<{
 }> = ({ title, subtitle, fallback, deleteLabel, onDelete }) => (
     <>
         <BackButton fallback={fallback} />
-        <Box
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 2,
-                mb: 2.5,
-            }}
-        >
+        <PageHeader>
             <Box sx={{ minWidth: 0 }}>
                 <Typography component="h1" sx={{ overflowWrap: 'anywhere' }} variant="h4">
                     {title}
@@ -43,7 +36,7 @@ export const DetailHeader: React.FC<{
                     Delete
                 </Button>
             )}
-        </Box>
+        </PageHeader>
     </>
 )
 
