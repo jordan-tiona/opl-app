@@ -144,6 +144,8 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
     }
 
     const isOpen = !match.completed && !match.incompleted && !match.is_bye
+    // The player who missed it could have sent a score
+    const canBeNoShow = isUnplayed(match) || match.score_status === 'pending'
     // Only for a bye because of a no-show
     const missedBy = match.no_show_strike_id
         ? players.find((p) => p.player_id === match.forfeited_by_player_id)
@@ -191,7 +193,7 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
                         Print Score Sheet
                     </Button>
                 )}
-                {onMarkIncompleted && player1 && player2 && isUnplayed(match) && (
+                {onMarkIncompleted && player1 && player2 && canBeNoShow && (
                     <Button
                         color="inherit"
                         startIcon={<WarningIcon />}

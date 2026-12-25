@@ -46,6 +46,11 @@ const Case: React.FC<{ noShow: NoShowCase; player1: Player; player2: Player }> =
                     </div>
                 )
             })}
+            {match.score_status === 'pending' && (
+                <Typography>
+                    One of them has sent a score, and the other hasn't accepted it.
+                </Typography>
+            )}
             <MatchChatButton matchId={match.match_id} />
             <Button
                 aria-label={`Decide: ${names}`}

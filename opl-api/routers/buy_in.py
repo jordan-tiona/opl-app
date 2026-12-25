@@ -11,7 +11,6 @@ from services.auth import get_current_user, require_admin
 from services.buy_ins import (
     bought_in_before,
     buy_in_amount,
-    can_still_buy_in,
     is_scheduled,
     session_to_buy_into,
 )
@@ -122,17 +121,23 @@ def get_session_buy_ins(
 def get_pending_buy_ins(
     session: Session = Depends(get_session), _admin: User = Depends(require_admin)
 ):
-    """Buy-ins players say they've paid that an admin hasn't confirmed, oldest first."""
+    """Buy-ins players say they've paid that an admin can still confirm, oldest first."""
     rows = session.exec(
         select(BuyIn, Player, LeagueSession)
         .join(Player, Player.player_id == BuyIn.player_id)
         .join(LeagueSession, LeagueSession.session_id == BuyIn.session_id)
-        .where(BuyIn.status == 'player_pending', LeagueSession.deleted == False)  # noqa: E712
+        .where(
+            BuyIn.status == 'player_pending',
+            Player.deleted == False,  # noqa: E712
+            LeagueSession.deleted == False,  # noqa: E712
+            LeagueSession.dues > 0,
+        )
         .order_by(BuyIn.player_confirmed_at)
     ).all()
     return [
         PendingBuyIn(**_player_buy_in(player, league_session, buy_in), session_name=league_session.name)
         for buy_in, player, league_session in rows
+        if player.player_id not in bought_in_before(session, league_session.session_id)
     ]
 
 
@@ -150,8 +155,6 @@ def get_my_buy_in(
     session_id = league_session.session_id
     buy_in = _find(session, session_id, user.player_id)
     if buy_in and buy_in.status == 'confirmed' and is_scheduled(session, session_id):
-        return None
-    if not buy_in and not can_still_buy_in(session, session_id, user.player_id):
         return None
     return MyBuyIn(
         session_id=session_id,
@@ -179,11 +182,7 @@ def report_buy_in(
         raise HTTPException(status_code=400, detail='Your payment has already been confirmed')
     if not buy_in:
         due = session_to_buy_into(session, user.player_id)
-        if (
-            not due
-            or due.session_id != session_id
-            or not can_still_buy_in(session, session_id, user.player_id)
-        ):
+        if not due or due.session_id != session_id:
             raise HTTPException(status_code=400, detail="You don't have a buy-in for this session")
         buy_in = BuyIn(
             session_id=session_id,

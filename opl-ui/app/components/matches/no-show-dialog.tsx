@@ -64,6 +64,12 @@ export const NoShowDialog: React.FC<NoShowDialogProps> = ({
         >
             <Typography>Read their chat first, to see who tried to set the match up.</Typography>
             <MatchChatButton matchId={match.match_id} />
+            {match.score_status === 'pending' && (
+                <Typography>
+                    One of them has sent a score. It's removed if you decide the match wasn't
+                    played.
+                </Typography>
+            )}
             <RadioGroup
                 aria-label="Who missed the match"
                 sx={{ gap: 1 }}

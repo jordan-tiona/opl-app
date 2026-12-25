@@ -6,9 +6,9 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, StringConstraints
-from sqlmodel import Session, select
+from sqlmodel import Session, or_, select
 
-from models import Match, NoShowReport, Player, User
+from models import Match, MatchScoreSubmission, NoShowReport, Player, User
 from services.auth import get_current_user, require_admin
 from services.conduct import Outbox, full_name, give_no_show, post_message
 from services.database import get_session
@@ -42,17 +42,19 @@ class NoShowCase(BaseModel):
     reports: list[ReportOut]
 
 
-# A score means they played
+# A score they agree on, or both sent, means they played
 UNPLAYED = (
     Match.deleted == False,  # noqa: E712
     Match.completed == False,  # noqa: E712
     Match.incompleted == False,  # noqa: E712
     Match.is_bye == False,  # noqa: E712
-    Match.score_status.is_(None),
+    or_(Match.score_status.is_(None), Match.score_status == 'pending'),
 )
 
 
-def _lock_unplayed_match(session: Session, match_id: int) -> Match:
+def _lock_unplayed_match(session: Session, match_id: int, allow_pending: bool = False) -> Match:
+    """The match, locked, if it can still turn out to be a no-show. A score only one player has
+    sent doesn't have to stand in the way, or the one who didn't show up could send one."""
     match = session.exec(
         select(Match).where(Match.match_id == match_id).with_for_update()
     ).first()
@@ -60,7 +62,10 @@ def _lock_unplayed_match(session: Session, match_id: int) -> Match:
         raise HTTPException(status_code=404, detail='Match not found')
     if match.is_bye:
         raise HTTPException(status_code=400, detail='This match is a bye')
-    if match.completed or match.score_status is not None:
+    has_score = match.score_status is not None and not (
+        allow_pending and match.score_status == 'pending'
+    )
+    if match.completed or has_score:
         raise HTTPException(status_code=400, detail='A score has been entered for this match')
     if match.incompleted:
         raise HTTPException(status_code=400, detail='This match was marked as not played')
@@ -168,7 +173,7 @@ def settle_no_show(
     admin: User = Depends(require_admin),
 ):
     """The admin decides who missed a match. It works without a report too."""
-    match = _lock_unplayed_match(session, match_id)
+    match = _lock_unplayed_match(session, match_id, allow_pending=True)
     players = (match.player1_id, match.player2_id)
     outbox = Outbox()
     reports = session.exec(
@@ -179,10 +184,18 @@ def settle_no_show(
 
     if body.outcome != 'dismissed' and not week_has_started(match.scheduled_date):
         raise HTTPException(status_code=400, detail="This match's week hasn't started yet")
+    if body.outcome == 'no_show' and body.absent_player_id not in players:
+        raise HTTPException(status_code=400, detail='Choose which player missed the match')
+    if body.outcome != 'dismissed' and match.score_status is not None:
+        # The match wasn't played, so the score goes. If the match comes back, it starts over.
+        for submission in session.exec(
+            select(MatchScoreSubmission).where(MatchScoreSubmission.match_id == match_id)
+        ):
+            session.delete(submission)
+        match.score_status = None
+        session.flush()
 
     if body.outcome == 'no_show':
-        if body.absent_player_id not in players:
-            raise HTTPException(status_code=400, detail='Choose which player missed the match')
         [present_id] = [p for p in players if p != body.absent_player_id]
         absent, present = session.get(Player, body.absent_player_id), session.get(Player, present_id)
         # Before the strike, so any warning it brings comes after this
