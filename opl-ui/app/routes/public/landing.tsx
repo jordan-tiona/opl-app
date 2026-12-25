@@ -1,4 +1,4 @@
-import { Box, Button, Link, Typography } from '@mui/material'
+import { Button, Link, Typography } from '@mui/material'
 import { useRef } from 'react'
 import { Link as RouterLink } from 'react-router'
 
@@ -13,6 +13,36 @@ import {
     useAuth,
     useOnScreen,
 } from '~/lib'
+
+import {
+    ClosedNote,
+    Fact,
+    FactDetails,
+    FactLabel,
+    Facts,
+    FactText,
+    FactValue,
+    Hero,
+    HeroArt,
+    HeroLead,
+    HeroText,
+    HeroTitle,
+    JoinBar,
+    MainButton,
+    QuestionsSection,
+    RatingDetails,
+    RatingExample,
+    RatingIntro,
+    RatingSection,
+    RulesLink,
+    Section,
+    SectionText,
+    SectionTitle,
+    Step,
+    StepNumber,
+    Steps,
+    Unbroken,
+} from './landing.styles'
 
 const FACTS: { label: string; value: string; text: React.ReactNode[] }[] = [
     {
@@ -76,27 +106,6 @@ const STEPS = [
     },
 ]
 
-const wrapSx = { width: '100%', maxWidth: 1120, mx: 'auto', px: { xs: 2, md: 4 } } as const
-const sectionSx = { ...wrapSx, pt: { xs: 6.5, md: 11 } } as const
-
-const Heading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <Typography
-        sx={{
-            fontSize: { xs: 'clamp(2.5rem, 11vw, 4rem)', md: '4rem' },
-            lineHeight: 0.92,
-            overflowWrap: 'anywhere',
-            textWrap: 'balance',
-        }}
-        variant="h2"
-    >
-        {children}
-    </Typography>
-)
-
-const Text: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <Typography sx={{ mt: 1.75, maxWidth: '58ch', fontSize: '1.15rem' }}>{children}</Typography>
-)
-
 const JoinButton: React.FC = () => {
     const handleClick = (e: React.MouseEvent) => {
         const heading = document.getElementById(JOIN_HEADING_ID)
@@ -109,15 +118,9 @@ const JoinButton: React.FC = () => {
 
     // The link still goes somewhere before the page's scripts have loaded
     return (
-        <Button
-            href="/join"
-            size="hero"
-            sx={{ width: { xs: '100%', md: 'auto' }, px: { md: 5.5 } }}
-            variant="contained"
-            onClick={handleClick}
-        >
+        <MainButton href="/join" size="hero" variant="contained" onClick={handleClick}>
             Join the league
-        </Button>
+        </MainButton>
     )
 }
 
@@ -134,252 +137,99 @@ export const LandingPage: React.FC = () => {
             const { label, path } = appHome(user)
 
             return (
-                <Button
-                    component={RouterLink}
-                    size="hero"
-                    sx={{ width: { xs: '100%', md: 'auto' }, px: { md: 5.5 } }}
-                    to={path}
-                    variant="contained"
-                >
+                <MainButton component={RouterLink} size="hero" to={path} variant="contained">
                     {label}
-                </Button>
+                </MainButton>
             )
         }
 
-        return JOIN_OPEN ? (
-            <JoinButton />
-        ) : (
-            <Typography
-                sx={{
-                    display: { md: 'inline-block' },
-                    p: 3,
-                    borderRadius: '20px',
-                    bgcolor: 'background.raised',
-                    color: 'text.secondary',
-                    fontSize: '1.2rem',
-                    fontWeight: 700,
-                    textAlign: 'center',
-                }}
-            >
-                Sign-ups are closed right now
-            </Typography>
-        )
+        return JOIN_OPEN ? <JoinButton /> : <ClosedNote>Sign-ups are closed right now</ClosedNote>
     }
 
     return (
         <>
-            <Box
-                sx={{
-                    ...wrapSx,
-                    display: { md: 'grid' },
-                    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.1fr)',
-                    gap: 4,
-                    alignItems: 'start',
-                    pt: { md: 5 },
-                }}
-            >
-                <Box sx={{ order: 2 }}>
+            <Hero>
+                <HeroArt>
                     <HeroTable />
-                </Box>
-                <Box sx={{ position: 'relative', mt: { xs: 'max(-30%, -156px)', md: 0 } }}>
-                    <Typography
-                        sx={{
-                            mt: { xs: 1.5, md: 0 },
-                            mb: 1.75,
-                            fontSize: {
-                                xs: 'clamp(3.3rem, 17.5vw, 5rem)',
-                                md: 'min(6.2rem, 8.5vw)',
-                            },
-                            lineHeight: 0.86,
-                            overflowWrap: 'anywhere',
-                            textWrap: 'balance',
-                        }}
-                        variant="h1"
-                    >
-                        Colorado Springs{' '}
-                        <Box component="span" sx={{ display: 'inline-block', maxWidth: '100%' }}>
-                            One-Pocket
-                        </Box>{' '}
-                        League
-                    </Typography>
-                    <Typography sx={{ mb: 2.25, maxWidth: '44ch', fontSize: '1.2rem', lineHeight: 1.45 }}>
+                </HeroArt>
+                <HeroText>
+                    <HeroTitle>
+                        Colorado Springs <Unbroken>One-Pocket</Unbroken> League
+                    </HeroTitle>
+                    <HeroLead>
                         Weekly, rated, handicapped race to three with a flexible schedule and the potential to win hundreds.
-                    </Typography>
+                    </HeroLead>
                     <div ref={heroButtonRef}>{renderHeroButton()}</div>
-                </Box>
-            </Box>
+                </HeroText>
+            </Hero>
 
-            <Box aria-label="When, where and how much" component="section" sx={sectionSx}>
-                <Box
-                    component="dl"
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(6, 1fr)' },
-                        columnGap: 4,
-                        rowGap: { md: 5 },
-                        m: 0,
-                    }}
-                >
-                    {FACTS.map(({ label, value, text }, i) => (
-                        <Box
-                            key={label}
-                            sx={{
-                                gridColumn: { md: i < 3 ? 'span 2' : 'span 3' },
-                                py: { xs: 2.75, md: 0 },
-                                pt: { md: 2.25 },
-                                borderTop: '2px solid',
-                                borderColor: 'divider',
-                                '&:first-of-type': { borderTopWidth: { xs: 0, md: 2 } },
-                            }}
-                        >
-                            <Typography color="text.secondary" component="dt" fontWeight={600}>
-                                {label}
-                            </Typography>
-                            <Box component="dd" sx={{ m: 0 }}>
-                                <Typography
-                                    component="p"
-                                    sx={{
-                                        mt: 0.5,
-                                        mb: 1.25,
-                                        fontSize: { xs: 'clamp(2.9rem, 14vw, 4rem)', md: '3.5rem' },
-                                        lineHeight: 0.92,
-                                        overflowWrap: 'anywhere',
-                                        textWrap: 'balance',
-                                    }}
-                                    variant="h2"
-                                >
-                                    {value}
-                                </Typography>
-                                {text.map((paragraph, j) => (
-                                    <Typography
-                                        color="text.secondary"
-                                        key={j}
-                                        sx={{ mt: j > 0 ? 1.25 : 0, maxWidth: '50ch' }}
-                                    >
-                                        {paragraph}
-                                    </Typography>
+            <Section aria-label="When, where and how much">
+                <Facts>
+                    {FACTS.map(({ label, value, text }) => (
+                        <Fact key={label}>
+                            <FactLabel>{label}</FactLabel>
+                            <FactDetails>
+                                <FactValue>{value}</FactValue>
+                                {text.map((paragraph, i) => (
+                                    <FactText key={i}>{paragraph}</FactText>
                                 ))}
-                            </Box>
-                        </Box>
+                            </FactDetails>
+                        </Fact>
                     ))}
-                </Box>
-            </Box>
+                </Facts>
+            </Section>
 
-            <Box
-                component="section"
-                sx={{
-                    ...sectionSx,
-                    display: 'grid',
-                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '1fr 1.25fr' },
-                    gridTemplateRows: { md: '1fr 1fr' },
-                    columnGap: 6,
-                }}
-            >
-                <Box sx={{ alignSelf: 'end' }}>
-                    <Heading>Custom Rating and Handicap System</Heading>
-                    <Text>
+            <RatingSection>
+                <RatingIntro>
+                    <SectionTitle>Custom Rating and Handicap System</SectionTitle>
+                    <SectionText>
                         Every player has a rating. Weights for matches, including the end of session tournament,
                         are determined by the difference between the two players' ratings.
-                    </Text>
-                </Box>
-                <Box
-                    sx={{
-                        gridColumn: { md: 2 },
-                        gridRow: { md: '1 / 3' },
-                        alignSelf: 'center',
-                        my: { xs: 3, md: 0 },
-                    }}
-                >
+                    </SectionText>
+                </RatingIntro>
+                <RatingExample>
                     <ExampleMatch />
-                </Box>
-                <Box sx={{ gridColumn: 1 }}>
-                    <Text>
+                </RatingExample>
+                <RatingDetails>
+                    <SectionText>
                         Ratings usually start at 600 and change with each game. The bigger the win, the more ratings change.
                         New player ratings move more, so ratings settle quickly.
-                    </Text>
-                    <Link
-                        component={RouterLink}
-                        sx={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            minHeight: 48,
-                            mt: 1,
-                            fontWeight: 700,
-                        }}
-                        to="/about"
-                    >
+                    </SectionText>
+                    <RulesLink component={RouterLink} to="/about">
                         See every weight and the full rules
                         <ChevronRightIcon fontSize="small" />
-                    </Link>
-                </Box>
-            </Box>
+                    </RulesLink>
+                </RatingDetails>
+            </RatingSection>
 
-            <Box component="section" sx={sectionSx}>
-                <Heading>How a match week goes</Heading>
-                <Box
-                    component="ol"
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { md: 'repeat(4, 1fr)' },
-                        gap: { xs: 2.75, md: 4 },
-                        mt: 3,
-                        mb: 0,
-                        p: 0,
-                        listStyle: 'none',
-                    }}
-                >
+            <Section>
+                <SectionTitle>How a match week goes</SectionTitle>
+                <Steps>
                     {STEPS.map(({ title, text }, i) => (
-                        <Box
-                            component="li"
-                            key={title}
-                            sx={{ display: { xs: 'flex', md: 'block' }, gap: 1.5 }}
-                        >
-                            <Typography
-                                aria-hidden
-                                color="text.secondary"
-                                component="span"
-                                sx={{
-                                    display: 'block',
-                                    flexShrink: 0,
-                                    width: 40,
-                                    mb: { md: 1.25 },
-                                    fontSize: '3.4rem',
-                                    lineHeight: 0.85,
-                                }}
-                                variant="h2"
-                            >
-                                {i + 1}
-                            </Typography>
+                        <Step key={title}>
+                            <StepNumber aria-hidden>{i + 1}</StepNumber>
                             <div>
                                 <Typography component="h3" variant="h6">
                                     {title}
                                 </Typography>
                                 <Typography color="text.secondary">{text}</Typography>
                             </div>
-                        </Box>
+                        </Step>
                     ))}
-                </Box>
-            </Box>
+                </Steps>
+            </Section>
 
-            <Box
-                component="section"
-                sx={{
-                    ...sectionSx,
-                    display: 'grid',
-                    gridTemplateColumns: { md: '1fr auto' },
-                    gap: 2.25,
-                    alignItems: 'end',
-                    pb: { xs: 7, md: 12 },
-                }}
-            >
+            <QuestionsSection>
                 <div>
-                    <Heading>Questions?</Heading>
-                    <Text>Text or call the league{!user && JOIN_OPEN && ' before you sign up'}.</Text>
+                    <SectionTitle>Questions?</SectionTitle>
+                    <SectionText>
+                        Text or call the league{!user && JOIN_OPEN && ' before you sign up'}.
+                    </SectionText>
                 </div>
                 <Button href={LEAGUE_SMS} size="large" startIcon={<ChatIcon />} variant="outlined">
                     {LEAGUE_PHONE}
                 </Button>
-            </Box>
+            </QuestionsSection>
 
             {!user && (
                 <div ref={joinRef}>
@@ -388,28 +238,9 @@ export const LandingPage: React.FC = () => {
             )}
 
             {!user && JOIN_OPEN && (
-                <Box
-                    sx={{
-                        display: { md: 'none' },
-                        position: 'fixed',
-                        right: 0,
-                        bottom: 0,
-                        left: 0,
-                        zIndex: 'appBar',
-                        px: 2,
-                        pt: 1.25,
-                        pb: 'max(12px, env(safe-area-inset-bottom))',
-                        bgcolor: 'background.nav',
-                        borderTop: 1,
-                        borderColor: 'divider',
-                        transform: showJoinBar ? 'none' : 'translateY(110%)',
-                        visibility: showJoinBar ? 'visible' : 'hidden',
-                        transition: 'transform .2s, visibility .2s',
-                        '& .MuiButton-root': { minHeight: 62, fontSize: '1.4rem' },
-                    }}
-                >
+                <JoinBar shown={showJoinBar}>
                     <JoinButton />
-                </Box>
+                </JoinBar>
             )}
         </>
     )

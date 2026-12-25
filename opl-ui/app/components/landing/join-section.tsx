@@ -1,74 +1,36 @@
-import { Box, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { ClockIcon } from '~/components/icons'
 import { JOIN_OPEN } from '~/lib'
 
 import { JoinForm } from './join-form'
+import { Notice } from './join-form.styles'
+import { JoinLayout, JoinPanel, JoinText, JoinTitle } from './join-section.styles'
 
 export const JOIN_HEADING_ID = 'join-heading'
 
 /** Signing up, or that it's closed. The end of the landing page, and all of /join. */
 export const JoinSection: React.FC<{ heading?: 'h1' | 'h2' }> = ({ heading = 'h2' }) => (
-    <Box
-        aria-labelledby={JOIN_HEADING_ID}
-        component="section"
-        sx={{
-            bgcolor: 'background.paper',
-            borderTop: '6px solid',
-            borderColor: 'primary.main',
-            py: { xs: 4.5, md: 8 },
-        }}
-    >
-        <Box
-            sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '1fr 1.1fr' },
-                gap: { xs: 2.5, md: 7 },
-                alignItems: 'start',
-                maxWidth: 1120,
-                mx: 'auto',
-                px: { xs: 2, md: 4 },
-            }}
-        >
+    <JoinPanel aria-labelledby={JOIN_HEADING_ID}>
+        <JoinLayout>
             <div>
-                <Typography
-                    component={heading}
-                    id={JOIN_HEADING_ID}
-                    sx={{
-                        fontSize: { xs: 'clamp(2.5rem, 11vw, 4rem)', md: '4rem' },
-                        lineHeight: 0.92,
-                        outline: 'none',
-                    }}
-                    tabIndex={-1}
-                    variant="h2"
-                >
+                <JoinTitle as={heading} id={JOIN_HEADING_ID} tabIndex={-1}>
                     Join the league
-                </Typography>
+                </JoinTitle>
                 {JOIN_OPEN && (
-                    <Typography sx={{ mt: 1.75, fontSize: '1.15rem' }}>
-                        Send your details and we&apos;ll be in touch.
-                    </Typography>
+                    <JoinText>Send your details and we&apos;ll be in touch.</JoinText>
                 )}
             </div>
             {JOIN_OPEN ? (
                 <JoinForm />
             ) : (
-                <Box
-                    sx={{
-                        display: 'flex',
-                        gap: 1.5,
-                        maxWidth: 520,
-                        p: 2.25,
-                        borderRadius: 4,
-                        bgcolor: 'background.raised',
-                    }}
-                >
+                <Notice>
                     <ClockIcon />
                     <Typography fontWeight={600}>
                         Registration is currently closed. Please check back later.
                     </Typography>
-                </Box>
+                </Notice>
             )}
-        </Box>
-    </Box>
+        </JoinLayout>
+    </JoinPanel>
 )

@@ -1,7 +1,8 @@
-import { Box, useMediaQuery, useTheme } from '@mui/material'
+import { useMediaQuery, useTheme } from '@mui/material'
 import { useEffect, useRef } from 'react'
 
 import { CUE_BALL, OTHER_BALLS, SUNK_BALL } from './break-shot'
+import { TableArt } from './hero-table.styles'
 
 const BALLS = [...OTHER_BALLS, SUNK_BALL, CUE_BALL]
 
@@ -40,17 +41,9 @@ export const HeroTable: React.FC = () => {
     }
 
     return (
-        <Box
+        <TableArt
             aria-label="The foot end of a pool table, with the balls racked for the break"
-            component="svg"
             role="img"
-            sx={{
-                display: 'block',
-                width: '100%',
-                maxWidth: { xs: 520, md: 'none' },
-                mx: 'auto',
-                mask: 'linear-gradient(#000 55%, transparent 97%)',
-            }}
             viewBox="0 0 520 470"
         >
             <rect fill="#1b2440" height="560" rx="40" width="492" x="14" y="14" />
@@ -74,6 +67,6 @@ export const HeroTable: React.FC = () => {
                     return <circle cx={x} cy={y} fill={ballColor(path)} key={`${x}-${y}`} r="16" />
                 })}
             </g>
-        </Box>
+        </TableArt>
     )
 }
