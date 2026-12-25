@@ -1,48 +1,186 @@
 import { jest } from '@jest/globals'
 
-import type { Division, ScheduleInput } from '~/lib'
+import type { Division, Match, PreviewMatch, ScheduleInput, SchedulePreview } from '~/lib'
 
-const scheduleRoundRobin = jest.fn(async (_: ScheduleInput) => [])
+const previewRoundRobin = jest.fn<(input: ScheduleInput) => Promise<SchedulePreview>>()
+const scheduleRoundRobin = jest.fn<(input: ScheduleInput) => Promise<Match[]>>()
 
 jest.unstable_mockModule('~/lib/env', () => ({ env: {}, DEMO_MODE: false }))
 jest.unstable_mockModule('~/lib/api', () => ({
     api: {
+        players: {
+            listAll: async () =>
+                ['Ann', 'Ben', 'Cal', 'Dee', 'Eve'].map((first_name, i) =>
+                    createPlayer({ player_id: i + 1, first_name, last_name: 'Lee' }),
+                ),
+        },
         divisions: {
             getPlayers: async () => [1, 2, 3, 4, 5].map((player_id) => createPlayer({ player_id })),
         },
-        matches: { scheduleRoundRobin },
+        matches: { previewRoundRobin, scheduleRoundRobin },
         sessions: { forfeits: async () => [{ player_id: 5 }] },
     },
 }))
 
 const { ScheduleRoundRobinDialog } = await import('../schedule-round-robin-dialog')
 const { getSuggestedStartDate } = await import('~/lib')
-const { createPlayer, renderWithProviders, screen, userEvent, waitFor } = await import('~/test')
+const { createPlayer, renderWithProviders, screen, userEvent, waitFor, within } = await import(
+    '~/test'
+)
+
+const division = (division_id: number, name: string) =>
+    ({ division_id, name, active: true }) as Division
+
+const match = (
+    day: string,
+    player1_id: number,
+    player2_id: number | null,
+    division_id = 1,
+): PreviewMatch => ({
+    division_id,
+    player1_id,
+    player2_id,
+    is_bye: player2_id === null,
+    is_weekly: true,
+    scheduled_date: `${day}T00:00:00`,
+})
+
+const preview: SchedulePreview = {
+    matches: [
+        match('2027-02-15', 3, null),
+        match('2027-02-15', 1, 2),
+        match('2027-02-22', 2, 3),
+        match('2027-02-22', 1, null),
+    ],
+    replaced: 0,
+    seed: 11,
+    fingerprint: 'abc',
+}
+
+const onClose = jest.fn()
+
+const open = async (divisions = [division(1, 'Tuesday')]) => {
+    renderWithProviders(
+        <ScheduleRoundRobinDialog
+            divisions={divisions}
+            sessionEnd="2026-03-09"
+            sessionId={3}
+            sessionStart="2026-03-02"
+            onClose={onClose}
+        />,
+    )
+
+    const button = screen.getByRole('button', { name: 'Preview Schedule' })
+
+    await waitFor(() => expect(button).toBeEnabled())
+
+    return button
+}
+
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
 describe('ScheduleRoundRobinDialog', () => {
-    it('starts next Monday mid-session, and leaves out players who forfeited', async () => {
-        const division = { division_id: 1, name: 'Tuesday', active: true } as Division
+    beforeEach(() => {
+        jest.clearAllMocks()
+        previewRoundRobin.mockResolvedValue(preview)
+        scheduleRoundRobin.mockResolvedValue([])
+    })
 
-        renderWithProviders(
-            <ScheduleRoundRobinDialog
-                divisions={[division]}
-                sessionEnd="2026-03-09"
-                sessionId={3}
-                sessionStart="2026-03-02"
-                onClose={() => {}}
-            />,
-        )
+    it('starts next Monday mid-session, and leaves out players who forfeited', async () => {
+        await open()
         expect(await screen.findByText(/\(4 players\)/)).toBeInTheDocument()
 
         const nextMonday = getSuggestedStartDate('2026-03-02')
 
         expect(screen.getByLabelText(/Start Date/)).toHaveValue(nextMonday)
-        await userEvent.click(screen.getByRole('button', { name: 'Generate Schedule' }))
-        await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
-        expect(scheduleRoundRobin.mock.calls[0][0]).toMatchObject({
+        await click('Preview Schedule')
+        await waitFor(() => expect(previewRoundRobin).toHaveBeenCalled())
+        expect(previewRoundRobin.mock.calls[0][0]).toMatchObject({
             session_id: 3,
             weeks: 1,
             start_date: `${nextMonday}T00:00:00`,
         })
+    })
+
+    it('shows every week before scheduling exactly that', async () => {
+        await userEvent.click(await open())
+
+        const list = await screen.findByRole('region', { name: 'Matches by week' })
+
+        expect(screen.getByText('Feb 15, 2027 – Feb 22, 2027, race to 3')).toBeInTheDocument()
+        expect(within(list).getAllByRole('heading').map((h) => h.textContent)).toEqual([
+            'Week 1 Feb 15 – Feb 21',
+            'Week 2 Feb 22 – Feb 28',
+        ])
+        expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+            'Ann Lee vs Ben Lee',
+            'Cal Lee has a bye',
+            'Ben Lee vs Cal Lee',
+            'Ann Lee has a bye',
+        ])
+        expect(screen.queryByText(/This replaces/)).not.toBeInTheDocument()
+        expect(scheduleRoundRobin).not.toHaveBeenCalled()
+
+        await click('Schedule 2 Matches')
+        await waitFor(() => expect(onClose).toHaveBeenCalled())
+        expect(scheduleRoundRobin.mock.calls[0][0]).toMatchObject({
+            session_id: 3,
+            seed: 11,
+            fingerprint: 'abc',
+        })
+    })
+
+    it('schedules the last one shown after shuffling', async () => {
+        await userEvent.click(await open())
+        await screen.findByRole('button', { name: 'Shuffle' })
+        previewRoundRobin.mockResolvedValue({
+            ...preview,
+            matches: [match('2027-02-15', 3, 4)],
+            seed: 12,
+        })
+        await click('Shuffle')
+        expect(await screen.findByText('Cal Lee vs Dee Lee')).toBeInTheDocument()
+        await click('Schedule 1 Match')
+        await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
+        expect(scheduleRoundRobin.mock.calls[0][0].seed).toBe(12)
+    })
+
+    it('goes back to the settings as they were', async () => {
+        const button = await open()
+
+        await userEvent.clear(screen.getByLabelText(/Weeks/))
+        await userEvent.type(screen.getByLabelText(/Weeks/), '2')
+
+        const weeks = (screen.getByLabelText(/Weeks/) as HTMLInputElement).value
+
+        await userEvent.click(button)
+        await screen.findByRole('button', { name: 'Back' })
+        await click('Back')
+        expect(screen.getByLabelText(/Weeks/)).toHaveValue(Number(weeks))
+    })
+
+    it('warns about what it replaces, and divisions it leaves out', async () => {
+        previewRoundRobin.mockResolvedValue({ ...preview, replaced: 45 })
+        await userEvent.click(await open([division(1, 'Tuesday'), division(2, 'Empty')]))
+        expect(await screen.findByText(/45 unplayed matches, counting byes/)).toBeInTheDocument()
+        expect(screen.getByText('Not enough players to schedule: Empty')).toBeInTheDocument()
+        expect(screen.queryByLabelText('Division')).not.toBeInTheDocument()
+    })
+
+    it('shows one division at a time', async () => {
+        previewRoundRobin.mockResolvedValue({
+            ...preview,
+            matches: [...preview.matches, match('2027-02-15', 4, 5, 2)],
+        })
+        await userEvent.click(await open([division(1, 'Tuesday'), division(2, 'Friday')]))
+        expect(await screen.findByText('Ann Lee vs Ben Lee')).toBeInTheDocument()
+        expect(screen.queryByText('Dee Lee vs Eve Lee')).not.toBeInTheDocument()
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Division' }))
+        await userEvent.click(screen.getByRole('option', { name: 'Friday' }))
+        expect(screen.getByText('Dee Lee vs Eve Lee')).toBeInTheDocument()
+        expect(screen.queryByText('Ann Lee vs Ben Lee')).not.toBeInTheDocument()
+        // The button counts every division
+        expect(screen.getByRole('button', { name: 'Schedule 3 Matches' })).toBeInTheDocument()
     })
 })

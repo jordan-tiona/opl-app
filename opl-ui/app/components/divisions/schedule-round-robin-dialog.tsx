@@ -7,9 +7,19 @@ import {
     type Division,
     getSuggestedStartDate,
     getSuggestedWeeks,
+    type ScheduleInput,
+    type SchedulePreview as Preview,
     useSnackbar,
 } from '~/lib'
-import { useDivisionPlayers, useScheduleRoundRobin, useSessionForfeits } from '~/lib/react-query'
+import {
+    useAllPlayers,
+    useDivisionPlayers,
+    usePreviewRoundRobin,
+    useScheduleRoundRobin,
+    useSessionForfeits,
+} from '~/lib/react-query'
+
+import { SchedulePreview } from './schedule-preview'
 
 const MAX_WEEKS = 52
 
@@ -42,7 +52,17 @@ interface ScheduleRoundRobinDialogProps {
     divisions: Division[]
 }
 
-/** Render it only while it's open. */
+const formatDate = (date: string) =>
+    new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
+/** e.g. "Feb 15, 2027 – May 30, 2027, race to 3". The year is there to catch a mistyped one. */
+const describePreview = ({ matches }: Preview, race: number): string => {
+    const dates = matches.map((m) => m.scheduled_date).sort()
+
+    return `${formatDate(dates[0])} – ${formatDate(dates[dates.length - 1])}, race to ${race}`
+}
+
+/** The settings, then a preview of the schedule to save. Render it only while it's open. */
 export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> = ({
     onClose,
     sessionId,
@@ -51,27 +71,67 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     divisions,
 }) => {
     const scheduleRoundRobin = useScheduleRoundRobin()
+    const previewRoundRobin = usePreviewRoundRobin()
+    const { data: players } = useAllPlayers()
     const { data: forfeits } = useSessionForfeits(sessionId)
     const forfeited = new Set(forfeits?.map((f) => f.player_id))
     const { showSnackbar } = useSnackbar()
     const [startDate, setStartDate] = useState(() => getSuggestedStartDate(sessionStart))
     const [weeks, setWeeks] = useState(() => getSuggestedWeeks(sessionStart, sessionEnd))
     const [race, setRace] = useState(3)
+    const [preview, setPreview] = useState<Preview | null>(null)
+    const settings: ScheduleInput = {
+        session_id: sessionId,
+        start_date: `${startDate}T00:00:00`,
+        weeks,
+        race,
+    }
 
-    const handleSubmit = async () => {
+    const handlePreview = async () => {
+        try {
+            setPreview(await previewRoundRobin.mutateAsync(settings))
+        } catch (err) {
+            showSnackbar(err instanceof Error ? err.message : 'Failed to preview the schedule', 'error')
+        }
+    }
+
+    const handleSubmit = async ({ seed, fingerprint }: Preview) => {
         try {
             const scheduledMatches = await scheduleRoundRobin.mutateAsync({
-                session_id: sessionId,
-                start_date: `${startDate}T00:00:00`,
-                weeks,
-                race,
+                ...settings,
+                seed,
+                fingerprint,
             })
 
-            showSnackbar(`Successfully scheduled ${scheduledMatches.length} matches`, 'success')
+            const total = scheduledMatches.filter((m) => !m.is_bye).length
+
+            showSnackbar(`Successfully scheduled ${total} matches`, 'success')
             onClose()
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to schedule round robin', 'error')
         }
+    }
+
+    if (preview && players) {
+        return (
+            <SheetDialog
+                maxWidth="sm"
+                subtitle={describePreview(preview, race)}
+                title="Check the Schedule"
+                onClose={onClose}
+            >
+                <SchedulePreview
+                    divisions={divisions}
+                    isBusy={previewRoundRobin.isPending || scheduleRoundRobin.isPending}
+                    isSaving={scheduleRoundRobin.isPending}
+                    players={players}
+                    preview={preview}
+                    onBack={() => setPreview(null)}
+                    onSave={() => handleSubmit(preview)}
+                    onShuffle={handlePreview}
+                />
+            </SheetDialog>
+        )
     }
 
     return (
@@ -119,12 +179,12 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                     ))}
             </Stack>
             <Button
-                disabled={scheduleRoundRobin.isPending || !startDate}
+                disabled={previewRoundRobin.isPending || !players || !startDate}
                 size="large"
                 variant="contained"
-                onClick={handleSubmit}
+                onClick={handlePreview}
             >
-                {scheduleRoundRobin.isPending ? 'Scheduling...' : 'Generate Schedule'}
+                {previewRoundRobin.isPending ? 'Loading...' : 'Preview Schedule'}
             </Button>
             <Button onClick={onClose}>Cancel</Button>
         </SheetDialog>

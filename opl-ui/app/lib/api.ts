@@ -11,6 +11,7 @@ import type {
     Game,
     GameInput,
     ScheduleInput,
+    SchedulePreview,
     Division,
     DivisionInput,
     DivisionUpdateInput,
@@ -203,6 +204,14 @@ export const api = {
                 method: 'PUT',
                 body: JSON.stringify(games),
             }),
+
+        previewRoundRobin: (data: ScheduleInput): Promise<SchedulePreview> => {
+            const params = Object.entries(data).map(([key, value]) => [key, String(value)])
+
+            return fetchJson(
+                `${API_BASE}/matches/schedule-round-robin/preview/?${new URLSearchParams(params)}`,
+            )
+        },
 
         scheduleRoundRobin: (data: ScheduleInput): Promise<Match[]> =>
             fetchJson(`${API_BASE}/matches/schedule-round-robin/`, {

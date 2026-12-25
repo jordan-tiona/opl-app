@@ -37,7 +37,7 @@ def get_match_weight(rating1: int, rating2: int) -> tuple[int, int]:
     return (low, high)
 
 
-def schedule_round_robin(players: list[Player], start_date: datetime, session_id: int, division_id: int, *, weeks: int | None = None, double: bool = True, is_weekly: bool = False, race: int = 3) -> list[Match]:
+def schedule_round_robin(players: list[Player], start_date: datetime, session_id: int, division_id: int, *, weeks: int | None = None, double: bool = True, is_weekly: bool = False, race: int = 3, rng: random.Random | None = None) -> list[Match]:
     """Generate a round robin schedule using the circle method, one round a week.
 
     Each round of the circle pairs everyone off, and one full cycle of rounds
@@ -50,14 +50,18 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
 
     Without *weeks*, *double* plays two full cycles (home-and-away), or one
     when False.
+
+    The same players in the same order get the same schedule from an *rng* with
+    the same seed.
     """
+    rng = rng or random.Random()
     n = len(players)
     if n < 2:
         return []
 
     # Shuffle players before scheduling to randomize matchups
     shuffled = list(players)
-    random.shuffle(shuffled)
+    rng.shuffle(shuffled)
 
     # Circle method requires an even number; pad with None (bye) if odd
     padded = shuffled + ([None] if n % 2 != 0 else [])
@@ -81,7 +85,7 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
     # (leg, round) for each week: whole cycles in order, then a random part of one
     rounds = [(leg, r) for leg in range(full_legs) for r in range(num_rounds)]
     # The weeks past the last whole cycle replay random rounds of it
-    extra = range(extra_rounds) if full_legs == 0 else random.sample(range(num_rounds), extra_rounds)
+    extra = range(extra_rounds) if full_legs == 0 else rng.sample(range(num_rounds), extra_rounds)
     rounds += [(full_legs, r) for r in extra]
 
     matches = []
