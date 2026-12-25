@@ -91,12 +91,25 @@ it("opens each game from the player's side, with the receipt", async () => {
             winner_id: 1,
             player1_weight: 9,
             player2_weight: 7,
-            player2_rating: 580,
+            // From before an earlier match's scores were edited
+            player2_rating: 590,
         },
         {
             games: [
-                { game_id: 1, winner_id: 2, balls_remaining: 4, winner_rating_change: 12 },
-                { game_id: 2, winner_id: 1, balls_remaining: 8, loser_rating_change: -20 },
+                {
+                    game_id: 2,
+                    winner_id: 1,
+                    balls_remaining: 8,
+                    loser_rating: 592,
+                    loser_rating_change: -20,
+                },
+                {
+                    game_id: 1,
+                    winner_id: 2,
+                    balls_remaining: 4,
+                    winner_rating: 580,
+                    winner_rating_change: 12,
+                },
             ],
             payment: createPayment({ status: 'confirmed' }),
         },
@@ -105,6 +118,7 @@ it("opens each game from the player's side, with the receipt", async () => {
     await userEvent.click(screen.getByRole('button', { name: /Dana Ruiz/ }))
 
     expect(screen.getByText('Won 7 to 5')).toBeInTheDocument()
+    expect(screen.getByText('Game 1').parentElement).toHaveTextContent('Won 7 to 5')
     // Fouls took them below zero
     expect(screen.getByText('Lost −1 to 9')).toBeInTheDocument()
     expect(screen.getByText('Your rating went from 580 to 572')).toBeInTheDocument()

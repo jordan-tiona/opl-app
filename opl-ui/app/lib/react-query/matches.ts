@@ -52,9 +52,10 @@ export const useCompleteMatch = (): UseMutationResult<
     return useMutation({
         mutationFn: ({ id, games }: { id: number; games: GameInput[] }) =>
             api.matches.complete(id, games),
-        onSuccess: (_, { id }) => {
+        onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['matches'] })
-            queryClient.invalidateQueries({ queryKey: queryKeys.games(id) })
+            // The players' own lists of games too, and later games whose ratings change with these
+            queryClient.invalidateQueries({ queryKey: ['games'] })
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: ['scores'] })
         },
@@ -71,9 +72,10 @@ export const useRescoreMatch = (): UseMutationResult<
     return useMutation({
         mutationFn: ({ id, games }: { id: number; games: GameInput[] }) =>
             api.matches.rescore(id, games),
-        onSuccess: (_, { id }) => {
+        onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['matches'] })
-            queryClient.invalidateQueries({ queryKey: queryKeys.games(id) })
+            // The players' own lists of games too, and later games whose ratings change with these
+            queryClient.invalidateQueries({ queryKey: ['games'] })
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: ['scores'] })
         },

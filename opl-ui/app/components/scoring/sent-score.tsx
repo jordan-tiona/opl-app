@@ -136,7 +136,7 @@ export const SentScore: React.FC<SentScoreProps> = ({
         )
     }
 
-    if (match.score_status === 'disputed') {
+    if (match.score_status === 'disputed' || mine?.status === 'disputed') {
         return (
             <Stack spacing={2}>
                 <Alert icon={<WarningIcon />} severity="warning">

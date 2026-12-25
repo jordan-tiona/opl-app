@@ -10,16 +10,20 @@ export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: numbe
     playerId,
 }) => {
     const weights = getWeights(match, playerId)
-    const before = match.player1_id === playerId ? match.player1_rating : match.player2_rating
-    const rows = games.map((game) => {
+    // Games entered again all have the same date, so the API may not send them in order
+    const inOrder = [...games].sort((a, b) => a.game_id - b.game_id)
+    const rows = inOrder.map((game) => {
         const { won, text } = describeGame(game, playerId, weights)
 
         return {
             id: game.game_id,
             text,
+            before: won ? game.winner_rating : game.loser_rating,
             change: won ? game.winner_rating_change : game.loser_rating_change,
         }
     })
+    // The match's own rating isn't updated when an earlier match's scores are edited
+    const before = rows.at(0)?.before
     const total = rows.reduce((sum, { change }) => sum + change, 0)
 
     return (
@@ -41,7 +45,7 @@ export const MatchGames: React.FC<{ match: Match; games: Game[]; playerId: numbe
                     </Box>
                 ))}
             </Box>
-            {before !== null && (
+            {before !== undefined && (
                 <Box
                     sx={{
                         display: 'flex',

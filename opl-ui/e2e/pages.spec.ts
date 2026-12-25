@@ -607,6 +607,29 @@ test.describe('admin', () => {
         await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
     })
 
+    test("exits viewing as a player from any of the player's pages", async ({ page }) => {
+        const id = demoPlayer().player_id
+
+        for (const link of ['See all played matches', null]) {
+            await page.goto(`/players/${id}`)
+            await page.getByRole('link', { name: 'View as Player' }).click()
+            await expect(page.getByText(/^Viewing as/)).toBeVisible()
+
+            if (link) {
+                await page.getByRole('link', { name: link }).click()
+                await expect(page).toHaveURL(/\/profile\/matches/)
+            }
+
+            await page.getByRole('link', { name: 'Exit' }).click()
+            await expect(page).toHaveURL(new RegExp(`/players/${id}$`))
+            await expect(page.getByText(/^Viewing as/)).toBeHidden()
+
+            // Not back to viewing as the player
+            await page.getByRole('button', { name: 'Back to Players' }).click()
+            await expect(page).toHaveURL(/\/players$/)
+        }
+    })
+
     test('has nothing left to save after the divisions are ticked in another order', async ({
         page,
         request,

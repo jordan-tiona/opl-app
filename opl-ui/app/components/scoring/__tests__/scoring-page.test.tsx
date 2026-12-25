@@ -7,11 +7,14 @@ import type { Match, MatchScoreSubmission, ScoreSubmissionResponse } from '~/lib
 const mutateAsync = jest.fn<(input: unknown) => Promise<unknown>>()
 const acceptAsync = jest.fn<(input: unknown) => Promise<unknown>>()
 const refetch = jest.fn()
+const refreshScore = jest.fn()
+let isLoading: boolean
 /** Undefined if it couldn't be loaded */
 let submission: ScoreSubmissionResponse | undefined
 
 jest.unstable_mockModule('~/lib/react-query', () => ({
-    useMatchScoreSubmission: () => ({ data: submission, isLoading: false, refetch }),
+    useMatchScoreSubmission: () => ({ data: submission, isLoading, refetch }),
+    useRefreshScore: () => refreshScore,
     useSubmitMatchScore: () => ({ mutateAsync, isPending: false }),
     useAcceptScore: () => ({ mutateAsync: acceptAsync, isPending: false }),
     // The sidebar's, loaded with the layout
@@ -95,6 +98,8 @@ describe('ScoringPage', () => {
         localStorage.clear()
         mutateAsync.mockReset()
         mutateAsync.mockResolvedValue({})
+        refreshScore.mockReset()
+        isLoading = false
         acceptAsync.mockReset()
         acceptAsync.mockResolvedValue({})
         submission = { my_submission: null, opponent_submitted: false, opponent_submission: null }
@@ -369,11 +374,64 @@ describe('ScoringPage', () => {
         expect(refetch).toHaveBeenCalled()
     })
 
-    it('can keep score without a connection when nobody has sent one', () => {
+    it("still shows the opponent's score to accept once it loads after an error", () => {
         submission = undefined
+        const { rerender } = renderPage({ score_status: 'pending' })
+
+        isLoading = true
+        rerender(page({ score_status: 'pending' }))
+        expect(screen.getByText(/Couldn't load the score/)).toBeInTheDocument()
+        isLoading = false
+        receive()
+        rerender(page({ score_status: 'pending' }))
+        expect(screen.getByRole('button', { name: 'Accept Score' })).toBeInTheDocument()
+    })
+
+    it('waits for the first load before showing the scoreboard', () => {
+        submission = undefined
+        isLoading = true
         renderPage()
 
-        expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
+        expect(screen.getByRole('progressbar')).toBeInTheDocument()
+        expect(screen.queryByRole('region', { name: 'You' })).not.toBeInTheDocument()
+    })
+
+    it('keeps the scoreboard up without a connection, and once it is back', () => {
+        submission = undefined
+        const { rerender } = renderPage()
+
+        addBalls('you', 3)
+        // Each check for a score counts as a first load until one works
+        isLoading = true
+        rerender(page())
+        expect(screen.getByRole('region', { name: 'You' })).toHaveTextContent('3/ 8')
+        expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeEnabled()
+
+        // Dana's was sent in the meantime
+        isLoading = false
+        receive()
+        rerender(page({ score_status: 'pending' }))
+        expect(screen.queryByRole('button', { name: 'Accept Score' })).not.toBeInTheDocument()
+        expect(screen.getByRole('region', { name: 'You' })).toHaveTextContent('3/ 8')
+        expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeEnabled()
+    })
+
+    it.each([
+        ['confirmed', /You can now pay your dues/],
+        ['disputed', /an admin has been notified/],
+    ] as const)('stops changing a score that was %s since', (status, message) => {
+        submission!.my_submission = sent({ status: 'pending' })
+        const { rerender } = renderPage({ score_status: 'pending' })
+
+        click('Change My Score')
+        expect(refreshScore).not.toHaveBeenCalled()
+        // The match itself is only loaded again after this
+        submission = { ...submission!, my_submission: sent({ status }) }
+        rerender(page({ score_status: 'pending' }))
+
+        expect(screen.getByText(message)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Send Score' })).not.toBeInTheDocument()
+        expect(refreshScore).toHaveBeenCalledTimes(1)
     })
 
     it('points to dues once the score is confirmed', () => {

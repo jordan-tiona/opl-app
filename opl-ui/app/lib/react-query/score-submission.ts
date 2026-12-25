@@ -6,6 +6,7 @@ import {
     useQueryClient,
     type UseQueryResult,
 } from '@tanstack/react-query'
+import { useCallback } from 'react'
 
 import {
     api,
@@ -26,6 +27,13 @@ const refreshScore = (queryClient: QueryClient, matchId: number) => {
     queryClient.invalidateQueries({ queryKey: ['games'] })
     queryClient.invalidateQueries({ queryKey: queryKeys.players })
     queryClient.invalidateQueries({ queryKey: ['scores'] })
+}
+
+/** For when the score turns out to be settled, by the opponent or an admin. */
+export const useRefreshScore = (matchId: number): (() => void) => {
+    const queryClient = useQueryClient()
+
+    return useCallback(() => refreshScore(queryClient, matchId), [queryClient, matchId])
 }
 
 export const useMatchScoreSubmission = (matchId: number): UseQueryResult<ScoreSubmissionResponse> => {
