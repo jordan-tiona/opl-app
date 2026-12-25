@@ -70,7 +70,8 @@ async def send_match_reminders() -> None:
                     player_name=player.first_name,
                     opponent_name=f'{opponent.first_name} {opponent.last_name}',
                     opponent_rating=opponent.rating,
-                    weight=f'{weight}:{opponent_weight}',
+                    weight=weight,
+                    opponent_weight=opponent_weight,
                     when=when,
                     match_id=match.match_id,
                 )

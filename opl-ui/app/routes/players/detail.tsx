@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link as RouterLink, useNavigate, useParams } from 'react-router'
 
 import { BackButton, DeleteConfirmDialog } from '~/components/common'
-import { DeleteIcon, EditIcon, ViewIcon } from '~/components/icons'
+import { DeleteIcon, EditIcon, SendIcon, ViewIcon } from '~/components/icons'
 import { MatchList } from '~/components/matches'
 import { PlayerDetails, PlayerForm, PlayerRecordCard } from '~/components/players'
 import { useAuth, useSnackbar } from '~/lib'
@@ -16,6 +16,7 @@ import {
     usePlayer,
     usePlayerDivisions,
     useSessions,
+    useWelcomePlayer,
 } from '~/lib/react-query'
 
 export const PlayerDetailPage: React.FC = () => {
@@ -30,6 +31,7 @@ export const PlayerDetailPage: React.FC = () => {
     const { data: allPlayers } = useAllPlayers()
     const deletePlayer = useDeletePlayer()
     const deleteMatch = useDeleteMatch()
+    const welcomePlayer = useWelcomePlayer()
     const markIncompleted = useMarkIncompletedMatch()
     const [isEditing, setIsEditing] = useState(false)
     const [deleteOpen, setDeleteOpen] = useState(false)
@@ -71,6 +73,18 @@ export const PlayerDetailPage: React.FC = () => {
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to delete the player', 'error')
             setDeleteOpen(false)
+        }
+    }
+
+    const handleWelcome = async () => {
+        try {
+            await welcomePlayer.mutateAsync(playerId)
+            showSnackbar('Welcome email sent', 'success')
+        } catch (err) {
+            showSnackbar(
+                `The welcome email wasn't sent: ${err instanceof Error ? err.message : 'unknown error'}`,
+                'error',
+            )
         }
     }
 
@@ -158,7 +172,25 @@ export const PlayerDetailPage: React.FC = () => {
                             onDone={() => setIsEditing(false)}
                         />
                     ) : (
-                        <PlayerDetails divisions={divisions ?? []} player={player} />
+                        <>
+                            <PlayerDetails divisions={divisions ?? []} player={player} />
+                            {user?.is_admin && player.email && (
+                                <Button
+                                    // Sending it twice by accident would look odd
+                                    disabled={welcomePlayer.isPending || welcomePlayer.isSuccess}
+                                    startIcon={<SendIcon />}
+                                    sx={{ mt: 2, minHeight: 44 }}
+                                    variant="outlined"
+                                    onClick={handleWelcome}
+                                >
+                                    {welcomePlayer.isPending
+                                        ? 'Sending...'
+                                        : welcomePlayer.isSuccess
+                                          ? 'Welcome Email Sent'
+                                          : 'Send Welcome Email'}
+                                </Button>
+                            )}
+                        </>
                     )}
                 </Card>
                 {user?.is_admin && <PlayerRecordCard playerId={playerId} />}

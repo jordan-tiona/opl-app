@@ -10,6 +10,7 @@ from sqlmodel import select
 from models import Message
 from services import scheduler
 from services.conduct import Outbox, give_strike, leave_league
+from services.email_layout import LOGO_URL
 from services.plain_text import break_links, looks_like_a_link, plain, split_links
 from tests.conftest import games
 
@@ -194,4 +195,4 @@ def test_names_already_saved_never_become_links(league, monkeypatch):
     for html in sent + [markdown.markdown(body) for body in messages]:
         assert 'href="https://evil' not in html
         assert 'evil.example' not in unescape(html)
-        assert '<img' not in html
+        assert '<img' not in html.replace(f'<img src="{LOGO_URL}"', '')

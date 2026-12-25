@@ -1,9 +1,9 @@
-import { Box, Button, TextField } from '@mui/material'
+import { Box, Button, FormControlLabel, Switch, TextField } from '@mui/material'
 import { useState } from 'react'
 
 import { SheetDialog } from '~/components/common'
 import { type PlayerInput, useSnackbar } from '~/lib'
-import { useAddPlayerToDivision, useCreatePlayer } from '~/lib/react-query'
+import { useAddPlayerToDivision, useCreatePlayer, useWelcomePlayer } from '~/lib/react-query'
 
 const initialFormState: PlayerInput = {
     first_name: '',
@@ -26,9 +26,12 @@ interface AddPlayerDialogProps {
 export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ onClose, divisionId }) => {
     const createPlayer = useCreatePlayer()
     const addPlayerToDivision = useAddPlayerToDivision()
+    const welcomePlayer = useWelcomePlayer()
     const { showSnackbar } = useSnackbar()
 
     const [formData, setFormData] = useState<PlayerInput>(initialFormState)
+    const [sendWelcome, setSendWelcome] = useState(true)
+    const willWelcome = sendWelcome && !!formData.email?.trim()
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target
@@ -50,14 +53,31 @@ export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ onClose, divis
                 })
             }
 
-            showSnackbar('Player created', 'success')
+            // The player is saved by now, so a failed email doesn't keep the form open
+            const problem =
+                willWelcome && player.player_id
+                    ? await welcomePlayer.mutateAsync(player.player_id).then(
+                          () => null,
+                          (err: Error) => err.message,
+                      )
+                    : null
+
+            if (problem) {
+                showSnackbar(`Player created, but the welcome email wasn't sent: ${problem}`, 'error')
+            } else {
+                showSnackbar(
+                    willWelcome ? 'Player created and welcome email sent' : 'Player created',
+                    'success',
+                )
+            }
+
             onClose()
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to create player', 'error')
         }
     }
 
-    const isSaving = createPlayer.isPending || addPlayerToDivision.isPending
+    const isSaving = createPlayer.isPending || addPlayerToDivision.isPending || welcomePlayer.isPending
 
     return (
         <SheetDialog title="Add New Player" onClose={onClose}>
@@ -103,6 +123,16 @@ export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ onClose, divis
                         type="number"
                         value={formData.rating}
                         onChange={handleInputChange}
+                    />
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                checked={willWelcome}
+                                disabled={!formData.email?.trim()}
+                                onChange={(_, checked) => setSendWelcome(checked)}
+                            />
+                        }
+                        label="Send them a welcome email"
                     />
             <Button
                 disabled={isSaving || !formData.first_name || !formData.last_name}
