@@ -1,6 +1,9 @@
 import { type Breakpoint, Dialog, Stack, type SxProps, type Theme, Typography } from '@mui/material'
 import { useId } from 'react'
 
+/** Clear of the bar at the bottom of a phone's screen */
+export const SHEET_PADDING_BOTTOM = 'max(20px, env(safe-area-inset-bottom))'
+
 /**
  * A dialog that comes up from the bottom of a phone, or in the middle of a desktop. Render it only
  * while it's open, so it doesn't fade out with something else's text in it.
@@ -45,7 +48,7 @@ export const SheetDialog: React.FC<
         >
             <Stack
                 spacing={1.5}
-                sx={{ px: 2.25, pt: 2.75, pb: 'max(20px, env(safe-area-inset-bottom))' }}
+                sx={{ px: 2.25, pt: 2.75, pb: SHEET_PADDING_BOTTOM }}
             >
                 <div>
                     <Typography component="h2" id={titleId} variant="h4">

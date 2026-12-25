@@ -18,6 +18,14 @@ export const useNoShowCases = (): UseQueryResult<NoShowCase[]> =>
         staleTime: 0,
     })
 
+/** Matches whose week ended without a score, for the admin to follow up on. Admins only. */
+export const useMatchesNotPlayed = (): UseQueryResult<Match[]> =>
+    useQuery({
+        queryKey: queryKeys.matchesNotPlayed,
+        queryFn: () => api.noShows.notPlayed(),
+        staleTime: 0,
+    })
+
 /** The matches the signed-in player has reported that the admin hasn't decided on. */
 export const useMyNoShows = (enabled = true): UseQueryResult<number[]> =>
     useQuery({ queryKey: queryKeys.myNoShows, queryFn: () => api.noShows.mine(), enabled })

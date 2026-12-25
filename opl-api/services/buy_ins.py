@@ -156,6 +156,14 @@ def use_buy_ins(session: Session, match: Match) -> None:
             session.flush()
 
 
+def bought_in(session: Session, session_id: int) -> set[int]:
+    """The players who don't owe a buy-in for this session, because they've paid one."""
+    here = select(BuyIn.player_id).where(
+        BuyIn.session_id == session_id, BuyIn.status == 'confirmed'
+    )
+    return set(session.exec(here)) | bought_in_before(session, session_id)
+
+
 def bought_in_before(session: Session, session_id: int) -> set[int]:
     """The players who joined with another session, so they don't pay for this one."""
     return set(

@@ -5,20 +5,24 @@ import {
     DivisionLeaders,
     LeagueTotals,
     NoShows,
+    NotPlayed,
     PaymentsToConfirm,
     ScoresToSettle,
     TopRated,
+    Unscheduled,
 } from '~/components/dashboard'
 import { formatWeekRange, getCurrentSession, getCurrentWeek } from '~/lib'
 import {
     useAllPlayers,
     useDivisions,
+    useMatchesNotPlayed,
     useMatchesToSettle,
     useNoShowCases,
     usePendingBuyIns,
     usePendingPayments,
     usePlayers,
     useSessions,
+    useUnscheduledPlayers,
 } from '~/lib/react-query'
 
 import {
@@ -48,8 +52,11 @@ export const Dashboard: React.FC = () => {
     const { data: sessions } = useSessions({ active: true })
     const { data: matches } = useMatchesToSettle()
     const { data: noShows } = useNoShowCases()
+    const { data: notPlayed } = useMatchesNotPlayed()
+    const { data: unscheduled } = useUnscheduledPlayers()
     const { data: payments } = usePendingPayments()
     const { data: buyIns } = usePendingBuyIns()
+    const unscheduledCount = new Set(unscheduled?.flatMap((group) => group.player_names)).size
     const week = getCurrentWeek(getCurrentSession(sessions ?? []))
 
     return (
@@ -70,6 +77,20 @@ export const Dashboard: React.FC = () => {
                         to="#no-shows"
                     />
                 )}
+                {unscheduledCount > 0 && (
+                    <Waiting
+                        count={unscheduledCount}
+                        label={unscheduledCount === 1 ? 'player without matches' : 'players without matches'}
+                        to="#unscheduled"
+                    />
+                )}
+                {!!notPlayed?.length && (
+                    <Waiting
+                        count={notPlayed.length}
+                        label={notPlayed.length === 1 ? 'missing score' : 'missing scores'}
+                        to="#not-played"
+                    />
+                )}
                 <Waiting count={matches?.length} label="scores to settle" to="#scores" />
                 <Waiting
                     count={payments && buyIns && payments.length + buyIns.length}
@@ -81,6 +102,8 @@ export const Dashboard: React.FC = () => {
             <Panels>
                 <ScoresArea>
                     <NoShows cases={noShows} players={allPlayers} />
+                    <Unscheduled groups={unscheduled} />
+                    <NotPlayed matches={notPlayed} players={allPlayers} />
                     <ScoresToSettle divisions={divisions} matches={matches} players={allPlayers} />
                 </ScoresArea>
                 <PaymentsArea>

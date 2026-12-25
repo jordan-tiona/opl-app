@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { formatWeekRange, type PreviewMatch, type SchedulePreview as Preview } from '~/lib'
 
 import {
+    Buttons,
     OtherButtons,
     WeekDates,
     WeekHeading,
@@ -153,17 +154,19 @@ export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
                         : `Email ${emails} ${emails === 1 ? 'player' : 'players'} their schedule`
                 }
             />
-            <Button disabled={isBusy} size="large" variant="contained" onClick={onSave}>
-                {isSaving ? 'Scheduling...' : `Schedule ${total} ${total === 1 ? 'Match' : 'Matches'}`}
-            </Button>
-            <OtherButtons>
-                <Button disabled={isBusy} variant="outlined" onClick={onBack}>
-                    Back
+            <Buttons>
+                <Button disabled={isBusy} size="large" variant="contained" onClick={onSave}>
+                    {isSaving ? 'Scheduling...' : `Schedule ${total} ${total === 1 ? 'Match' : 'Matches'}`}
                 </Button>
-                <Button disabled={isBusy} variant="outlined" onClick={onShuffle}>
-                    Shuffle
-                </Button>
-            </OtherButtons>
+                <OtherButtons>
+                    <Button disabled={isBusy} variant="outlined" onClick={onBack}>
+                        Back
+                    </Button>
+                    <Button disabled={isBusy} variant="outlined" onClick={onShuffle}>
+                        Shuffle
+                    </Button>
+                </OtherButtons>
+            </Buttons>
         </>
     )
 }

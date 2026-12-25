@@ -9,12 +9,18 @@ from sqlalchemy import func
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 
-from models import Division, Forfeit, Match, Player, Session, SessionDivision, User
+from models import Division, DivisionPlayer, Forfeit, Match, Player, Session, SessionDivision, User
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
+from services.buy_ins import bought_in
 from services.conduct import resume_session
 from services.database import get_session
-from services.scoring import delete_unplayed_matches, get_started_matches, league_now
+from services.scoring import (
+    delete_unplayed_matches,
+    get_started_matches,
+    league_now,
+    match_week_bounds,
+)
 from services.standings import get_counted_byes, get_standings
 
 
@@ -68,6 +74,16 @@ class DivisionStandings(BaseModel):
     division_name: str
     # Best first
     standings: list[SessionStanding]
+
+
+class UnscheduledPlayers(BaseModel):
+    """Players in a division with no matches left, when the others there still have some."""
+
+    session_id: int
+    session_name: str
+    division_id: int
+    division_name: str
+    player_names: list[str]
 
 
 router = APIRouter(
@@ -177,6 +193,77 @@ def get_sessions(
         query = query.where(Session.active == active)
     sessions = session.exec(query).all()
     return _build_session_responses(session, list(sessions))
+
+
+@router.get("/unscheduled/", response_model=list[UnscheduledPlayers])
+def get_unscheduled_players(
+    session: DBSession = Depends(get_session), _admin: User = Depends(require_admin)
+):
+    """Players who need a new schedule to get any matches: they joined after the last one was made,
+    or came back after forfeiting. New players count once their buy-in is confirmed."""
+    _, week_end = match_week_bounds(league_now())
+    result = []
+    for league_session in session.exec(
+        select(Session)
+        .where(Session.active, Session.deleted == False)  # noqa: E712
+        .order_by(Session.session_id)
+    ).all():
+        session_id = league_session.session_id
+        later = session.exec(
+            select(Match).where(
+                Match.session_id == session_id,
+                Match.deleted == False,  # noqa: E712
+                Match.scheduled_date > week_end,
+            )
+        ).all()
+        out = select(Forfeit.player_id).where(
+            Forfeit.session_id == session_id,
+            Forfeit.reversed_at == None,  # noqa: E711
+        )
+        for division in session.exec(
+            select(Division)
+            .join(SessionDivision, SessionDivision.division_id == Division.division_id)
+            .where(
+                SessionDivision.session_id == session_id,
+                Division.division_id.in_({m.division_id for m in later}),
+                Division.active,
+                Division.deleted == False,  # noqa: E712
+            )
+            .order_by(Division.division_id)
+        ).all():
+            scheduled = {
+                p
+                for m in later
+                if m.division_id == division.division_id
+                for p in (m.player1_id, m.player2_id)
+            }
+            players = session.exec(
+                select(Player)
+                .join(DivisionPlayer, DivisionPlayer.player_id == Player.player_id)
+                .where(
+                    DivisionPlayer.division_id == division.division_id,
+                    Player.deleted == False,  # noqa: E712
+                    Player.player_id.not_in(out),
+                )
+                .order_by(Player.first_name, Player.last_name, Player.player_id)
+            ).all()
+            if league_session.dues > 0:
+                paid = bought_in(session, session_id)
+                players = [p for p in players if p.player_id in paid]
+            names = [
+                f"{p.first_name} {p.last_name}" for p in players if p.player_id not in scheduled
+            ]
+            if names:
+                result.append(
+                    UnscheduledPlayers(
+                        session_id=session_id,
+                        session_name=league_session.name,
+                        division_id=division.division_id,
+                        division_name=division.name,
+                        player_names=names,
+                    )
+                )
+    return result
 
 
 @router.get("/{session_id}/", response_model=SessionResponse)

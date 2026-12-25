@@ -85,6 +85,9 @@ const open = async (divisions = [division(1, 'Tuesday')], sessionEnd = '2026-03-
 
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
+const openDivisions = () => userEvent.click(screen.getByRole('combobox', { name: 'Divisions' }))
+const option = (name: string | RegExp) => screen.getByRole('option', { name })
+
 describe('ScheduleRoundRobinDialog', () => {
     beforeEach(() => {
         jest.clearAllMocks()
@@ -129,10 +132,15 @@ describe('ScheduleRoundRobinDialog', () => {
         expect(screen.getByText(/Players can already chat about that week's matches/)).toBeVisible()
     })
 
-    it('schedules only the ticked divisions', async () => {
+    it('schedules only the chosen divisions', async () => {
         const button = await open([division(1, 'Tuesday'), division(2, 'Friday')])
 
-        await userEvent.click(screen.getByRole('checkbox', { name: /Friday/ }))
+        await openDivisions()
+        await userEvent.click(option(/^Friday/))
+        await userEvent.keyboard('{Escape}')
+        expect(screen.getByRole('combobox', { name: 'Divisions' })).toHaveTextContent(/^Tuesday$/)
+        // What the only one left gets
+        expect(await screen.findByText(/^Tuesday \(4 players\)/)).toBeVisible()
         await userEvent.click(button)
         await click('Schedule 2 Matches')
         await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
@@ -140,19 +148,48 @@ describe('ScheduleRoundRobinDialog', () => {
         expect(scheduleRoundRobin.mock.calls[0][0].division_ids).toEqual([1])
     })
 
-    it('needs a division, and leaves the list out when all are ticked', async () => {
+    it('needs a division, and leaves the list out when all are chosen', async () => {
         const button = await open([division(1, 'Tuesday'), division(2, 'Friday')])
-        const tuesdayBox = screen.getByRole('checkbox', { name: /Tuesday/ })
-        const fridayBox = screen.getByRole('checkbox', { name: /Friday/ })
+        const field = screen.getByRole('combobox', { name: 'Divisions' })
 
-        await userEvent.click(tuesdayBox)
-        await userEvent.click(fridayBox)
+        expect(field).toHaveTextContent('All divisions')
+        await openDivisions()
+        expect(option('All Divisions')).toHaveAttribute('aria-selected', 'true')
+        await userEvent.click(option('All Divisions'))
         expect(button).toBeDisabled()
-        await userEvent.click(tuesdayBox)
-        await userEvent.click(fridayBox)
+        expect(screen.getByText('Choose at least one division.')).toBeInTheDocument()
+
+        // Choosing each of them is the same as choosing all
+        await userEvent.click(option(/^Tuesday/))
+        expect(option('All Divisions')).toHaveAttribute('aria-selected', 'false')
+        await userEvent.click(option(/^Friday/))
+        expect(option('All Divisions')).toHaveAttribute('aria-selected', 'true')
+        await userEvent.keyboard('{Escape}')
         await userEvent.click(button)
         await waitFor(() => expect(previewRoundRobin).toHaveBeenCalled())
         expect(previewRoundRobin.mock.calls[0][0]).not.toHaveProperty('division_ids')
+    })
+
+    it('removes a division with the X on its chip, without opening the list', async () => {
+        const button = await open(
+            ['Tuesday', 'Friday', 'Sunday'].map((name, i) => division(i + 1, name)),
+        )
+        const field = screen.getByRole('combobox', { name: 'Divisions' })
+
+        await userEvent.click(screen.getByTestId('Remove All divisions'))
+        expect(screen.getByText('Choose at least one division.')).toBeInTheDocument()
+        await openDivisions()
+        await userEvent.click(option(/^Tuesday/))
+        await userEvent.click(option(/^Sunday/))
+        await userEvent.keyboard('{Escape}')
+        await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+
+        await userEvent.click(screen.getByTestId('Remove Tuesday'))
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+        expect(field).toHaveTextContent(/^Sunday$/)
+        await userEvent.click(button)
+        await waitFor(() => expect(previewRoundRobin).toHaveBeenCalled())
+        expect(previewRoundRobin.mock.calls[0][0].division_ids).toEqual([3])
     })
 
     it('shows every week before scheduling exactly that', async () => {

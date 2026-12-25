@@ -4,9 +4,8 @@ import { styled } from '@mui/material/styles'
 /** What's waiting on the admin. Only on a phone, where it takes scrolling to get to. */
 export const WaitingNav = styled('nav')(({ theme }) => ({
     display: 'grid',
-    // Three when there's a no-show
-    gridAutoColumns: 'minmax(0, 1fr)',
-    gridAutoFlow: 'column',
+    // Three fit next to each other, and there can be five
+    gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))',
     gap: theme.spacing(1),
     marginBottom: theme.spacing(2.5),
     [theme.breakpoints.up('md')]: { display: 'none' },
@@ -48,7 +47,7 @@ export const Panels = styled('div')(({ theme }) => ({
     },
 }))
 
-/** The no-shows are above the scores */
+/** What only shows when there's something to do is above the scores */
 export const ScoresArea = styled('div')(({ theme }) => ({
     gridArea: 'scores',
     display: 'grid',
