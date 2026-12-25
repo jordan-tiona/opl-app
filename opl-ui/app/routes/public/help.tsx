@@ -115,9 +115,9 @@ export const HelpPage: React.FC = () => {
                     width={780}
                 />
                 <ReadingText>
-                    The buy-in covers your dues for your last two matches. If you quit or are
-                    removed before then, or one of those matches isn't played, what's left goes into
-                    the prize pool.
+                    The buy-in covers your dues for your final two matches of the session. If you
+                    quit or are removed before then, or one of those matches isn't played, what's
+                    left goes into the prize pool.
                 </ReadingText>
             </Section>
 
@@ -236,7 +236,8 @@ export const HelpPage: React.FC = () => {
                     Once the score is confirmed, tap <strong>Pay Dues</strong> and pick Cash
                     App, Venmo or Zelle. Pay with the button or the QR code, then tap{' '}
                     <strong>I've Paid</strong> so the admin knows to look for it. If you paid a
-                    buy-in, it covers your last two matches, so there's nothing to pay after those.
+                    buy-in, it covers your final two matches of the session, so there's nothing to
+                    pay after those.
                 </ReadingText>
                 <Screenshot
                     alt="Paying dues by Cash App, Venmo or Zelle"

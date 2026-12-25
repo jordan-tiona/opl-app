@@ -23,7 +23,7 @@ export const LEAGUE_RULES: { title: string; text: string }[] = [
     },
     {
         title: 'To join, pay $20 up front.',
-        text: "It covers your dues for your last two matches. If you quit or are removed before then, or one of those matches isn't played, what's left goes into the prize pool.",
+        text: "It covers your dues for your final two matches of the session. If you quit or are removed before then, or one of those matches isn't played, what's left goes into the prize pool.",
     },
     {
         title: "Dues aren't refunded.",

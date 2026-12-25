@@ -62,7 +62,7 @@ export const BuyInCard: React.FC = () => {
                             It's due by <strong>{formatDueDate(due_date)}</strong>.{' '}
                         </>
                     )}
-                    It covers your dues for your last two matches.
+                    It covers your dues for your final two matches of the session.
                 </Typography>
                 <Button size="large" variant="contained" onClick={() => setOpen(true)}>
                     Pay ${amount}
@@ -83,8 +83,8 @@ export const BuyInCard: React.FC = () => {
                         onReport={handleReport}
                     />
                     <Typography color="text.secondary" variant="body2">
-                        If you quit or are removed before your last two matches, or one of them isn't
-                        played, what's left goes into the prize pool.
+                        If you quit or are removed before your final two matches of the session, or
+                        one of them isn't played, what's left goes into the prize pool.
                     </Typography>
                 </SheetDialog>
             )}

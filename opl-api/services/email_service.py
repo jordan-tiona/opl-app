@@ -98,7 +98,8 @@ Thanks for joining the Colorado Springs One-Pocket League! Your account is ready
 1. Go to [csopl.com]({UI_URL}) and tap **Player Sign In**.
 2. Choose the Google account you signed up with.
 3. Read and agree to the league rules.
-4. Pay your $20 buy-in from your home page{by}. It covers your dues for your last two matches.
+4. Pay your $20 buy-in from your home page{by}. It covers your dues for your \
+final two matches of the session.
 
 [Go to CSOPL]({UI_URL})
 
@@ -111,8 +112,8 @@ your match. If you agree on a time by text, post it in the chat too.
 - If they don't answer or don't show up, tap **Report a No-Show** on your home page by the end \
 of the following Monday. If the chat shows you tried, you'll get a bye and they'll get a strike.
 - Keep score in the app while you play. One of you sends the score, and the other accepts it.
-- Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Your buy-in \
-covers the last two. Nearly all of it goes into the prize pool.
+- Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Nearly all of \
+it goes into the prize pool. Your buy-in covers your final two matches of the session.
 
 {starts}Your matches will show up in the app once the schedule is set.
 
