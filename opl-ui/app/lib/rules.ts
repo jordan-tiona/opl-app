@@ -18,6 +18,10 @@ export const LEAGUE_RULES: { title: string; text: string }[] = [
         text: 'Cheating, entering false scores, or abusing the app or other players can get you removed from the league.',
     },
     {
+        title: "Set up your match in the app's chat, and message your opponent by Wednesday.",
+        text: "If they don't answer or don't show up, tell the league admin before the week ends. If the chat shows you tried, you'll get a bye and your opponent will get a strike. If neither of you tried, the match doesn't count for either of you. If you agreed on a time by text, post it in the chat too.",
+    },
+    {
         title: 'To join, pay $20 up front.',
         text: "It covers your dues for your last two matches. If you quit or are removed before then, or one of those matches isn't played, what's left goes into the prize pool.",
     },

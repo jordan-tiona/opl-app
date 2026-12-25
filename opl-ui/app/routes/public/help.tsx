@@ -130,6 +130,7 @@ export const HelpPage: React.FC = () => {
             <Section id="setting-up">
                 <ReadingText>
                     Weeks run from Monday through Sunday. Decide when and where to play this week's match with your opponent.
+                    Message them by <strong>Wednesday</strong> to set it up.
                 </ReadingText>
                 <ReadingText>
                     Tap <strong>Message</strong> to chat with your opponent, no phone numbers
@@ -140,6 +141,12 @@ export const HelpPage: React.FC = () => {
                     <Box component="strong" sx={{ color: 'primary.main' }}>
                         Note: League admins can read these chats.
                     </Box>
+                </ReadingText>
+                <ReadingText>
+                    If they don't answer or don't show up, tap <strong>Report a No-Show</strong> on
+                    your home page before the week ends. If the chat shows you tried, you'll get a
+                    bye and they'll get a strike. If you agreed on a time by text, post it in the
+                    chat too.
                 </ReadingText>
                 <Screenshot
                     alt="A chat between two players setting up their match"

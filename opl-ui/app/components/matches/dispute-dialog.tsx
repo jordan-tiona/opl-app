@@ -4,8 +4,6 @@ import {
     Checkbox,
     CircularProgress,
     FormControl,
-    FormControlLabel,
-    type FormControlLabelProps,
     FormGroup,
     FormLabel,
     Radio,
@@ -27,6 +25,7 @@ import {
 } from '~/lib'
 import { usePlayerRecord, useRemoveStrike, useResolveDispute } from '~/lib/react-query'
 
+import { DialogOption } from './dialog-option'
 import { getEntries, ScoreComparison } from './score-comparison'
 
 interface DisputeDialogProps {
@@ -45,24 +44,6 @@ const labelSx = {
     fontWeight: 700,
     '&, &.Mui-focused': { color: 'text.primary' },
 } as const
-
-/** A choice as wide as the dialog, with an edge that shows when it's picked. */
-const Option: React.FC<FormControlLabelProps> = (props) => (
-    <FormControlLabel
-        {...props}
-        sx={{
-            m: 0,
-            minHeight: 54,
-            px: 1,
-            py: 0.5,
-            border: 2,
-            borderColor: 'divider',
-            borderRadius: 3.5,
-            '&:has(input:checked)': { borderColor: 'primary.main', bgcolor: 'background.raised' },
-            '&:has(input:focus-visible)': { outline: 3, outlineOffset: 2 },
-        }}
-    />
-)
 
 /** How often the player's scores have been in question, and any strike this match gave them. */
 const PlayerRecordLine: React.FC<{ player: Player; matchId: number }> = ({ player, matchId }) => {
@@ -200,7 +181,7 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
 
                         return (
                             submission && (
-                                <Option
+                                <DialogOption
                                     control={<Radio />}
                                     key={player.player_id}
                                     label={`Use ${player.first_name}'s score`}
@@ -209,7 +190,7 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
                             )
                         )
                     })}
-                    <Option
+                    <DialogOption
                         control={<Radio />}
                         label={`${voided ? 'Keep it void' : 'Void the match'}: no points or rating change for either player`}
                         value={VOID}
@@ -223,7 +204,7 @@ export const DisputeDialog: React.FC<DisputeDialogProps> = ({
                 </FormLabel>
                 <FormGroup sx={{ gap: 1 }}>
                     {players.map((player) => (
-                        <Option
+                        <DialogOption
                             control={
                                 <Checkbox
                                     checked={strikes.includes(player.player_id)}

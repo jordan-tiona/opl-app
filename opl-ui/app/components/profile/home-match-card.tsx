@@ -1,9 +1,10 @@
 import { Card, Stack, Typography } from '@mui/material'
 
 import { WeightBoard } from '~/components/common'
-import { formatMatchDate, formatWeekRange, getRatings, getWeights, isChatOpen, type Match } from '~/lib'
+import { formatMatchDate, formatWeekRange, getRatings, getWeights, isChatOpen, isUnplayed, type Match } from '~/lib'
 
 import { MatchActionButton, MatchStatus, MessageButton } from './match-status'
+import { NoShowReport } from './no-show-report'
 import { useMatchState } from './use-match-state'
 import type { PlayerMatchData } from './use-player-matches'
 
@@ -94,6 +95,9 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
                         unread={data.unreadOf(match)}
                         onClick={() => data.openChat(match)}
                     />
+                )}
+                {isOwn && kind === 'full' && isUnplayed(match) && (
+                    <NoShowReport match={match} opponent={opponent.first_name} />
                 )}
             </Stack>
         </Card>

@@ -106,7 +106,10 @@ Thanks for joining the Colorado Springs One-Pocket League! Your account is ready
 
 - You'll have one match a week, a race to three. Weeks run Monday through Sunday, and you and your \
 opponent pick the day, time and place.
-- Message your opponent in the app to set it up. The chat opens the week before your match.
+- Message your opponent in the app by Wednesday to set it up. The chat opens the week before \
+your match. If you agree on a time by text, post it in the chat too.
+- If they don't answer or don't show up, tap **Report a No-Show** on your home page before the \
+week ends. If the chat shows you tried, you'll get a bye and they'll get a strike.
 - Keep score in the app while you play. One of you sends the score, and the other accepts it.
 - Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Your buy-in \
 covers the last two. Nearly all of it goes into the prize pool.

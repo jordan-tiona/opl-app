@@ -5,6 +5,7 @@ from models.game import Game
 from models.match import Match
 from models.match_message import MatchMessage
 from models.message import Message, MessageRecipient
+from models.no_show_report import NoShowReport
 from models.payment import Payment
 from models.player import Player
 from models.score_submission import MatchScoreSubmission, ScoreSubmissionResponse
@@ -24,6 +25,7 @@ __all__ = [
     "ScoreSubmissionResponse",
     "Message",
     "MessageRecipient",
+    "NoShowReport",
     "Payment",
     "Player",
     "Session",

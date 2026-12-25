@@ -43,7 +43,20 @@ export interface Match {
     dispute_outcome: 'adjusted' | 'voided' | 'admin' | null
     /** The player who forfeited the session or left the league, making this a bye for the other player */
     forfeited_by_player_id: number | null
+    /** The strike they got, when it's a bye only because they missed this match */
+    no_show_strike_id: number | null
 }
+
+/** A match a player says the other one didn't answer about or show up for */
+export interface NoShowCase {
+    match: Match
+    /** Two when they each blame the other */
+    reports: { reporter_id: number; note: string; created_at: string }[]
+}
+
+export type NoShowDecision =
+    | { outcome: 'no_show'; absent_player_id: number }
+    | { outcome: 'not_played' | 'dismissed' }
 
 export interface MatchScoreSubmission {
     submission_id: number

@@ -17,6 +17,7 @@ import {
     EditIcon,
     PrintIcon,
     TrophyIcon,
+    WarningIcon,
 } from '~/components/icons'
 import {
     formatMatchDate,
@@ -24,6 +25,7 @@ import {
     type GameInput,
     getMatchStatus,
     isPastDue,
+    isUnplayed,
     type Match,
     type Player,
 } from '~/lib'
@@ -40,6 +42,7 @@ import {
     OpenMatch,
     PlayerNames,
 } from './match-item.styles'
+import { NoShowDialog } from './no-show-dialog'
 import { PaymentStatus } from './payment-status'
 import { SubmittedScores } from './submitted-scores'
 
@@ -85,6 +88,7 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
     onMarkIncompleted,
 }) => {
     const [isEditing, setIsEditing] = useState(false)
+    const [isSettling, setIsSettling] = useState(false)
     const rescoreMatch = useRescoreMatch()
     const { data: games } = useGames({ match_id: match.match_id })
     const player1 = players.find((p) => p.player_id === match.player1_id)
@@ -140,11 +144,19 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
     }
 
     const isOpen = !match.completed && !match.incompleted && !match.is_bye
+    // Only for a bye because of a no-show
+    const missedBy = match.no_show_strike_id
+        ? players.find((p) => p.player_id === match.forfeited_by_player_id)
+        : undefined
 
     return (
         <OpenMatch spacing={2.5}>
             {match.is_bye ? (
-                <Typography>{nameOf(player1)} has a bye this week.</Typography>
+                <Typography>
+                    {missedBy
+                        ? `${nameOf(player1)} has a bye, because ${nameOf(missedBy)} didn't answer or show up. Removing the strike on ${missedBy.first_name}'s page brings the match back.`
+                        : `${nameOf(player1)} has a bye this week.`}
+                </Typography>
             ) : (
                 <>
                     {!match.completed && (
@@ -178,6 +190,23 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
                     >
                         Print Score Sheet
                     </Button>
+                )}
+                {onMarkIncompleted && player1 && player2 && isUnplayed(match) && (
+                    <Button
+                        color="inherit"
+                        startIcon={<WarningIcon />}
+                        onClick={() => setIsSettling(true)}
+                    >
+                        Settle a No-Show
+                    </Button>
+                )}
+                {isSettling && player1 && player2 && (
+                    <NoShowDialog
+                        match={match}
+                        player1={player1}
+                        player2={player2}
+                        onClose={() => setIsSettling(false)}
+                    />
                 )}
                 {isOpen && !match.score_status && onMarkIncompleted && (
                     <Button

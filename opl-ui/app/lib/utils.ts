@@ -62,6 +62,14 @@ export const isChatOpen = (match: Match, now = new Date()): boolean => {
     )
 }
 
+/** Whether a match should have been played by now, or this week, but has no score. */
+export const isUnplayed = (match: Match, now = new Date()): boolean =>
+    !match.is_bye &&
+    !match.completed &&
+    !match.incompleted &&
+    !match.score_status &&
+    now >= getMatchWeek(match.scheduled_date)[0]
+
 const formatShortDay = (date: Date) =>
     date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 

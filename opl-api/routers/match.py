@@ -433,6 +433,7 @@ def schedule_round_robin(
     # Undoing a forfeit must not bring back byes from the old schedule
     for m in [*plan.replaced, *plan.forfeited_byes]:
         m.forfeited_by_player_id = None
+        m.no_show_strike_id = None
 
     session.add_all([*plan.voided_byes, *plan.replaced, *plan.forfeited_byes, *plan.new])
     session.commit()
@@ -846,6 +847,12 @@ def _lock_unsettled_match(session: Session, match_id: int) -> Match:
     ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
+    if db_match.is_bye and db_match.no_show_strike_id is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="This match is now a bye because a player missed it. "
+            "Remove the strike they got for it first to bring it back.",
+        )
     if db_match.is_bye:
         opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
         ended = opl_session is not None and not opl_session.active

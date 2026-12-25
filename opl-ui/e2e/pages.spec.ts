@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { Division, Match, MatchChat, MatchChatSummary, Player, PlayerBuyIn, Session } from '../app/lib'
 import { isAdminPath } from '../app/lib/access'
 import { recentMatches } from '../app/lib/division-matches'
-import { formatWeekRange } from '../app/lib/utils'
+import { formatWeekRange, isMatchWeek, isUnplayed } from '../app/lib/utils'
 import routes from '../app/routes'
 
 import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test, userForPlayer } from './helpers'
@@ -984,6 +984,83 @@ test.describe('admin reviewing a match the rules voided', () => {
         await expect(record.getByText('0 active strikes', { exact: false })).toBeVisible()
         await page.goto(`/players/${p2.player_id}`)
         await expect(record.getByText(/1 active strike\b/)).toBeVisible()
+    })
+})
+
+test.describe('a no-show', () => {
+    test.use(PHONE)
+
+    test('is reported by a player, and the admin gives a strike and takes it back', async ({
+        page,
+        request,
+    }) => {
+        const matches = await apiGet<Match[]>(
+            request,
+            admin(),
+            '/matches/?start_date=2000-01-01&completed=false',
+        )
+        // Not one the other tests need
+        const others = [demoPlayer().player_id, newPlayer().player_id]
+        const match = matches.find(
+            (m) =>
+                isUnplayed(m) &&
+                isMatchWeek(m.scheduled_date) &&
+                ![m.player1_id, m.player2_id].some((id) => others.includes(id)),
+        )
+
+        if (!match) {
+            throw new Error('The seed data has no unplayed match this week')
+        }
+
+        const [reporter, absent] = [match.player1_id, match.player2_id!].map(userForPlayer)
+        const absentFirst = absent.name!.split(' ')[0]
+
+        await signIn(page, reporter)
+        await page.goto('/profile')
+        await page.getByRole('button', { name: 'Report a No-Show' }).click()
+        await page.getByLabel('What happened? (Optional)').fill('No answer since Monday')
+        await page.getByRole('button', { name: 'Send to Admin' }).click()
+        await expect(
+            page.getByText(`You told the admin that ${absentFirst} didn't answer`),
+        ).toBeVisible()
+
+        await signIn(page, admin())
+        await page.goto('/dashboard')
+
+        const names = `${reporter.name} vs ${absent.name}`
+        const noShow = page.getByRole('article', { name: names })
+
+        await expect(noShow).toContainText('No answer since Monday')
+        await noShow.getByRole('button', { name: /^Decide/ }).click()
+
+        const dialog = page.getByRole('dialog', { name: names })
+
+        await dialog.getByRole('radio', { name: `${absentFirst} didn't answer or show up` }).check()
+        await dialog.getByRole('button', { name: 'Save Decision' }).click()
+        await expect(noShow).toHaveCount(0)
+
+        await signIn(page, reporter)
+        await page.goto('/profile')
+        await expect(page.getByRole('heading', { name: 'You have a bye this week' })).toBeVisible()
+
+        // It was a mistake, so the match comes back
+        await signIn(page, admin())
+        await page.goto(`/players/${absent.player_id}`)
+        // The row with the strike's reason and its button
+        await page
+            .getByText(/^Missed the match with/)
+            .locator('xpath=../..')
+            .getByRole('button', { name: 'Remove' })
+            .click()
+        await expect(page.getByText('Strike removed')).toBeVisible()
+
+        const restored = await apiGet<Match[]>(
+            request,
+            admin(),
+            `/matches/?player_id=${absent.player_id}`,
+        )
+
+        expect(restored.find((m) => m.match_id === match.match_id)?.is_bye).toBe(false)
     })
 })
 

@@ -166,7 +166,10 @@ export const AboutPage: React.FC = () => {
                     those matches isn't played, what's left goes into the prize pool.
                 </ReadingText>
                 <ReadingText>
-                    You set up each match with your opponent in the app.{' '}
+                    You set up each match with your opponent in the app's chat. Message them by
+                    Wednesday. If they don't answer or don't show up, tell the admin before the week
+                    ends: if the chat shows you tried, you'll get a bye and they'll get a strike. If
+                    neither of you tried, the match doesn't count for either of you.{' '}
                     <Link component={RouterLink} to="/help">
                         Help
                     </Link>{' '}
@@ -181,6 +184,7 @@ export const AboutPage: React.FC = () => {
                 </ReadingText>
                 <ReadingList items={DISPUTE_RULES} />
                 <ReadingText>
+                    You also get a strike for a match you didn't answer about or show up for.
                     Strikes last six months. A second strike brings a written warning. A third
                     forfeits the rest of the session: your remaining matches become byes for
                     your opponents, and so do any matches voided in disputes with you, and you

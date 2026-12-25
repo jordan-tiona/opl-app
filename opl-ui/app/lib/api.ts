@@ -8,6 +8,8 @@ import type {
     ScoreSubmissionResponse,
     Payment,
     MyBuyIn,
+    NoShowCase,
+    NoShowDecision,
     PaymentMethods,
     PendingBuyIn,
     PendingPayment,
@@ -413,6 +415,26 @@ export const api = {
         confirm: (sessionId: number, playerId: number): Promise<unknown> =>
             fetchJson(`${API_BASE}/buy-ins/${sessionId}/${playerId}/confirm/`, {
                 method: 'PATCH',
+            }),
+    },
+
+    noShows: {
+        /** Matches with a report that's waiting for the admin */
+        list: (): Promise<NoShowCase[]> => fetchJson(`${API_BASE}/no-shows/`),
+
+        /** The ids of the matches the signed-in player has reported */
+        mine: (): Promise<number[]> => fetchJson(`${API_BASE}/no-shows/mine/`),
+
+        report: (matchId: number, note: string): Promise<unknown> =>
+            fetchJson(`${API_BASE}/no-shows/${matchId}/`, {
+                method: 'POST',
+                body: JSON.stringify({ note }),
+            }),
+
+        settle: (matchId: number, decision: NoShowDecision): Promise<Match> =>
+            fetchJson(`${API_BASE}/no-shows/${matchId}/settle/`, {
+                method: 'POST',
+                body: JSON.stringify(decision),
             }),
     },
 

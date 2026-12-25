@@ -15,6 +15,9 @@ let buyIn: MyBuyIn | null
 const useMyBuyIn = jest.fn(() => ({ data: buyIn }))
 const reportBuyIn = jest.fn(async (_payment: { sessionId: number; paymentMethod: string }) => {})
 
+let reported: number[]
+const reportNoShow = jest.fn(async (_report: { matchId: number; note: string }) => {})
+
 const people = [
     { player_id: 1, first_name: 'Sam', last_name: 'Keller' },
     { player_id: 2, first_name: 'Dana', last_name: 'Ruiz' },
@@ -39,9 +42,11 @@ jest.unstable_mockModule('~/lib/react-query', () => ({
     useMatches: () => ({ data: matches, isLoading: false }),
     useMatchScoreSubmission,
     useMyBuyIn,
+    useMyNoShows: () => ({ data: reported }),
     usePlayerDivisions: () => ({ data: [division] }),
     usePlayerPayments: () => ({ data: payments, isLoading: false }),
     useReportBuyIn: () => ({ mutateAsync: reportBuyIn, isPending: false }),
+    useReportNoShow: () => ({ mutateAsync: reportNoShow, isPending: false }),
     useScores: () => ({ data: scores }),
     useSessions: () => ({ data: [createSession({ start_date: startDate, end_date: null })] }),
 }))
@@ -81,6 +86,8 @@ beforeEach(() => {
     scores = []
     submission = undefined
     buyIn = null
+    reported = []
+    reportNoShow.mockClear()
     useMyBuyIn.mockClear()
     reportBuyIn.mockClear()
     startDate = inWeeks(-5).slice(0, 10)
@@ -224,6 +231,38 @@ it('links to every match even when both lists are empty', () => {
     expect(screen.getByText("Matches show here after you've played them.")).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See all played matches' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See all upcoming matches' })).toBeInTheDocument()
+})
+
+describe('reporting a no-show', () => {
+    it('tells the admin what happened', async () => {
+        renderHome()
+        await userEvent.click(card('vs Dana Ruiz').getByRole('button', { name: 'Report a No-Show' }))
+        await userEvent.type(screen.getByLabelText(/What happened/), 'No answer')
+        await userEvent.click(screen.getByRole('button', { name: 'Send to Admin' }))
+        expect(reportNoShow).toHaveBeenCalledWith({ matchId: 1, note: 'No answer' })
+        expect(await screen.findByText('Sent to the admin')).toBeInTheDocument()
+    })
+
+    it("says when it's been sent", () => {
+        reported = [1]
+        renderHome()
+        expect(screen.getByText(/You told the admin that Dana didn't answer/)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Report a No-Show' })).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['with a score', { score_status: 'pending' }],
+        ['from next week', { scheduled_date: inWeeks(1) }],
+    ] as const)('is not for a match %s', (_, fields) => {
+        matches = [createMatch({ match_id: 1, scheduled_date: inWeeks(0), ...fields })]
+        renderHome()
+        expect(screen.queryByRole('button', { name: 'Report a No-Show' })).not.toBeInTheDocument()
+    })
+
+    it("isn't shown to an admin viewing the player's page", () => {
+        renderHome(false)
+        expect(screen.queryByRole('button', { name: 'Report a No-Show' })).not.toBeInTheDocument()
+    })
 })
 
 describe('buying in', () => {
