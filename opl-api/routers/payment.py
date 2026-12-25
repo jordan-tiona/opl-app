@@ -209,7 +209,7 @@ def _both_players_paid(db_match: Match, session: Session) -> bool:
 
 def _complete_match_from_submission(match_id: int, db_match: Match, session: Session) -> None:
     """Complete a match using the confirmed score submission."""
-    from utils import calculate_rating_change
+    from utils import calculate_rating_change, get_player_weight
 
     submission = session.exec(
         select(MatchScoreSubmission).where(
@@ -233,7 +233,10 @@ def _complete_match_from_submission(match_id: int, db_match: Match, session: Ses
         loser = session.get(Player, game_data["loser_id"])
 
         winner_change, loser_change = calculate_rating_change(
-            winner.games_played, loser.games_played, game_data["balls_remaining"]
+            winner.games_played,
+            loser.games_played,
+            game_data["balls_remaining"],
+            get_player_weight(db_match, game_data["loser_id"]),
         )
 
         session.add(Game(

@@ -307,7 +307,7 @@ def update_match(match_id: int, games: list[GameInput], session: Session = Depen
     _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
-    from utils import calculate_rating_change
+    from utils import calculate_rating_change, get_player_weight
 
     player1 = session.get(Player, db_match.player1_id)
     player2 = session.get(Player, db_match.player2_id)
@@ -319,7 +319,10 @@ def update_match(match_id: int, games: list[GameInput], session: Session = Depen
         loser = session.get(Player, game_input.loser_id)
 
         winner_change, loser_change = calculate_rating_change(
-            winner.games_played, loser.games_played, game_input.balls_remaining
+            winner.games_played,
+            loser.games_played,
+            game_input.balls_remaining,
+            get_player_weight(db_match, game_input.loser_id),
         )
 
         session.add(Game(
@@ -372,7 +375,7 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
     _validate_balls(games, db_match)
     _validate_games_for_race(games, db_match.race)
 
-    from utils import calculate_rating_change
+    from utils import calculate_rating_change, get_player_weight
 
     # Get existing games for this match ordered by game_id
     old_games = session.exec(select(Game).where(Game.match_id == match_id).order_by(Game.game_id)).all()
@@ -422,7 +425,10 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
         loser = session.get(Player, game_input.loser_id)
 
         winner_change, loser_change = calculate_rating_change(
-            winner.games_played, loser.games_played, game_input.balls_remaining
+            winner.games_played,
+            loser.games_played,
+            game_input.balls_remaining,
+            get_player_weight(db_match, game_input.loser_id),
         )
 
         session.add(Game(
@@ -460,7 +466,10 @@ def rescore_match(match_id: int, games: list[GameInput], session: Session = Depe
         loser = session.get(Player, g.loser_id)
 
         winner_change, loser_change = calculate_rating_change(
-            winner.games_played, loser.games_played, g.balls_remaining
+            winner.games_played,
+            loser.games_played,
+            g.balls_remaining,
+            get_player_weight(session.get(Match, g.match_id), g.loser_id),
         )
 
         if g.winner_id in match_player_ids:

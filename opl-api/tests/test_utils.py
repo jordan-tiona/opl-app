@@ -47,7 +47,25 @@ class TestRatingChange:
         ],
     )
     def test_values(self, winner_games, loser_games, balls, expected):
-        assert calculate_rating_change(winner_games, loser_games, balls) == expected
+        assert calculate_rating_change(winner_games, loser_games, balls, 8) == expected
+
+    @pytest.mark.parametrize(
+        ('balls', 'loser_weight', 'bonus'),
+        [
+            (3, 4, 6),
+            (3, 6, 4),
+            (3, 7, 3),
+            (3, 12, 2),
+            (1, 12, 1),
+            (9, 6, 12),  # owing three, below zero
+        ],
+    )
+    def test_balls_count_as_a_share_of_the_losers_weight(self, balls, loser_weight, bonus):
+        assert calculate_rating_change(200, 200, balls, loser_weight) == (bonus, -bonus)
+
+    @pytest.mark.parametrize('weight', range(4, 13))
+    def test_a_shutout_is_worth_the_same_at_any_weight(self, weight):
+        assert calculate_rating_change(200, 200, weight, weight) == (8, -8)
 
 
 class TestScheduleRoundRobin:
