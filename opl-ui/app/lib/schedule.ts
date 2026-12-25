@@ -3,51 +3,66 @@ import { getMatchWeek, toLocalDateString } from './utils'
 /** The usual session length: three sessions a year, with weeks off between them. */
 export const DEFAULT_SESSION_WEEKS = 16
 
+/** The longest schedule the API makes */
+export const MAX_SESSION_WEEKS = 52
+
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
+/** Whether the week of the session's first match has started. */
+export const isSessionUnderway = (sessionStart: string | null, now = new Date()): boolean =>
+    sessionStart !== null && now >= getMatchWeek(`${sessionStart}T00:00:00`)[0]
+
+const getMondayIn = (weeks: number, now: Date): string => {
+    const [monday] = getMatchWeek(`${toLocalDateString(now)}T00:00:00`)
+
+    monday.setDate(monday.getDate() + 7 * weeks)
+
+    return toLocalDateString(monday)
+}
+
+/** Whether players can chat about that week's matches, which they can from a week before. */
+export const isChatOpenForWeekOf = (date: string, now = new Date()): boolean =>
+    date < getMondayIn(2, now)
+
 /**
- * The start date to suggest for a session's schedule. Once its first week has started, that's
- * next Monday, so the weeks so far aren't scheduled again.
+ * The start date to suggest for a session's schedule. Once the session is underway, that's the
+ * Monday after next, because next week's players may have made plans already. In its last weeks
+ * it's next Monday, so the session doesn't get longer.
  */
-export const getSuggestedStartDate = (sessionStart: string | null, now = new Date()): string => {
-    if (!sessionStart) {
-        return ''
+export const getSuggestedStartDate = (
+    sessionStart: string | null,
+    sessionEnd: string | null,
+    now = new Date(),
+): string => {
+    if (!sessionStart || !isSessionUnderway(sessionStart, now)) {
+        return sessionStart ?? ''
     }
 
-    const [firstMonday] = getMatchWeek(`${sessionStart}T00:00:00`)
+    const afterNextWeek = getMondayIn(2, now)
 
-    if (now < firstMonday) {
-        return sessionStart
-    }
-
-    const [nextMonday] = getMatchWeek(`${toLocalDateString(now)}T00:00:00`)
-
-    nextMonday.setDate(nextMonday.getDate() + 7)
-
-    return toLocalDateString(nextMonday)
+    return sessionEnd && afterNextWeek <= sessionEnd ? afterNextWeek : getMondayIn(1, now)
 }
 
 /**
- * How many weeks to suggest from that start date. Once the session has started, that's what's
- * left of it, so a new schedule ends when the old one did.
+ * How many weeks to suggest from a start date. Once the session is underway, that's what's left
+ * of it, so a new schedule ends when the old one did.
  */
 export const getSuggestedWeeks = (
+    startDate: string,
     sessionStart: string | null,
     sessionEnd: string | null,
     now = new Date(),
 ): number => {
-    const start = getSuggestedStartDate(sessionStart, now)
-
-    if (!sessionEnd || !start || start === sessionStart) {
+    if (!startDate || !sessionEnd || !isSessionUnderway(sessionStart, now)) {
         return DEFAULT_SESSION_WEEKS
     }
 
-    const [firstMonday] = getMatchWeek(`${start}T00:00:00`)
+    const [firstMonday] = getMatchWeek(`${startDate}T00:00:00`)
     const [lastMonday] = getMatchWeek(`${sessionEnd}T00:00:00`)
     // Rounded, because a clock change makes one of the weeks an hour off
     const weeks = Math.round((lastMonday.getTime() - firstMonday.getTime()) / WEEK_MS) + 1
 
-    return Math.max(1, weeks)
+    return Math.min(MAX_SESSION_WEEKS, Math.max(1, weeks))
 }
 
 export interface SchedulePlan {
@@ -84,8 +99,11 @@ export const planSchedule = (players: number, weeks: number): SchedulePlan => {
 
 const TIMES = ['', 'once', 'twice']
 
-/** e.g. "16 matches each, no rematches (everyone once takes 19 weeks)" */
-export const describeSchedule = (players: number, weeks: number): string => {
+/**
+ * e.g. "16 matches each, no rematches (everyone once takes 19 weeks)". Partway through a session
+ * the rematches and byes depend on the matches so far, so it doesn't count them.
+ */
+export const describeSchedule = (players: number, weeks: number, isUnderway = false): string => {
     if (players < 2) {
         return 'Not enough players to schedule'
     }
@@ -99,6 +117,15 @@ export const describeSchedule = (players: number, weeks: number): string => {
         plan.minMatches === plan.maxMatches
             ? `${plan.maxMatches} matches each`
             : `${plan.minMatches}–${plan.maxMatches} matches each, with byes`
+
+    if (isUnderway) {
+        const length =
+            players % 2 === 1
+                ? `${weeks} ${weeks === 1 ? 'week' : 'weeks'}, with one bye a week`
+                : `${plan.maxMatches} ${plan.maxMatches === 1 ? 'match' : 'matches'} each`
+
+        return `${length}, starting with new opponents`
+    }
 
     if (plan.fullCycles === 0) {
         return `${matches}, no rematches (everyone once takes ${plan.cycleWeeks} weeks)`

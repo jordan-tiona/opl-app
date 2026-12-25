@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals'
+import { fireEvent } from '@testing-library/react'
 
 import type { Division, Match, PreviewMatch, ScheduleInput, SchedulePreview } from '~/lib'
 
@@ -64,11 +65,11 @@ const preview: SchedulePreview = {
 
 const onClose = jest.fn()
 
-const open = async (divisions = [division(1, 'Tuesday')]) => {
+const open = async (divisions = [division(1, 'Tuesday')], sessionEnd = '2026-03-09') => {
     renderWithProviders(
         <ScheduleRoundRobinDialog
             divisions={divisions}
-            sessionEnd="2026-03-09"
+            sessionEnd={sessionEnd}
             sessionId={3}
             sessionStart="2026-03-02"
             onClose={onClose}
@@ -95,7 +96,7 @@ describe('ScheduleRoundRobinDialog', () => {
         await open()
         expect(await screen.findByText(/\(4 players\)/)).toBeInTheDocument()
 
-        const nextMonday = getSuggestedStartDate('2026-03-02')
+        const nextMonday = getSuggestedStartDate('2026-03-02', '2026-03-09')
 
         expect(screen.getByLabelText(/Start Date/)).toHaveValue(nextMonday)
         await click('Preview Schedule')
@@ -105,6 +106,53 @@ describe('ScheduleRoundRobinDialog', () => {
             weeks: 1,
             start_date: `${nextMonday}T00:00:00`,
         })
+    })
+
+    it('ends when the session did if it starts later, until the weeks are changed', async () => {
+        await open(undefined, '2099-03-16')
+
+        const start = screen.getByLabelText(/Start Date/)
+
+        fireEvent.change(start, { target: { value: '2099-03-02' } })
+        expect(screen.getByLabelText(/Weeks/)).toHaveValue(3)
+        expect(screen.getByText('Matches before the week of Mar 2 stay the same.')).toBeVisible()
+        fireEvent.change(start, { target: { value: '2099-03-09' } })
+        expect(screen.getByLabelText(/Weeks/)).toHaveValue(2)
+
+        fireEvent.change(screen.getByLabelText(/Weeks/), { target: { value: '5' } })
+        fireEvent.change(start, { target: { value: '2099-03-02' } })
+        expect(screen.getByLabelText(/Weeks/)).toHaveValue(5)
+    })
+
+    it('says when players may have made plans', async () => {
+        await open()
+        expect(screen.getByText(/Players can already chat about that week's matches/)).toBeVisible()
+    })
+
+    it('schedules only the ticked divisions', async () => {
+        const button = await open([division(1, 'Tuesday'), division(2, 'Friday')])
+
+        await userEvent.click(screen.getByRole('checkbox', { name: /Friday/ }))
+        await userEvent.click(button)
+        await click('Schedule 2 Matches')
+        await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
+        expect(previewRoundRobin.mock.calls[0][0].division_ids).toEqual([1])
+        expect(scheduleRoundRobin.mock.calls[0][0].division_ids).toEqual([1])
+    })
+
+    it('needs a division, and leaves the list out when all are ticked', async () => {
+        const button = await open([division(1, 'Tuesday'), division(2, 'Friday')])
+        const tuesdayBox = screen.getByRole('checkbox', { name: /Tuesday/ })
+        const fridayBox = screen.getByRole('checkbox', { name: /Friday/ })
+
+        await userEvent.click(tuesdayBox)
+        await userEvent.click(fridayBox)
+        expect(button).toBeDisabled()
+        await userEvent.click(tuesdayBox)
+        await userEvent.click(fridayBox)
+        await userEvent.click(button)
+        await waitFor(() => expect(previewRoundRobin).toHaveBeenCalled())
+        expect(previewRoundRobin.mock.calls[0][0]).not.toHaveProperty('division_ids')
     })
 
     it('shows every week before scheduling exactly that', async () => {

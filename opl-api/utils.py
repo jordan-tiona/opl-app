@@ -1,8 +1,10 @@
 import random
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from math import floor
 
 from models import Match, Player
+from services.matchups import choose_matchups
 
 
 def get_match_weight(rating1: int, rating2: int) -> tuple[int, int]:
@@ -37,7 +39,7 @@ def get_match_weight(rating1: int, rating2: int) -> tuple[int, int]:
     return (low, high)
 
 
-def schedule_round_robin(players: list[Player], start_date: datetime, session_id: int, division_id: int, *, weeks: int | None = None, double: bool = True, is_weekly: bool = False, race: int = 3, rng: random.Random | None = None) -> list[Match]:
+def schedule_round_robin(players: list[Player], start_date: datetime, session_id: int, division_id: int, *, weeks: int | None = None, double: bool = True, is_weekly: bool = False, race: int = 3, rng: random.Random | None = None, earlier: Sequence[Match] = ()) -> list[Match]:
     """Generate a round robin schedule using the circle method, one round a week.
 
     Each round of the circle pairs everyone off, and one full cycle of rounds
@@ -50,6 +52,9 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
 
     Without *weeks*, *double* plays two full cycles (home-and-away), or one
     when False.
+
+    *earlier* is the session's matches and byes so far, for a schedule made
+    partway through. Players then get the opponents they've met the least.
 
     The same players in the same order get the same schedule from an *rng* with
     the same seed.
@@ -88,15 +93,23 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
     extra = range(extra_rounds) if full_legs == 0 else rng.sample(range(num_rounds), extra_rounds)
     rounds += [(full_legs, r) for r in extra]
 
+    # Swap home/away between legs
+    pairings = [
+        [(p1, p2) if leg % 2 == 0 else (p2, p1) for p1, p2 in get_round_pairings(round_num)]
+        for leg, round_num in rounds
+    ]
+    if earlier:
+        pairings = _follow_on(pairings, players, earlier, rng)
+
     matches = []
-    for week, (leg, round_num) in enumerate(rounds):
+    for week, round_pairings in enumerate(pairings):
         round_date = start_date + timedelta(weeks=week)
         if is_weekly:
             # Snap to Monday of the week
             round_date = round_date - timedelta(days=round_date.weekday())
-        for p1, p2 in get_round_pairings(round_num):
-            if p1 is None or p2 is None:
-                bye_player = p2 if p1 is None else p1
+        for home, away in round_pairings:
+            if home is None or away is None:
+                bye_player = away if home is None else home
                 matches.append(Match(
                     session_id=session_id,
                     division_id=division_id,
@@ -109,8 +122,6 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
                     race=race,
                 ))
                 continue
-            # Swap home/away between legs
-            home, away = (p1, p2) if leg % 2 == 0 else (p2, p1)
             w1, w2 = get_match_weight(home.rating, away.rating)
             matches.append(Match(
                 session_id=session_id,
@@ -128,6 +139,23 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
             ))
 
     return matches
+
+
+def _follow_on(pairings: list, players: list[Player], earlier: Sequence[Match], rng: random.Random) -> list:
+    """Change the pairings to fit the matches so far."""
+    by_id = {None: None, **{p.player_id: p for p in players}}
+    # One that wasn't played doesn't count as having met. A bye's opponent is None.
+    met = [m for m in earlier if m.is_bye or not m.incompleted]
+    last_date = max((m.scheduled_date for m in met), default=None)
+    last_week = [m for m in met if last_date - m.scheduled_date < timedelta(days=7)]
+    chosen = choose_matchups(
+        [[tuple(p and p.player_id for p in pair) for pair in week] for week in pairings],
+        [(m.player1_id, m.player2_id) for m in met],
+        [(m.player1_id, m.player2_id) for m in last_week],
+        rng,
+    )
+    return [[(by_id[a], by_id[b]) for a, b in week] for week in chosen]
+
 
 def get_player_weight(match: Match, player_id: int) -> int:
     """The balls this player needs to win a game of the match."""

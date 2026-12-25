@@ -65,6 +65,8 @@ class ScheduleInput(SQLModel):
     send_email: bool = False
     # Left out of the schedule, because they haven't paid their buy-in
     excluded_player_ids: list[int] = []
+    # Only these divisions get a new schedule, and the others keep theirs. Without it, all of them.
+    division_ids: list[int] | None = None
 
 
 class PreviewDivision(SQLModel):
@@ -252,6 +254,18 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
     if not divisions:
         raise HTTPException(status_code=400, detail="Choose the divisions for this session first")
 
+    # Every match and bye the new schedule could change
+    in_scope = [Match.session_id == body.session_id]
+    if body.division_ids is not None:
+        divisions = [d for d in divisions if d.division_id in body.division_ids]
+        if len(divisions) != len(set(body.division_ids)):
+            raise HTTPException(
+                status_code=409,
+                detail="The session's divisions changed, so nothing was scheduled. "
+                       "Refresh the page and try again.",
+            )
+        in_scope.append(Match.division_id.in_(body.division_ids))
+
     first_monday = (body.start_date - timedelta(days=body.start_date.weekday())).date()
 
     has_played = session.exec(
@@ -263,15 +277,23 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
         )
     ).first() is not None
 
-    def is_from_before(m: Match) -> bool:
-        """Weeks that started before the new schedule stay: byes count in the standings, and
-        this week's matches can still be played. If nobody has played yet, past weeks are from a
-        schedule with the wrong dates."""
-        return (
-            m.scheduled_date.date() < first_monday
-            and week_has_started(m.scheduled_date)
-            and (has_played or is_match_week(m.scheduled_date))
+    current = session.exec(
+        select(Match).where(
+            Match.session_id == body.session_id,
+            Match.deleted == False,  # noqa: E712
         )
+    ).all()
+    is_underway = has_played or any(is_match_week(m.scheduled_date) for m in current)
+
+    def is_from_before(m: Match) -> bool:
+        """Weeks before the new schedule stay once the session is underway: byes count in the
+        standings, and players may have made plans for the matches. If nobody has played yet, past
+        weeks are from a schedule with the wrong dates."""
+        if m.scheduled_date.date() >= first_monday:
+            return False
+        if week_has_started(m.scheduled_date) and not is_match_week(m.scheduled_date):
+            return has_played
+        return is_underway
 
     def is_settled(m: Match) -> bool:
         """Voided, or marked as not played. A voided one can be a bye since its forfeit."""
@@ -279,7 +301,7 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
 
     unplayed = session.exec(
         select(Match).where(
-            Match.session_id == body.session_id,
+            *in_scope,
             Match.completed == False,  # noqa: E712
             Match.deleted == False,  # noqa: E712
         )
@@ -303,10 +325,26 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
                    "before rescheduling.",
         )
 
+    # The opponents and byes players have had so far, and the ones they still have before the new
+    # schedule. One nobody played by the end of its week doesn't count.
+    replaced_ids = {m.match_id for m in [*old_matches, *voided_byes]}
+    earlier = [
+        m
+        for m in current
+        if m.match_id not in replaced_ids
+        and (
+            m.is_bye
+            or m.completed
+            or m.score_status is not None
+            or not week_has_started(m.scheduled_date)
+            or is_match_week(m.scheduled_date)
+        )
+    ]
+
     # Byes removed when their player forfeited are replaced too
     deleted_byes = session.exec(
         select(Match).where(
-            Match.session_id == body.session_id,
+            *in_scope,
             Match.deleted == True,  # noqa: E712
             Match.forfeited_by_player_id.is_not(None),
         )
@@ -358,7 +396,7 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
             # Snap to the correct day of week within the start week
             monday = body.start_date - timedelta(days=body.start_date.weekday())
             div_start_date = monday + timedelta(days=division.day_of_week)
-        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, weeks=body.weeks, double=body.double, is_weekly=is_weekly, race=body.race, rng=rng)
+        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, weeks=body.weeks, double=body.double, is_weekly=is_weekly, race=body.race, rng=rng, earlier=[m for m in earlier if m.division_id == division.division_id])
         all_matches.extend(matches)
 
     if not all_matches:

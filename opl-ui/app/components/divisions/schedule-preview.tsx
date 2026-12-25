@@ -1,18 +1,16 @@
-import {
-    Alert,
-    Box,
-    Button,
-    FormControlLabel,
-    MenuItem,
-    Stack,
-    Switch,
-    TextField,
-    Typography,
-} from '@mui/material'
+import { Alert, Button, FormControlLabel, MenuItem, Switch, TextField } from '@mui/material'
 import { useMemo, useState } from 'react'
 
 import { formatWeekRange, type PreviewMatch, type SchedulePreview as Preview } from '~/lib'
 
+import {
+    OtherButtons,
+    WeekDates,
+    WeekHeading,
+    WeekMatch,
+    WeekMatches,
+    Weeks,
+} from './schedule-preview.styles'
 import { UnpaidPlayers } from './unpaid-players'
 
 interface Week {
@@ -89,8 +87,8 @@ export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
         <>
             {replaced > 0 && (
                 <Alert severity="warning">
-                    This replaces what&apos;s left of the current schedule: {replaced} unplayed{' '}
-                    {replaced === 1 ? 'match' : 'matches'}, counting byes.
+                    This replaces {replaced} unplayed {replaced === 1 ? 'match' : 'matches'}, counting
+                    byes.
                 </Alert>
             )}
             {empty.length > 0 && (
@@ -121,46 +119,26 @@ export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
                     ))}
                 </TextField>
             )}
-            <Stack
-                aria-label="Matches by week"
-                role="region"
-                spacing={2}
-                // Scrolls by itself, so the buttons stay in view
-                sx={{
-                    maxHeight: { xs: '30dvh', md: '40dvh' },
-                    overflowY: 'auto',
-                    p: 2,
-                    border: 1,
-                    borderColor: 'divider',
-                    borderRadius: 4,
-                    opacity: isBusy ? 0.5 : 1,
-                }}
-                tabIndex={0}
-            >
+            <Weeks aria-label="Matches by week" isBusy={isBusy} role="region" tabIndex={0}>
                 {weeks.map((week) => (
                     <div key={week.number}>
-                        <Typography component="h3" fontWeight={700}>
+                        <WeekHeading>
                             Week {week.number}{' '}
-                            <Typography color="text.secondary" component="span">
+                            <WeekDates>
                                 {week.isWeekly ? formatWeekRange(week.date) : formatDay(week.date)}
-                            </Typography>
-                        </Typography>
-                        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                            </WeekDates>
+                        </WeekHeading>
+                        <WeekMatches>
                             {week.matches.map((m) => (
-                                <Typography
-                                    color={m.is_bye ? 'text.secondary' : undefined}
-                                    component="li"
-                                    key={m.player1_id}
-                                    sx={{ mt: 0.5 }}
-                                >
+                                <WeekMatch isBye={m.is_bye} key={m.player1_id}>
                                     {m.player1_name}
                                     {m.is_bye ? ' has a bye' : ` vs ${m.player2_name}`}
-                                </Typography>
+                                </WeekMatch>
                             ))}
-                        </Box>
+                        </WeekMatches>
                     </div>
                 ))}
-            </Stack>
+            </Weeks>
             <FormControlLabel
                 control={
                     <Switch
@@ -178,14 +156,14 @@ export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
             <Button disabled={isBusy} size="large" variant="contained" onClick={onSave}>
                 {isSaving ? 'Scheduling...' : `Schedule ${total} ${total === 1 ? 'Match' : 'Matches'}`}
             </Button>
-            <Box sx={{ display: 'flex', gap: 1, '& > *': { flex: 1, minHeight: 44 } }}>
+            <OtherButtons>
                 <Button disabled={isBusy} variant="outlined" onClick={onBack}>
                     Back
                 </Button>
                 <Button disabled={isBusy} variant="outlined" onClick={onShuffle}>
                     Shuffle
                 </Button>
-            </Box>
+            </OtherButtons>
         </>
     )
 }
