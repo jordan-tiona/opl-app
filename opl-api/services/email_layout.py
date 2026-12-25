@@ -12,6 +12,8 @@ from services.plain_text import break_links
 
 # Where the links in emails point.
 UI_URL = os.environ.get('UI_URL', 'https://www.csopl.com').rstrip('/')
+# On its own dark background, because some email apps in dark mode turn a dark email light, and the
+# lettering is nearly white
 LOGO_URL = f'{UI_URL}/img/csopl-logo-email.png'
 
 # The same colors as app/theme.ts in the UI
@@ -113,9 +115,9 @@ def render_email(title: str, content: str, footer: str = '') -> str:
 bgcolor="{INK}" style="background-color: {INK}"><tr><td align="center" style="padding: 24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" \
 style="max-width: 560px">
-<tr><td align="center" style="padding: 0 0 20px">
+<tr><td align="center" style="padding: 0 0 10px">
 <a style="color: {GOLD}; font-family: {CONDENSED}; font-size: 28px; font-weight: 700; \
-text-decoration: none" href="{UI_URL}"><img src="{LOGO_URL}" width="120" height="48" alt="CSOPL" \
+text-decoration: none" href="{UI_URL}"><img src="{LOGO_URL}" width="148" height="68" alt="CSOPL" \
 style="display: block; border: 0"></a></td></tr>
 <tr><td bgcolor="{PANEL}" style="padding: 28px 24px 12px; background-color: {PANEL}; \
 border: 1px solid {BORDER}; border-radius: 20px; color: {TEXT}; font-family: {FONT}; \
