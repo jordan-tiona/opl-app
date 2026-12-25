@@ -14,6 +14,7 @@ import {
     type SessionInput,
     type SessionListParams,
     type SessionUpdateInput,
+    type UnscheduledPlayers,
 } from '~/lib'
 
 import { queryKeys } from './query-keys'
@@ -30,6 +31,15 @@ export const useSession = (id: number): UseQueryResult<Session> => {
         queryKey: queryKeys.session(id),
         queryFn: () => api.sessions.get(id),
         enabled: !!id,
+    })
+}
+
+/** Players who need a new schedule to get any matches. Admins only. */
+export const useUnscheduledPlayers = (): UseQueryResult<UnscheduledPlayers[]> => {
+    return useQuery({
+        queryKey: queryKeys.unscheduledPlayers,
+        queryFn: () => api.sessions.unscheduled(),
+        staleTime: 0,
     })
 }
 

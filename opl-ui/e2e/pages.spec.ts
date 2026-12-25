@@ -649,6 +649,40 @@ test.describe('admin', () => {
         expect((await matches()).length).toBe(before.length)
     })
 
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) {
+        test(`keeps the schedule button in view at ${viewport.width}px`, async ({ page, request }) => {
+            const sessions = await apiGet<Session[]>(request, admin(), '/sessions/')
+            const { session_id } = sessions.find((s) => s.active)!
+
+            // Before anyone has paid
+            await page.route('**/schedule-round-robin/preview/**', async (route) => {
+                const response = await route.fetch()
+                const unpaid = Array.from({ length: 12 }, (_, i) => ({
+                    player_id: 9000 + i,
+                    name: `New Player ${i + 1}`,
+                    status: 'unpaid',
+                }))
+
+                await route.fulfill({ response, json: { ...(await response.json()), unpaid } })
+            })
+            await page.setViewportSize(viewport)
+            await page.goto(`/sessions/${session_id}`)
+            await page.getByRole('button', { name: 'Schedule Round Robin' }).click()
+            await page.getByLabel('Start Date').fill('2030-01-07')
+            await page.getByRole('button', { name: 'Preview Schedule' }).click()
+
+            const dialog = page.getByRole('dialog')
+
+            await expect(dialog.getByText("12 players haven't paid to join")).toBeVisible()
+            await expect(
+                dialog.getByRole('button', { name: /^Schedule \d+ Matches$/ }),
+            ).toBeInViewport({ ratio: 1 })
+            await expect(dialog.getByRole('button', { name: 'Shuffle' })).toBeInViewport({ ratio: 1 })
+            // What's behind the buttons can still be scrolled to
+            await dialog.getByRole('combobox', { name: 'Division' }).click({ trial: true })
+        })
+    }
+
     test("exits viewing as a player from any of the player's pages", async ({ page }) => {
         const id = demoPlayer().player_id
 

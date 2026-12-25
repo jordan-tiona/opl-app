@@ -320,3 +320,69 @@ def test_a_new_schedule_does_not_bring_the_old_match_back(setup):
     remove(league, strikes_of(league, alice)[0])
     league.session.refresh(match)
     assert match.deleted
+
+
+# --- Matches nobody reported ---
+
+
+def not_played(league, who=None):
+    response = league.call('GET', '/no-shows/not-played/', who or league.admin)
+    return [m['match_id'] for m in response.json()] if response.status_code == 200 else response
+
+
+@pytest.mark.parametrize(
+    'now, is_listed',
+    [
+        # Bob can still be reported until the end of Monday
+        ('2027-02-22T23:59:00', False),
+        ('2027-02-23T00:01:00', True),
+    ],
+)
+def test_a_match_is_missing_its_score_once_it_cannot_be_reported(
+    setup, monkeypatch, now, is_listed
+):
+    league, _, _, match = setup
+    match.scheduled_date = datetime(2027, 2, 15)
+    league.session.commit()
+    monkeypatch.setattr('routers.no_show.league_now', lambda: datetime.fromisoformat(now))
+    assert not_played(league) == ([match.match_id] if is_listed else [])
+
+
+def test_only_unfinished_matches_are_missing_their_scores(league):
+    alice, bob, gone = (league.player(name) for name in ('Alice', 'Bob', 'Gone'))
+    gone.deleted = True
+    then = in_weeks(-3)
+    older = league.match(alice, bob, scheduled_date=in_weeks(-4))
+    pending = league.match(alice, bob, scheduled_date=then, score_status='pending')
+    league.match(alice, bob, scheduled_date=then, completed=True)
+    league.match(alice, bob, scheduled_date=then, incompleted=True)
+    league.match(alice, bob, scheduled_date=then, deleted=True)
+    league.match(alice, bob, scheduled_date=then, score_status='disputed')
+    league.match(alice, None, scheduled_date=then)
+    # With the scores to settle instead
+    league.match(alice, gone, scheduled_date=then, score_status='pending')
+    assert not_played(league) == [older.match_id, pending.match_id]
+
+    league.free.active = False
+    league.session.commit()
+    assert not_played(league) == []
+
+
+def test_a_reported_match_is_listed_once(setup):
+    league, alice, _, match = setup
+    report(league, match, alice)
+    match.scheduled_date = in_weeks(-2)
+    league.session.commit()
+    assert len(open_cases(league)) == 1
+    assert not_played(league) == []
+
+    # It's still open, and nobody has played it
+    settle(league, match, 'dismissed')
+    assert not_played(league) == [match.match_id]
+    settle(league, match, 'not_played')
+    assert not_played(league) == []
+
+
+def test_only_an_admin_sees_the_missing_scores(setup):
+    league, alice, _, _ = setup
+    assert not_played(league, alice).status_code == 403

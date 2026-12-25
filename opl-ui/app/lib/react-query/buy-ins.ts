@@ -55,8 +55,9 @@ export const useConfirmBuyIn = (): UseMutationResult<
     return useMutation({
         mutationFn: ({ sessionId, playerId }) => api.buyIns.confirm(sessionId, playerId),
         onSuccess: () => {
-            // It can pay for matches that were waiting for dues, which completes them
-            for (const key of ['payments', 'matches', 'games', 'players', 'scores']) {
+            // It can pay for matches that were waiting for dues, which completes them. A player who
+            // joined late now needs a schedule.
+            for (const key of ['payments', 'matches', 'games', 'players', 'scores', 'sessions']) {
                 queryClient.invalidateQueries({ queryKey: [key] })
             }
 

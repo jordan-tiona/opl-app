@@ -6,7 +6,16 @@ import pytest
 from sqlalchemy import text
 from sqlmodel import select
 
-from models import Division, Forfeit, Match, SessionDivision
+from models import (
+    BuyIn,
+    Division,
+    DivisionPlayer,
+    Forfeit,
+    Match,
+    Message,
+    MessageRecipient,
+    SessionDivision,
+)
 from services.conduct import Outbox, forfeit_session, reverse_forfeit
 from services.scoring import league_now
 from tests.conftest import games
@@ -425,3 +434,123 @@ def test_a_division_that_left_the_session_is_not_scheduled(league):
     response = schedule(league, division_ids=[league.division.division_id, 999])
     assert response.status_code == 409
     assert league.session.exec(select(Match)).all() == []
+
+
+# --- Telling players ---
+
+
+def announcements(league, player):
+    return league.session.exec(
+        select(Message)
+        .join(MessageRecipient, MessageRecipient.message_id == Message.message_id)
+        .where(MessageRecipient.player_id == player.player_id)
+    ).all()
+
+
+def test_players_are_told_in_the_app_when_their_schedule_is_replaced(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    start = league_now() + timedelta(weeks=2)
+    schedule(league, start_date=start.isoformat(), weeks=2)
+    # The first one is no surprise
+    assert announcements(league, alice) == []
+
+    schedule(league, start_date=start.isoformat(), weeks=2)
+    for player in (alice, bob):
+        [message] = announcements(league, player)
+        assert message.subject == 'Tuesday has a new schedule'
+        monday = start - timedelta(days=start.weekday())
+        assert f'the week of {monday:%B} {monday.day}' in message.body
+
+
+def test_a_preview_tells_nobody(league):
+    alice, _ = league.player('Alice'), league.player('Bob')
+    start = (league_now() + timedelta(weeks=2)).isoformat()
+    schedule(league, start_date=start, weeks=2)
+    assert preview(league, start_date=start, weeks=2).json()['replaced'] == 2
+    assert announcements(league, alice) == []
+
+
+def test_only_the_divisions_with_a_new_schedule_are_told(league):
+    alice, _ = league.player('Alice'), league.player('Bob')
+    other = league._save(Division(name='Thursday', day_of_week=3))
+    league._save(
+        SessionDivision(session_id=league.free.session_id, division_id=other.division_id)
+    )
+    cara, dan = league.player('Cara'), league.player('Dan')
+    for player in (cara, dan):
+        row = league.session.exec(
+            select(DivisionPlayer).where(DivisionPlayer.player_id == player.player_id)
+        ).one()
+        league.session.delete(row)
+        league.session.commit()
+        league._save(DivisionPlayer(division_id=other.division_id, player_id=player.player_id))
+    start = (league_now() + timedelta(weeks=2)).isoformat()
+    schedule(league, start_date=start, weeks=2)
+    schedule(league, start_date=start, weeks=2, division_ids=[other.division_id])
+    assert announcements(league, alice) == []
+    assert [m.subject for m in announcements(league, cara)] == ['Thursday has a new schedule']
+
+
+# --- Players who still need a schedule ---
+
+
+def unscheduled(league, who=None):
+    return league.call('GET', '/sessions/unscheduled/', who or league.admin).json()
+
+
+def test_a_player_who_joins_late_needs_a_schedule(league):
+    league.player('Alice'), league.player('Bob')
+    start = (league_now() + timedelta(weeks=1)).isoformat()
+    # Before there's a schedule, nobody is missing from it
+    assert unscheduled(league) == []
+    schedule(league, start_date=start, weeks=3)
+    assert unscheduled(league) == []
+
+    league.player('Kim')
+    assert unscheduled(league) == [
+        {
+            'session_id': league.free.session_id,
+            'session_name': 'No dues',
+            'division_id': league.division.division_id,
+            'division_name': 'Tuesday',
+            'player_names': ['Kim Test'],
+        }
+    ]
+
+    # An odd number of players, so some weeks are byes
+    schedule(league, start_date=start, weeks=3)
+    assert unscheduled(league) == []
+
+
+def test_a_late_player_counts_once_their_buy_in_is_confirmed(league):
+    league.player('Alice'), league.player('Bob')
+    session_id = league.paid.session_id
+    start = (league_now() + timedelta(weeks=1)).isoformat()
+    schedule(league, session_id=session_id, start_date=start, weeks=3)
+    kim = league.player('Kim')
+    assert unscheduled(league) == []
+
+    buy_in = league._save(
+        BuyIn(session_id=session_id, player_id=kim.player_id, amount=20, payment_method='venmo')
+    )
+    assert unscheduled(league) == []
+    buy_in.status = 'confirmed'
+    league.session.commit()
+    [group] = unscheduled(league)
+    assert group['player_names'] == ['Kim Test']
+
+
+def test_players_who_forfeited_or_left_do_not_need_a_schedule(league):
+    league.player('Alice'), league.player('Bob')
+    start = (league_now() + timedelta(weeks=1)).isoformat()
+    schedule(league, start_date=start, weeks=3)
+    out, gone = league.player('Out'), league.player('Gone')
+    forfeit_session(league.session, out, league.free.session_id, None, Outbox())
+    gone.deleted = True
+    league.session.commit()
+    assert unscheduled(league) == []
+
+
+def test_only_an_admin_sees_who_needs_a_schedule(league):
+    alice = league.player('Alice')
+    assert league.call('GET', '/sessions/unscheduled/', alice).status_code == 403

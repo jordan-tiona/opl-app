@@ -6,6 +6,8 @@ export const Unpaid = styled('fieldset')(({ theme }) => ({
     padding: theme.spacing(0.5, 2, 1.5),
     border: `1px solid ${theme.palette.warning.main}`,
     borderRadius: 16,
+    // Apart from the last name that shows
+    '& > button': { marginTop: theme.spacing(1) },
 }))
 
 export const Heading = styled('legend')(({ theme }) => ({

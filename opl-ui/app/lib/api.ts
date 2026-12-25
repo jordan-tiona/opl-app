@@ -1,5 +1,6 @@
 import { env } from './env'
 import type {
+    UnscheduledPlayers,
     Player,
     PlayerBuyIn,
     PlayerInput,
@@ -422,6 +423,9 @@ export const api = {
         /** Matches with a report that's waiting for the admin */
         list: (): Promise<NoShowCase[]> => fetchJson(`${API_BASE}/no-shows/`),
 
+        /** Matches whose week ended without a score, and without a report */
+        notPlayed: (): Promise<Match[]> => fetchJson(`${API_BASE}/no-shows/not-played/`),
+
         /** The ids of the matches the signed-in player has reported */
         mine: (): Promise<number[]> => fetchJson(`${API_BASE}/no-shows/mine/`),
 
@@ -499,6 +503,10 @@ export const api = {
 
             return fetchJson(`${API_BASE}/sessions/${qs ? `?${qs}` : ''}`)
         },
+
+        /** Players who need a new schedule to get any matches */
+        unscheduled: (): Promise<UnscheduledPlayers[]> =>
+            fetchJson(`${API_BASE}/sessions/unscheduled/`),
 
         get: (id: number): Promise<Session> => fetchJson(`${API_BASE}/sessions/${id}/`),
 

@@ -6,9 +6,10 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, StringConstraints
-from sqlmodel import Session, or_, select
+from sqlmodel import Session, and_, or_, select
 
 from models import Match, MatchScoreSubmission, NoShowReport, Player, User
+from models import Session as LeagueSession
 from services.auth import get_current_user, require_admin
 from services.conduct import Outbox, full_name, give_no_show, post_message
 from services.database import get_session
@@ -100,6 +101,38 @@ def get_open_reports(
         case = cases.setdefault(match.match_id, NoShowCase(match=match, reports=[]))
         case.reports.append(ReportOut(**report.model_dump()))
     return list(cases.values())
+
+
+@router.get('/not-played/', response_model=list[Match])
+def get_matches_not_played(
+    session: Session = Depends(get_session), _admin: User = Depends(require_admin)
+):
+    """Matches in active sessions whose week is over without a score they both accept, oldest first.
+
+    They show once players can't report a no-show anymore, and not while the admin has a report to
+    decide on.
+    """
+    # A week and a day after the start of the match's week
+    last_week, _ = match_week_bounds(league_now() - timedelta(days=8))
+    reported = select(NoShowReport.match_id).where(NoShowReport.resolved_at.is_(None))
+    left = select(Player.player_id).where(Player.deleted)
+    return session.exec(
+        select(Match)
+        .join(LeagueSession, LeagueSession.session_id == Match.session_id)
+        .where(
+            LeagueSession.active,
+            LeagueSession.deleted == False,  # noqa: E712
+            *UNPLAYED,
+            Match.scheduled_date < last_week + timedelta(weeks=1),
+            Match.match_id.not_in(reported),
+            # One with a score that a player left behind is with the scores to settle
+            or_(
+                Match.score_status.is_(None),
+                and_(Match.player1_id.not_in(left), Match.player2_id.not_in(left)),
+            ),
+        )
+        .order_by(Match.scheduled_date, Match.match_id)
+    ).all()
 
 
 @router.get('/mine/', response_model=list[int])

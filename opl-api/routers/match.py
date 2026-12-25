@@ -17,7 +17,7 @@ from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
 from services.buy_ins import bought_in_before, use_buy_ins
-from services.conduct import Outbox, bye_if_out, give_strike, unmake_bye
+from services.conduct import Outbox, bye_if_out, give_strike, post_message, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.plain_text import plain
 from services.schedule_emails import get_recipients, send_schedules, write_schedules
@@ -451,6 +451,27 @@ def preview_round_robin(
     )
 
 
+def _announce_new_schedule(session: Session, plan: SchedulePlan) -> None:
+    """Tell the players in the app when a schedule they had is replaced. The email is optional, and
+    their last message can still say that matches against someone who left are byes."""
+    for division in plan.divisions:
+        new, replaced = (
+            [m for m in matches if m.division_id == division.division_id]
+            for matches in (plan.new, plan.replaced)
+        )
+        if not (new and replaced):
+            continue
+        start, _ = match_week_bounds(min(m.scheduled_date for m in new))
+        post_message(
+            session,
+            f"{division.name} has a new schedule",
+            f"{plain(division.name)} has a new schedule, starting the week of {start:%B} "
+            f"{start.day}. It replaces the rest of your old one, including any byes.\n\n"
+            "Your next matches are on your home page.",
+            [p for m in new for p in (m.player1_id, m.player2_id)],
+        )
+
+
 @router.post("/schedule-round-robin/", response_model=list[Match])
 def schedule_round_robin(
     body: ScheduleInput,
@@ -480,6 +501,7 @@ def schedule_round_robin(
         m.no_show_strike_id = None
 
     session.add_all([*plan.voided_byes, *plan.replaced, *plan.forfeited_byes, *plan.new])
+    _announce_new_schedule(session, plan)
     session.commit()
     if body.send_email:
         league_session = session.get(SessionModel, body.session_id)

@@ -54,6 +54,15 @@ export interface NoShowCase {
     reports: { reporter_id: number; note: string; created_at: string }[]
 }
 
+/** Players in a division with no matches left, when the others there still have some */
+export interface UnscheduledPlayers {
+    session_id: number
+    session_name: string
+    division_id: number
+    division_name: string
+    player_names: string[]
+}
+
 export type NoShowDecision =
     | { outcome: 'no_show'; absent_player_id: number }
     | { outcome: 'not_played' | 'dismissed' }
