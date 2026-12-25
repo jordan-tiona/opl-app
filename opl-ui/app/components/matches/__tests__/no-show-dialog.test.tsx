@@ -15,11 +15,11 @@ const { createMatch, createPlayer, renderWithProviders, screen, userEvent, waitF
 
 const onClose = jest.fn()
 
-const renderDialog = (isReported = true) =>
+const renderDialog = (isReported = true, match = {}) =>
     renderWithProviders(
         <NoShowDialog
             isReported={isReported}
-            match={createMatch({ match_id: 7 })}
+            match={createMatch({ match_id: 7, ...match })}
             player1={createPlayer({ player_id: 1, first_name: 'Alice', last_name: 'Ames' })}
             player2={createPlayer({ player_id: 2, first_name: 'Bob', last_name: 'Burns' })}
             onClose={onClose}
@@ -47,6 +47,15 @@ it('gives nobody a strike when neither tried', async () => {
     expect(screen.getByText(/nobody gets a strike/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save Decision' }))
     expect(settle).toHaveBeenCalledWith(7, { outcome: 'not_played' })
+})
+
+it('mentions a score that one of them sent', () => {
+    const { unmount } = renderDialog()
+
+    expect(screen.queryByText(/has sent a score/)).not.toBeInTheDocument()
+    unmount()
+    renderDialog(true, { score_status: 'pending' })
+    expect(screen.getByText(/One of them has sent a score/)).toBeInTheDocument()
 })
 
 it('has a report to dismiss only when a player sent one', () => {

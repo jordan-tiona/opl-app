@@ -114,10 +114,36 @@ def test_reports_close_at_the_end_of_the_following_monday(setup, monkeypatch, no
 def test_a_match_with_a_score_was_played(setup):
     league, alice, bob, match = setup
     assert report(league, match, alice).status_code == 200
-    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    result = games(*[(bob, alice, 1)] * 3)
+    league.submit(match, bob, result)
+    league.submit(match, alice, result)
     assert open_cases(league) == []
     assert report(league, match, bob).status_code == 400
     assert settle(league, match, 'no_show', bob).status_code == 400
+
+
+def test_a_score_from_one_player_does_not_hide_the_report(setup):
+    league, alice, bob, match = setup
+    report(league, match, alice)
+    league.submit(match, bob, games(*[(bob, alice, 1)] * 3))
+    [case] = open_cases(league)
+    assert case['match']['score_status'] == 'pending'
+
+    assert settle(league, match, 'dismissed').status_code == 200
+    league.session.refresh(match)
+    assert match.score_status == 'pending'
+
+    assert settle(league, match, 'no_show', bob).status_code == 200
+    league.session.refresh(match)
+    assert match.is_bye and match.player1_id == alice.player_id and match.score_status is None
+
+    # If it was a mistake, they start over: the old score isn't compared with a new one
+    remove(league, strikes_of(league, bob)[0])
+    result = games(*[(alice, bob, 1)] * 3)
+    assert league.submit(match, alice, result).json()['opponent_submitted'] is False
+    league.submit(match, bob, result)
+    league.session.refresh(match)
+    assert match.completed
 
 
 # --- Deciding ---
@@ -264,6 +290,21 @@ def test_an_ended_session_catches_up_once_it_is_active_again(setup):
     assert resumed.status_code == 200
     league.session.refresh(match)
     assert not match.is_bye
+
+
+def test_a_new_schedule_keeps_the_byes_from_past_weeks(setup):
+    league, alice, bob, _ = setup
+    match = league.match(alice, bob, scheduled_date=in_weeks(-1))
+    settle(league, match, 'no_show', bob)
+    body = {
+        'session_id': match.session_id,
+        'start_date': league_now().date().isoformat(),
+        'send_email': False,
+    }
+    response = league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    assert response.status_code == 200, response.text
+    league.session.refresh(match)
+    assert match.is_bye and not match.deleted and match.no_show_strike_id is not None
 
 
 def test_a_new_schedule_does_not_bring_the_old_match_back(setup):

@@ -170,6 +170,53 @@ def test_it_is_not_asked_for_with_less_than_two_matches_left(pair):
     assert mine(league, alice)['status'] == 'unpaid'
 
 
+def next_session(league):
+    following = league._save(LeagueSession(name='Next', dues=10))
+    league._save(
+        SessionDivision(session_id=following.session_id, division_id=league.division.division_id)
+    )
+    return following
+
+
+def test_a_player_joining_between_sessions_pays_for_the_next_one(pair):
+    league, alice, bob = pair
+    # A session that's nearly over, with one match left for the others
+    match = league.match(alice, bob, league.paid)
+    cara = league.player('Cara')
+    # They'd have to pay before they could be put in it
+    assert mine(league, cara)['session_id'] == league.paid.session_id
+    following = next_session(league)
+    assert mine(league, cara)['session_id'] == following.session_id
+    assert mine(league, alice)['session_id'] == following.session_id
+    assert report(league, cara).status_code == 400
+    assert report(league, cara, following).status_code == 200
+
+    # Left out of that one too, they can still pay to get in
+    dan = league.player('Dan')
+    league.match(alice, bob, following)
+    assert mine(league, dan)['session_id'] == following.session_id
+    assert match.session_id == league.paid.session_id
+
+
+def test_the_list_to_confirm_has_only_ones_that_can_be(pair):
+    league, alice, bob = pair
+    pending = lambda: [  # noqa: E731
+        b['player_name'] for b in league.call('GET', '/buy-ins/pending/', league.admin).json()
+    ]
+    report(league, alice)
+    report(league, bob)
+    assert len(pending()) == 2
+    alice.deleted = True
+    league._save(alice)
+    assert pending() == ['Bob Test']
+
+    following = next_session(league)
+    league._save(BuyIn(session_id=following.session_id, player_id=bob.player_id, amount=20))
+    assert pending() == ['Bob Test', 'Bob Test']
+    confirm(league, bob)
+    assert pending() == []
+
+
 def test_players_who_are_out_are_not_asked(pair):
     league, alice, _ = pair
     forfeit_session(league.session, alice, league.paid.session_id, None, Outbox())
@@ -251,10 +298,46 @@ def test_it_only_covers_two(pair):
 def test_it_covers_only_its_own_session(pair):
     league, alice, bob = pair
     confirm(league, alice)
+    league.match(alice, bob, league.paid)
     other = league._save(LeagueSession(name='Other', dues=10))
     match = league.match(alice, bob, other)
     agree(league, match, alice, bob)
     assert paid_with(league, match, alice) is None
+
+
+@pytest.mark.parametrize('is_deleted', [True, False])
+def test_it_moves_to_the_first_session_they_play_in(pair, is_deleted):
+    league, alice, bob = pair
+    confirm(league, alice)
+    if is_deleted:
+        league.match(alice, bob, league.paid)
+        league.paid.deleted = True
+        league._save(league.paid)
+    other = league._save(LeagueSession(name='Other', dues=10))
+    matches = [league.match(alice, bob, other) for _ in range(3)]
+    for match in matches:
+        agree(league, match, alice, bob)
+    assert [paid_with(league, m, alice) for m in matches] == [None, 'buy_in', 'buy_in']
+    [buy_in] = league.session.exec(select(BuyIn)).all()
+    assert buy_in.session_id == other.session_id
+
+
+@pytest.mark.parametrize('how', ['forfeited', 'missed'])
+def test_it_does_not_move_from_a_session_they_were_in(pair, how):
+    league, alice, bob = pair
+    confirm(league, alice)
+    match = league.match(alice, bob, league.paid)
+    if how == 'forfeited':
+        forfeit_session(league.session, alice, league.paid.session_id, None, Outbox())
+        league.session.commit()
+    else:
+        body = {'outcome': 'no_show', 'absent_player_id': alice.player_id}
+        settled = league.call('POST', f'/no-shows/{match.match_id}/settle/', league.admin, body)
+        assert settled.status_code == 200
+    other = league._save(LeagueSession(name='Other', dues=10))
+    later = league.match(alice, bob, other)
+    agree(league, later, alice, bob)
+    assert paid_with(league, later, alice) is None
 
 
 def test_confirming_late_covers_matches_waiting_for_dues(pair):
@@ -325,6 +408,20 @@ def test_the_preview_lists_who_has_not_paid_and_can_leave_them_out(league):
         alice.player_id,
         bob.player_id,
     }
+
+
+def test_a_player_who_pays_after_being_left_out_is_scheduled(league):
+    alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
+    confirm(league, alice)
+    confirm(league, cara)
+
+    def scheduled():
+        shown = preview(league, excluded_player_ids=[bob.player_id]).json()
+        return {m[p] for m in shown['matches'] for p in ('player1_id', 'player2_id')} - {None}
+
+    assert scheduled() == {alice.player_id, cara.player_id}
+    confirm(league, bob)
+    assert scheduled() == {alice.player_id, bob.player_id, cara.player_id}
 
 
 def test_a_session_without_dues_lists_nobody(league):

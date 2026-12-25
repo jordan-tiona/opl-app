@@ -257,7 +257,8 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
     has_played = session.exec(
         select(Match.match_id).where(
             Match.session_id == body.session_id,
-            Match.completed,
+            # Nobody misses a match on a schedule that wasn't used
+            or_(Match.completed, Match.no_show_strike_id.is_not(None)),
             Match.deleted == False,  # noqa: E712
         )
     ).first() is not None
@@ -341,7 +342,12 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
                 status = buy_ins.get(player.player_id, "unpaid")
                 if status != "confirmed" and player.player_id not in bought_in:
                     unpaid[player.player_id] = (player, status)
-        players = [p for p in players if p.player_id not in body.excluded_player_ids]
+        # Someone who has paid since they were left out is back in
+        players = [
+            p
+            for p in players
+            if p.player_id not in body.excluded_player_ids or p.player_id not in unpaid
+        ]
         if not players:
             continue
         is_weekly = division.day_of_week is None
