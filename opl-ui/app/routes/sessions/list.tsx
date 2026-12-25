@@ -1,17 +1,11 @@
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useState } from 'react'
 
+import { CardGrid, PageHeader, WidePage } from '~/components/common'
 import { AddIcon } from '~/components/icons'
 import { AddSessionDialog, SessionCard } from '~/components/sessions'
 import type { Session } from '~/lib'
 import { useDivisions, useSessions } from '~/lib/react-query'
-
-/** As many next to each other as fit */
-const gridSx = {
-    display: 'grid',
-    gap: 2,
-    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
-} as const
 
 export const SessionsPage: React.FC = () => {
     const { data: sessions, error } = useSessions()
@@ -33,7 +27,7 @@ export const SessionsPage: React.FC = () => {
             : 'No divisions'
 
     const renderCards = (shown: Session[]) => (
-        <Box sx={gridSx}>
+        <CardGrid>
             {shown.map((session) => (
                 <SessionCard
                     divisionNames={getDivisionNames(session)}
@@ -41,20 +35,12 @@ export const SessionsPage: React.FC = () => {
                     session={session}
                 />
             ))}
-        </Box>
+        </CardGrid>
     )
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 2.5,
-                }}
-            >
+        <WidePage>
+            <PageHeader>
                 <Typography component="h1" variant="h4">
                     Sessions
                 </Typography>
@@ -66,7 +52,7 @@ export const SessionsPage: React.FC = () => {
                 >
                     New Session
                 </Button>
-            </Box>
+            </PageHeader>
 
             {!sessions ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
@@ -90,7 +76,7 @@ export const SessionsPage: React.FC = () => {
             )}
 
             {adding && <AddSessionDialog onClose={() => setAdding(false)} />}
-        </Box>
+        </WidePage>
     )
 }
 

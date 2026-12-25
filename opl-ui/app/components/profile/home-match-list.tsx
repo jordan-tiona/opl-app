@@ -1,8 +1,9 @@
-import { Box, Button, Link, Typography } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 import { Link as RouterLink } from 'react-router'
 
 import { ChatIcon, CheckIcon, ChevronRightIcon } from '~/components/icons'
 
+import { Done, ListHeader, SeeAll } from './home-match-list.styles'
 import { MatchRow, MatchRows } from './match-row'
 
 export interface HomeMatchRow {
@@ -23,32 +24,23 @@ export const HomeMatchList: React.FC<{
     /** The page with every match, and what a screen reader calls the link to it */
     all: { path: string; label: string }
 }> = ({ title, rows, empty, all }) => (
-    <Box component="section">
-        <Box
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                minHeight: 44,
-                mb: 0.5,
-            }}
-        >
+    <section>
+        <ListHeader>
             <Typography component="h2" variant="h6">
                 {title}
             </Typography>
             {/* Shown for an empty list too, because it's the only way to all of them */}
-            <Link
+            <SeeAll
                 aria-label={all.label}
                 color="text.primary"
                 component={RouterLink}
-                sx={{ display: 'inline-flex', alignItems: 'center', py: 1.25, fontWeight: 700 }}
                 to={all.path}
                 underline="hover"
             >
                 See All
                 <ChevronRightIcon fontSize="small" />
-            </Link>
-        </Box>
+            </SeeAll>
+        </ListHeader>
         {rows.length === 0 && <Typography color="text.secondary">{empty}</Typography>}
         <MatchRows>
             {rows.map(({ id, done, onMessage, ...row }) => (
@@ -56,20 +48,10 @@ export const HomeMatchList: React.FC<{
                     {...row}
                     end={
                         done ? (
-                            <Typography
-                                color="success.main"
-                                component="span"
-                                sx={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 0.5,
-                                    pr: 0.5,
-                                }}
-                                variant="body2"
-                            >
+                            <Done>
                                 <CheckIcon sx={{ fontSize: 18 }} />
                                 Done
-                            </Typography>
+                            </Done>
                         ) : (
                             onMessage && (
                                 <Button
@@ -88,5 +70,5 @@ export const HomeMatchList: React.FC<{
                 />
             ))}
         </MatchRows>
-    </Box>
+    </section>
 )

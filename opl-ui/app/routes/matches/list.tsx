@@ -11,7 +11,7 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { SheetDialog } from '~/components/common'
+import { SheetDialog, WidePage } from '~/components/common'
 import { FilterIcon, PrintIcon } from '~/components/icons'
 import {
     type CompletionFilter,
@@ -183,7 +183,7 @@ const MatchesPage: React.FC = () => {
     const count = `${sortedMatches.length} ${sortedMatches.length === 1 ? 'Match' : 'Matches'}`
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
+        <WidePage>
             <Box
                 sx={{
                     display: 'flex',
@@ -254,7 +254,7 @@ const MatchesPage: React.FC = () => {
                     />
                 </>
             )}
-        </Box>
+        </WidePage>
     )
 }
 

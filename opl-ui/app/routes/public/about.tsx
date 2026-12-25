@@ -2,12 +2,10 @@ import {
     Box,
     Card,
     Link,
-    Table,
     TableBody,
     TableCell,
     TableHead,
     TableRow,
-    Typography,
 } from '@mui/material'
 import type React from 'react'
 import { Link as RouterLink } from 'react-router'
@@ -23,6 +21,7 @@ import {
 import { BCA_RULES_URL, DISPUTE_RULES, pageMeta, WEIGHTS } from '~/lib'
 
 import type { Route } from './+types/about'
+import { Fact, FactLabel, Facts, FactValue, SmallTable } from './about.styles'
 
 export const meta: Route.MetaFunction = () => pageMeta('About CSOPL')
 
@@ -53,14 +52,9 @@ const Section: React.FC<React.PropsWithChildren<{ id: string }>> = ({ id, childr
     </ReadingSection>
 )
 
-const SmallTable: React.FC<{ head: string[]; rows: string[][] }> = ({ head, rows }) => (
+const TableCard: React.FC<{ head: string[]; rows: string[][] }> = ({ head, rows }) => (
     <Card sx={{ maxWidth: 440 }}>
-        <Table
-            sx={{
-                '& td': { py: 1.25, fontSize: '1rem', fontVariantNumeric: 'tabular-nums' },
-                '& tr:last-child td': { borderBottom: 0 },
-            }}
-        >
+        <SmallTable>
             <TableHead>
                 <TableRow>
                     {head.map((label) => (
@@ -72,14 +66,12 @@ const SmallTable: React.FC<{ head: string[]; rows: string[][] }> = ({ head, rows
                 {rows.map((row) => (
                     <TableRow key={row[0]}>
                         {row.map((cell, i) => (
-                            <TableCell key={head[i]} sx={{ fontWeight: i === 0 ? 700 : undefined }}>
-                                {cell}
-                            </TableCell>
+                            <TableCell key={head[i]}>{cell}</TableCell>
                         ))}
                     </TableRow>
                 ))}
             </TableBody>
-        </Table>
+        </SmallTable>
     </Card>
 )
 
@@ -118,31 +110,14 @@ export const AboutPage: React.FC = () => {
             intro="A handicapped one-pocket league in Colorado Springs. You play one weighted match a week, and the top of each division plays for the prize pool at the end of the session."
             title="About CSOPL"
         >
-            <Card component="dl" sx={{ m: 0, mt: 3, px: { xs: 2, md: 2.75 }, borderRadius: 5.5 }}>
-                {FACTS.map(({ label, value }, index) => (
-                    <Box
-                        key={label}
-                        sx={{
-                            display: 'flex',
-                            gap: 2,
-                            py: 1.5,
-                            borderTop: index > 0 ? 1 : 0,
-                            borderColor: 'divider',
-                        }}
-                    >
-                        <Typography
-                            color="text.secondary"
-                            component="dt"
-                            sx={{ width: 96, flexShrink: 0 }}
-                        >
-                            {label}
-                        </Typography>
-                        <Typography component="dd" fontWeight={600} sx={{ m: 0 }}>
-                            {value}
-                        </Typography>
-                    </Box>
+            <Facts component="dl">
+                {FACTS.map(({ label, value }) => (
+                    <Fact key={label}>
+                        <FactLabel>{label}</FactLabel>
+                        <FactValue>{value}</FactValue>
+                    </Fact>
                 ))}
-            </Card>
+            </Facts>
             <SectionLinks sections={SECTIONS} />
 
             <Section id="weights">
@@ -151,7 +126,7 @@ export const AboutPage: React.FC = () => {
                     finished further from out, and more in your first games. The gap between two
                     ratings sets the weight:
                 </ReadingText>
-                <SmallTable head={['Rating Difference', 'Match Weight']} rows={WEIGHT_ROWS} />
+                <TableCard head={['Rating Difference', 'Match Weight']} rows={WEIGHT_ROWS} />
                 <ReadingText>
                     It's unlikely, but the weight system could change during a session. If it does,
                     it'll be announced in the app first.
@@ -163,7 +138,7 @@ export const AboutPage: React.FC = () => {
                     Divisions run around ten players, and an odd number means byes. A match is
                     worth up to three points:
                 </ReadingText>
-                <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
+                <TableCard head={['Score', 'Winner', 'Loser']} rows={POINTS} />
                 <ReadingText>
                     A bye is worth your average points per match, rounded to the nearest point.
                     It's worked out from your matches so far, so it moves with your average

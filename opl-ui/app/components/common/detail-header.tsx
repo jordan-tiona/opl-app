@@ -39,11 +39,3 @@ export const DetailHeader: React.FC<{
         </PageHeader>
     </>
 )
-
-/** The settings of a thing next to what's in it, or above it on smaller screens. */
-export const detailGridSx = {
-    display: 'grid',
-    alignItems: 'start',
-    gap: 2.5,
-    gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 5fr) minmax(0, 7fr)' },
-} as const

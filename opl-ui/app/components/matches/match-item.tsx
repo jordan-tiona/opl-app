@@ -1,7 +1,6 @@
 import {
     Box,
     Button,
-    ButtonBase,
     Card,
     Chip,
     CircularProgress,
@@ -11,12 +10,11 @@ import {
 } from '@mui/material'
 import { memo, useState } from 'react'
 
-import { srOnly } from '~/components/common'
+import { Actions, ExpandArrow, srOnly } from '~/components/common'
 import {
     BlockIcon,
     DeleteIcon,
     EditIcon,
-    ExpandMoreIcon,
     PrintIcon,
     TrophyIcon,
 } from '~/components/icons'
@@ -34,6 +32,14 @@ import { useGames, useRescoreMatch } from '~/lib/react-query'
 import { GameRecorder } from './game-recorder'
 import { GameResults } from './game-results'
 import { MatchChatButton } from './match-chat-button'
+import {
+    MatchButton,
+    MatchChips,
+    MatchSummary,
+    MatchText,
+    OpenMatch,
+    PlayerNames,
+} from './match-item.styles'
 import { PaymentStatus } from './payment-status'
 import { SubmittedScores } from './submitted-scores'
 
@@ -136,10 +142,7 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
     const isOpen = !match.completed && !match.incompleted && !match.is_bye
 
     return (
-        <Stack
-            spacing={2.5}
-            sx={{ px: { xs: 2, md: 2.5 }, py: 2.5, borderTop: 1, borderColor: 'divider' }}
-        >
+        <OpenMatch spacing={2.5}>
             {match.is_bye ? (
                 <Typography>{nameOf(player1)} has a bye this week.</Typography>
             ) : (
@@ -154,7 +157,7 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
                     <PaymentStatus match={match} players={players} />
                 </>
             )}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, '& > *': { minHeight: 44 } }}>
+            <Actions>
                 {!match.is_bye && <MatchChatButton matchId={match.match_id} />}
                 {hasGames && (
                     <Button
@@ -194,8 +197,8 @@ const MatchDetails: React.FC<Omit<MatchItemProps, 'expanded' | 'onToggle' | 'ses
                         Delete Match
                     </Button>
                 )}
-            </Box>
-        </Stack>
+            </Actions>
+        </OpenMatch>
     )
 }
 
@@ -210,38 +213,14 @@ export const MatchItem: React.FC<MatchItemProps> = memo(
 
         return (
             <Card>
-                <ButtonBase
+                <MatchButton
                     aria-controls={expanded ? detailsId : undefined}
                     aria-expanded={expanded}
-                    sx={{
-                        display: 'flex',
-                        gap: 1.5,
-                        width: '100%',
-                        minHeight: 72,
-                        px: { xs: 2, md: 2.5 },
-                        py: 1.5,
-                        textAlign: 'left',
-                        '&:hover': { bgcolor: 'background.raised' },
-                        '&.Mui-focusVisible': { outlineOffset: -3 },
-                    }}
                     onClick={() => onToggle(match.match_id)}
                 >
-                    <Box
-                        component="span"
-                        sx={{
-                            display: 'flex',
-                            flexDirection: { xs: 'column', md: 'row' },
-                            alignItems: { md: 'center' },
-                            gap: { xs: 0.75, md: 2 },
-                            flexGrow: 1,
-                            minWidth: 0,
-                        }}
-                    >
-                        <Box component="span" sx={{ flexGrow: 1, minWidth: 0 }}>
-                            <Typography
-                                component="span"
-                                sx={{ display: 'block', fontSize: '1.1rem', fontWeight: 600 }}
-                            >
+                    <MatchSummary>
+                        <MatchText>
+                            <PlayerNames>
                                 <PlayerName player={player1} won={hasWon(match.player1_id)} />
                                 {match.is_bye ? (
                                     ' has a bye'
@@ -254,7 +233,7 @@ export const MatchItem: React.FC<MatchItemProps> = memo(
                                         />
                                     </>
                                 )}
-                            </Typography>
+                            </PlayerNames>
                             <Typography color="text.secondary" component="span" variant="body2">
                                 {[
                                     formatMatchDate(match),
@@ -265,8 +244,8 @@ export const MatchItem: React.FC<MatchItemProps> = memo(
                                     .filter(Boolean)
                                     .join(' · ')}
                             </Typography>
-                        </Box>
-                        <Box component="span" sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
+                        </MatchText>
+                        <MatchChips>
                             {focusPlayerId && match.completed && !match.is_bye && (
                                 <Chip
                                     color={hasWon(focusPlayerId) ? 'success' : 'error'}
@@ -282,16 +261,10 @@ export const MatchItem: React.FC<MatchItemProps> = memo(
                                 size="small"
                                 sx={{ cursor: 'inherit' }}
                             />
-                        </Box>
-                    </Box>
-                    <ExpandMoreIcon
-                        sx={{
-                            flexShrink: 0,
-                            transform: expanded ? 'rotate(180deg)' : undefined,
-                            transition: 'transform 0.2s',
-                        }}
-                    />
-                </ButtonBase>
+                        </MatchChips>
+                    </MatchSummary>
+                    <ExpandArrow open={expanded} />
+                </MatchButton>
                 <Collapse unmountOnExit id={detailsId} in={expanded}>
                     <MatchDetails match={match} players={players} {...actions} />
                 </Collapse>

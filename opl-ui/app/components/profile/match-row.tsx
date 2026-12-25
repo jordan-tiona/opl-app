@@ -1,7 +1,19 @@
-import { Box, ButtonBase, Collapse, Typography } from '@mui/material'
+import { Collapse } from '@mui/material'
 import { useId, useState } from 'react'
 
-import { ExpandMoreIcon } from '~/components/icons'
+import { CardList, ExpandArrow } from '~/components/common'
+
+import {
+    BelowRow,
+    MatchCard,
+    MatchDetail,
+    MatchText,
+    MatchTitle,
+    More,
+    Row,
+    RowButton,
+    Week,
+} from './match-row.styles'
 
 interface MatchRowProps {
     /** "Week 5", or the date it starts */
@@ -32,103 +44,42 @@ export const MatchRow: React.FC<MatchRowProps> = ({
     const moreId = useId()
     const row = (
         <>
-            <Typography
-                color="text.secondary"
-                component="span"
-                sx={{ flexShrink: 0, minWidth: 56, fontSize: '1.05rem', textTransform: 'none' }}
-                variant="h5"
-            >
-                {week}
-            </Typography>
-            <Box component="span" sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Typography
-                    component="span"
-                    fontWeight={700}
-                    sx={{ display: 'block', overflowWrap: 'anywhere' }}
-                >
-                    {title}
-                </Typography>
-                <Typography
-                    color="text.secondary"
-                    component="span"
-                    sx={{ display: 'block' }}
-                    variant="body2"
-                >
-                    {detail}
-                </Typography>
-            </Box>
+            <Week>{week}</Week>
+            <MatchText>
+                <MatchTitle>{title}</MatchTitle>
+                <MatchDetail>{detail}</MatchDetail>
+            </MatchText>
             {end}
-            {more && (
-                <ExpandMoreIcon
-                    fontSize="small"
-                    sx={{
-                        flexShrink: 0,
-                        color: 'text.secondary',
-                        transform: open ? 'rotate(180deg)' : undefined,
-                        transition: 'transform 0.2s',
-                    }}
-                />
-            )}
+            {more && <ExpandArrow fontSize="small" open={open} sx={{ color: 'text.secondary' }} />}
         </>
     )
-    const rowSx = {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1.5,
-        width: '100%',
-        minHeight: 68,
-        py: 1,
-        pl: 1.75,
-        pr: 1.25,
-        textAlign: 'left',
-    } as const
 
     return (
-        <Box
-            component="li"
-            sx={{
-                overflow: 'hidden',
-                border: 1,
-                borderColor: current ? 'primary.main' : 'divider',
-                borderRadius: 4,
-                bgcolor: 'background.paper',
-            }}
-        >
+        <MatchCard current={current}>
             {more ? (
-                <ButtonBase
+                <RowButton
                     aria-controls={open ? moreId : undefined}
                     aria-expanded={open}
-                    sx={{
-                        ...rowSx,
-                        '&:hover': { bgcolor: 'background.raised' },
-                        // The row would cut off an outline around it
-                        '&.Mui-focusVisible': { outlineOffset: -3 },
-                    }}
                     onClick={() => setOpen(!open)}
                 >
                     {row}
-                </ButtonBase>
+                </RowButton>
             ) : (
-                <Box sx={rowSx}>{row}</Box>
+                <Row>{row}</Row>
             )}
-            {children && <Box sx={{ px: 1.75, pb: 1.75, pt: 0.5 }}>{children}</Box>}
+            {children && <BelowRow>{children}</BelowRow>}
             {more && (
                 <Collapse unmountOnExit id={moreId} in={open}>
-                    <Box sx={{ px: 1.75, pb: 1.75, pt: 1, borderTop: 1, borderColor: 'divider' }}>
-                        {more}
-                    </Box>
+                    <More>{more}</More>
                 </Collapse>
             )}
-        </Box>
+        </MatchCard>
     )
 }
 
 /** Holds the rows. */
 export const MatchRows: React.FC<React.PropsWithChildren> = ({ children }) => (
-    <Box
-        component="ul"
-        sx={{ display: 'flex', flexDirection: 'column', gap: 1, m: 0, p: 0, listStyle: 'none' }}
-    >
+    <CardList>
         {children}
-    </Box>
+    </CardList>
 )

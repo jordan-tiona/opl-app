@@ -11,11 +11,13 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 
-import { DeleteConfirmDialog } from '~/components/common'
+import { DeleteConfirmDialog, PageHeader, WidePage } from '~/components/common'
 import { AddIcon, SearchIcon } from '~/components/icons'
 import { AddPlayerDialog, PlayersTable } from '~/components/players'
 import { type Player, useAuth, useSnackbar } from '~/lib'
 import { useDeletePlayer, useDivisionPlayers, useDivisions, usePlayers } from '~/lib/react-query'
+
+import { Filters } from './list.styles'
 
 const nameOf = (player: Player) => `${player.first_name} ${player.last_name}`
 
@@ -56,16 +58,8 @@ export const PlayersPage: React.FC = () => {
     }
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 2.5,
-                }}
-            >
+        <WidePage>
+            <PageHeader>
                 <Typography component="h1" variant="h4">
                     Players
                 </Typography>
@@ -77,16 +71,9 @@ export const PlayersPage: React.FC = () => {
                 >
                     Add Player
                 </Button>
-            </Box>
+            </PageHeader>
 
-            <Box
-                sx={{
-                    display: 'grid',
-                    gap: 1.5,
-                    gridTemplateColumns: { xs: '1fr', sm: '1fr 220px' },
-                    mb: 2.5,
-                }}
-            >
+            <Filters>
                 <TextField
                     label="Search players"
                     slotProps={{
@@ -117,7 +104,7 @@ export const PlayersPage: React.FC = () => {
                         </MenuItem>
                     ))}
                 </TextField>
-            </Box>
+            </Filters>
 
             {!shown ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
@@ -150,7 +137,7 @@ export const PlayersPage: React.FC = () => {
                     onConfirm={handleDelete}
                 />
             )}
-        </Box>
+        </WidePage>
     )
 }
 
