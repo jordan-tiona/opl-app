@@ -25,6 +25,8 @@ Ratings usually start at 600 and move after every game, more when the loser fini
 | 351–400 | 11–4 |
 | Over 400 | 12–4 |
 
+It's unlikely, but the weight system could change during a session. If it does, it'll be announced in the app first.
+
 ### Standings ###
 Divisions run around ten players, and an odd number means byes. A match is worth up to three points:
 

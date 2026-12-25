@@ -152,6 +152,10 @@ export const AboutPage: React.FC = () => {
                     ratings sets the weight:
                 </ReadingText>
                 <SmallTable head={['Rating Difference', 'Match Weight']} rows={WEIGHT_ROWS} />
+                <ReadingText>
+                    It's unlikely, but the weight system could change during a session. If it does,
+                    it'll be announced in the app first.
+                </ReadingText>
             </Section>
 
             <Section id="standings">
