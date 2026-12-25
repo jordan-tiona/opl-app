@@ -13,7 +13,7 @@ const EMAILS = [
     {
         field: 'email_notifications',
         label: 'Email notifications',
-        text: "Unread messages from your opponent, scores that don't match, and league announcements.",
+        text: "Your session schedule, unread messages from your opponent, scores that don't match, and league announcements.",
     },
 ] as const
 

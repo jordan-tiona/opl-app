@@ -1,11 +1,14 @@
+import hashlib
 import json
 import logging
 import math
 import os
+import random
 from datetime import date as date_type
 from datetime import datetime, timedelta
+from typing import Annotated, NamedTuple
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import and_, func, or_
 from sqlmodel import Field, Session, SQLModel, select
 
@@ -16,6 +19,7 @@ from services.email_service import player_emails_enabled, send_score_mismatch
 from services.conduct import Outbox, bye_if_out, give_strike, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.plain_text import plain
+from services.schedule_emails import get_recipients, send_schedules, write_schedules
 from services.scoring import (
     get_started_matches,
     is_match_week,
@@ -52,6 +56,30 @@ class ScheduleInput(SQLModel):
     weeks: int | None = Field(default=None, ge=1, le=52)
     double: bool = True
     race: int = 3
+    # From a preview: the seed draws the same matchups again, and the fingerprint makes sure of it
+    seed: int | None = None
+    fingerprint: str | None = None
+    # Email each player their matches. A preview ignores it.
+    send_email: bool = False
+
+
+class PreviewMatch(SQLModel):
+    division_id: int
+    player1_id: int
+    player2_id: int | None
+    is_bye: bool
+    is_weekly: bool
+    scheduled_date: datetime
+
+
+class SchedulePreview(SQLModel):
+    matches: list[PreviewMatch]
+    # How many unplayed matches it would replace
+    replaced: int
+    # How many players could be emailed their matches
+    emails: int
+    seed: int
+    fingerprint: str
 
 
 class PlayerScore(SQLModel):
@@ -154,12 +182,29 @@ def get_scores(
     return get_standings(session, matches, byes)
 
 
-@router.post("/schedule-round-robin/", response_model=list[Match])
-def schedule_round_robin(
-    body: ScheduleInput,
-    session: Session = Depends(get_session),
-    _admin: User = Depends(require_admin),
-):
+class SchedulePlan(NamedTuple):
+    """What a new schedule changes. Nothing is saved yet."""
+
+    new: list[Match]
+    # Unplayed matches that the new ones replace
+    replaced: list[Match]
+    # Voided matches that stop being byes too, because their players get a new match that week
+    voided_byes: list[Match]
+    # Byes deleted earlier, when their player forfeited
+    forfeited_byes: list[Match]
+
+    def fingerprint(self) -> str:
+        """Tells whether a schedule is still the one that was previewed. Ratings can change in
+        between, because the weights follow them until each week starts anyway."""
+        new = [
+            (m.division_id, m.player1_id, m.player2_id, m.scheduled_date.isoformat(), m.race)
+            for m in self.new
+        ]
+        replaced = sorted(m.match_id for m in self.replaced)
+        return hashlib.sha256(json.dumps([new, replaced]).encode()).hexdigest()[:16]
+
+
+def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> SchedulePlan:
     from models import Session as SessionModel
     from utils import schedule_round_robin as generate_schedule
 
@@ -175,6 +220,7 @@ def schedule_round_robin(
             Division.active,
             Division.deleted == False,  # noqa: E712
         )
+        .order_by(Division.division_id)
     ).all()
     if not divisions:
         raise HTTPException(status_code=400, detail="Choose the divisions for this session first")
@@ -211,10 +257,11 @@ def schedule_round_robin(
         )
     ).all()
     # In a week with a new match, a voided one goes back to being just void, not a bye as well
-    for m in unplayed:
-        if m.is_bye and m.disputed_at is not None and m.scheduled_date.date() >= first_monday:
-            unmake_bye(m)
-            session.add(m)
+    voided_byes = [
+        m
+        for m in unplayed
+        if m.is_bye and m.disputed_at is not None and m.scheduled_date.date() >= first_monday
+    ]
 
     old_matches = [m for m in unplayed if not (is_settled(m) or is_from_before(m))]
 
@@ -228,23 +275,15 @@ def schedule_round_robin(
                    "before rescheduling.",
         )
 
-    # Soft-delete, because chat messages still point at these matches
-    for m in old_matches:
-        m.deleted = True
-        session.add(m)
-
-    # Byes removed when their player forfeited are replaced too, so undoing the forfeit must not
-    # bring them back
-    for m in session.exec(
+    # Byes removed when their player forfeited are replaced too
+    deleted_byes = session.exec(
         select(Match).where(
             Match.session_id == body.session_id,
             Match.deleted == True,  # noqa: E712
             Match.forfeited_by_player_id.is_not(None),
         )
-    ).all():
-        if not is_from_before(m):
-            m.forfeited_by_player_id = None
-            session.add(m)
+    ).all()
+    forfeited_byes = [m for m in deleted_byes if not is_from_before(m)]
 
     # Players who are out of the session stay out
     forfeited = select(Forfeit.player_id).where(
@@ -252,6 +291,7 @@ def schedule_round_robin(
         Forfeit.reversed_at == None,  # noqa: E711
     )
 
+    rng = random.Random(seed)
     all_matches = []
     for division in divisions:
         players = session.exec(
@@ -260,6 +300,7 @@ def schedule_round_robin(
             .where(DivisionPlayer.division_id == division.division_id)
             .where(Player.deleted == False)  # noqa: E712
             .where(Player.player_id.not_in(forfeited))
+            .order_by(Player.player_id)  # the seed only repeats a schedule in the same order
         ).all()
         if not players:
             continue
@@ -271,17 +312,69 @@ def schedule_round_robin(
             # Snap to the correct day of week within the start week
             monday = body.start_date - timedelta(days=body.start_date.weekday())
             div_start_date = monday + timedelta(days=division.day_of_week)
-        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, weeks=body.weeks, double=body.double, is_weekly=is_weekly, race=body.race)
+        matches = generate_schedule(players, div_start_date, body.session_id, division.division_id, weeks=body.weeks, double=body.double, is_weekly=is_weekly, race=body.race, rng=rng)
         all_matches.extend(matches)
 
     if not all_matches:
         raise HTTPException(status_code=404, detail="No players found in this session's divisions")
 
-    session.add_all(all_matches)
+    return SchedulePlan(all_matches, old_matches, voided_byes, forfeited_byes)
+
+
+@router.get("/schedule-round-robin/preview/", response_model=SchedulePreview)
+def preview_round_robin(
+    body: Annotated[ScheduleInput, Query()],
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """A schedule to look at first. Saving it with its seed and fingerprint gives the same one."""
+    seed = random.randrange(2**31) if body.seed is None else body.seed
+    plan = _plan_schedule(session, body, seed)
+    return SchedulePreview(
+        matches=[m.model_dump() for m in plan.new],
+        replaced=len(plan.replaced),
+        emails=len(get_recipients(session, plan.new)),
+        seed=seed,
+        fingerprint=plan.fingerprint(),
+    )
+
+
+@router.post("/schedule-round-robin/", response_model=list[Match])
+def schedule_round_robin(
+    body: ScheduleInput,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    from models import Session as SessionModel
+
+    seed = random.randrange(2**31) if body.seed is None else body.seed
+    plan = _plan_schedule(session, body, seed)
+    if body.fingerprint is not None and body.fingerprint != plan.fingerprint():
+        raise HTTPException(
+            status_code=409,
+            detail="The players or matches changed since this preview, so nothing was scheduled. "
+                   "Shuffle to see a new one.",
+        )
+
+    for m in plan.voided_byes:
+        unmake_bye(m)
+    # Soft-delete, because chat messages still point at these matches
+    for m in plan.replaced:
+        m.deleted = True
+    # Undoing a forfeit must not bring back byes from the old schedule
+    for m in [*plan.replaced, *plan.forfeited_byes]:
+        m.forfeited_by_player_id = None
+
+    session.add_all([*plan.voided_byes, *plan.replaced, *plan.forfeited_byes, *plan.new])
     session.commit()
-    for match in all_matches:
+    if body.send_email:
+        league_session = session.get(SessionModel, body.session_id)
+        emails = write_schedules(session, league_session, plan.new, plan.replaced)
+        background_tasks.add_task(send_schedules, emails)
+    for match in plan.new:
         session.refresh(match)
-    return all_matches
+    return plan.new
 
 
 @router.post("/", response_model=Match)

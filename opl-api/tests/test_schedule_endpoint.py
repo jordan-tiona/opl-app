@@ -1,5 +1,6 @@
 from collections import Counter
 from datetime import datetime, timedelta
+from urllib.parse import urlencode
 
 import pytest
 from sqlalchemy import text
@@ -234,3 +235,93 @@ def test_schedules_only_the_sessions_divisions(league):
 
 def test_unknown_session(league):
     assert schedule(league, session_id=999).status_code == 404
+
+
+def preview(league, who=None, **params):
+    params = {'session_id': league.free.session_id, 'start_date': '2026-03-05T00:00:00', **params}
+    url = f'/matches/schedule-round-robin/preview/?{urlencode(params)}'
+    return league.call('GET', url, who or league.admin)
+
+
+def matchups(matches):
+    keys = ('division_id', 'player1_id', 'player2_id', 'scheduled_date', 'is_bye')
+    return [tuple(m[k] for k in keys) for m in matches]
+
+
+def test_a_preview_saves_nothing_and_is_what_gets_scheduled(league):
+    for name in ('Alice', 'Bob', 'Cara', 'Dan', 'Eve'):
+        league.player(name)
+    old = schedule(league, weeks=3).json()
+
+    # Past the first full cycle, so the random rematches count too
+    seen = preview(league, weeks=8, race=5).json()
+    assert seen['replaced'] == len(old)
+    current = select(Match.match_id).where(Match.deleted == False)  # noqa: E712
+    assert set(league.session.exec(current)) == {m['match_id'] for m in old}
+
+    chosen = {'seed': seen['seed'], 'fingerprint': seen['fingerprint']}
+    saved = schedule(league, weeks=8, race=5, **chosen)
+    assert saved.status_code == 200
+    assert matchups(saved.json()) == matchups(seen['matches'])
+    assert len(league.session.exec(current).all()) == len(seen['matches'])
+
+
+def test_each_preview_is_shuffled_again(league):
+    for i in range(8):
+        league.player(f'Player{i}')
+    assert len({str(matchups(preview(league).json()['matches'])) for _ in range(5)}) > 1
+
+
+@pytest.mark.parametrize('change', ['player', 'matches', 'weeks'])
+def test_a_preview_that_is_out_of_date_is_not_scheduled(league, change):
+    for name in ('Alice', 'Bob', 'Cara', 'Dan'):
+        league.player(name)
+    seen = preview(league, weeks=4).json()
+    if change == 'player':
+        league.player('Eve')
+    if change == 'matches':
+        schedule(league, weeks=2)
+    before = league.session.exec(select(Match.match_id).where(Match.deleted == False)).all()  # noqa: E712
+
+    chosen = {'seed': seen['seed'], 'fingerprint': seen['fingerprint']}
+    response = schedule(league, weeks=5 if change == 'weeks' else 4, **chosen)
+    assert response.status_code == 409
+    after = league.session.exec(select(Match.match_id).where(Match.deleted == False)).all()  # noqa: E712
+    assert after == before
+
+
+def test_a_new_rating_does_not_put_a_preview_out_of_date(league):
+    alice, _ = league.player('Alice'), league.player('Bob')
+    seen = preview(league, weeks=1).json()
+    alice.rating = 900
+    league.session.add(alice)
+    league.session.commit()
+    chosen = {'seed': seen['seed'], 'fingerprint': seen['fingerprint']}
+    [match] = schedule(league, weeks=1, **chosen).json()
+    assert 900 in (match['player1_rating'], match['player2_rating'])
+
+
+def test_a_preview_has_the_same_problems_as_scheduling(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    match = league.match(alice, bob)
+    league.submit(match, alice, games(*[(alice, bob, 1)] * 3))
+    assert preview(league).status_code == 409
+    assert preview(league, session_id=999).status_code == 404
+    assert preview(league, weeks=0).status_code == 422
+    assert preview(league, who=alice).status_code == 403
+
+
+def test_undoing_a_forfeit_does_not_bring_back_the_old_schedule(league):
+    alice, bob, _ = (league.player(name) for name in ('Alice', 'Bob', 'Cara'))
+    next_week = (league_now() + timedelta(weeks=1)).isoformat()
+    schedule(league, start_date=next_week, weeks=3)
+    forfeit_session(league.session, alice, league.free.session_id, None, Outbox())
+    league.session.commit()
+
+    new = {m['match_id'] for m in schedule(league, start_date=next_week, weeks=3).json()}
+    # Without this, Bob's old match against Alice stays deleted either way
+    league.call('DELETE', f'/players/{bob.player_id}/', league.admin)
+    reverse_forfeit(league.session, league.session.exec(select(Forfeit)).one())
+    league.session.commit()
+    current = league.session.exec(select(Match.match_id).where(Match.deleted == False)).all()  # noqa: E712
+    assert set(current) <= new

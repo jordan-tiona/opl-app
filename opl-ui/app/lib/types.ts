@@ -114,6 +114,27 @@ export interface ScheduleInput {
     weeks?: number
     double?: boolean
     race?: number
+    /** From a preview, to schedule exactly what it showed */
+    seed?: number
+    fingerprint?: string
+    /** Email each player their matches */
+    send_email?: boolean
+}
+
+export type PreviewMatch = Pick<
+    Match,
+    'division_id' | 'player1_id' | 'player2_id' | 'is_bye' | 'is_weekly' | 'scheduled_date'
+>
+
+/** A schedule that isn't saved yet */
+export interface SchedulePreview {
+    matches: PreviewMatch[]
+    /** How many unplayed matches it would replace */
+    replaced: number
+    /** How many players could be emailed their matches */
+    emails: number
+    seed: number
+    fingerprint: string
 }
 
 export type PlayerInput = Omit<Player, 'player_id' | 'deleted'>

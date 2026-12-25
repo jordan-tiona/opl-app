@@ -6,7 +6,13 @@ import {
     type UseMutationResult,
 } from '@tanstack/react-query'
 
-import { api, type GameInput, type Match, type ScheduleInput } from '~/lib'
+import {
+    api,
+    type GameInput,
+    type Match,
+    type ScheduleInput,
+    type SchedulePreview,
+} from '~/lib'
 
 import { queryKeys } from './query-keys'
 
@@ -81,6 +87,10 @@ export const useRescoreMatch = (): UseMutationResult<
         },
     })
 }
+
+/** A mutation, because each call draws a new schedule. It saves nothing. */
+export const usePreviewRoundRobin = (): UseMutationResult<SchedulePreview, Error, ScheduleInput> =>
+    useMutation({ mutationFn: (data: ScheduleInput) => api.matches.previewRoundRobin(data) })
 
 export const useScheduleRoundRobin = (): UseMutationResult<
     Match[],

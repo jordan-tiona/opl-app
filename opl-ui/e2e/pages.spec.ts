@@ -607,6 +607,34 @@ test.describe('admin', () => {
         await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
     })
 
+    test('previews a new schedule without saving it', async ({ page, request }) => {
+        const sessions = await apiGet<Session[]>(request, admin(), '/sessions/')
+        const { session_id } = sessions.find((s) => s.active)!
+        const matches = () =>
+            apiGet<Match[]>(request, admin(), `/matches/?session_id=${session_id}`)
+        const before = await matches()
+
+        await page.goto(`/sessions/${session_id}`)
+        await page.getByRole('button', { name: 'Schedule Round Robin' }).click()
+        // After every match that has a score
+        await page.getByLabel('Start Date').fill('2030-01-07')
+        await page.getByRole('button', { name: 'Preview Schedule' }).click()
+
+        const list = page.getByRole('region', { name: 'Matches by week' })
+
+        await expect(list.getByRole('heading', { name: 'Week 1 Jan 7 – Jan 13' })).toBeVisible()
+        await expect(list.getByRole('listitem').filter({ hasText: ' vs ' }).first()).toBeVisible()
+
+        const first = await list.textContent()
+
+        await page.getByRole('button', { name: 'Shuffle' }).click()
+        await expect(list).not.toHaveText(first!)
+        await page.getByRole('button', { name: 'Back' }).last().click()
+        await expect(page.getByLabel('Start Date')).toHaveValue('2030-01-07')
+        await page.getByRole('button', { name: 'Cancel' }).click()
+        expect((await matches()).length).toBe(before.length)
+    })
+
     test("exits viewing as a player from any of the player's pages", async ({ page }) => {
         const id = demoPlayer().player_id
 

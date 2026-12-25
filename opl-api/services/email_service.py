@@ -5,7 +5,7 @@ from html import escape
 import markdown
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
-from services.email_layout import MUTED, UI_URL, match_card, render_email
+from services.email_layout import MUTED, UI_URL, match_card, render_email, schedule_table
 from services.email_preferences import EmailKind, create_token
 from services.plain_text import break_links, plain, split_links
 from services.scoring import LEAGUE_TZ
@@ -137,6 +137,57 @@ async def send_announcement(recipients: list[tuple[str, int]], subject: str, bod
             error = e
     if error:
         raise error
+
+
+async def send_schedule(
+    player_email: str,
+    player_id: int,
+    player_name: str,
+    session_name: str,
+    rows: list[tuple[int, str, str | None]],
+    any_day: bool,
+    is_replacement: bool,
+) -> None:
+    """Show a player their matches for the session: the week, its dates and the opponent, or None
+    for a bye.
+
+    any_day is for matches that can be played any day of their week.
+    """
+    byes = sum(opponent is None for _, _, opponent in rows)
+    matches = len(rows) - byes
+    total = f'{matches} match{"" if matches == 1 else "es"}'
+    if byes:
+        total += f' and {byes} bye{"" if byes == 1 else "s"}'
+    news = (
+        f'**{plain(session_name)}** has a new schedule, which replaces the one you had. '
+        f'You have {total}.'
+        if is_replacement
+        else f'The schedule for **{plain(session_name)}** is set. You have {total}.'
+    )
+    table = schedule_table(
+        [(week, dates, opponent and plain(opponent)) for week, dates, opponent in rows]
+    )
+    body = f"""Hi {plain(player_name)},
+
+{news}
+
+{table}
+
+[See Your Matches]({UI_URL}/profile/matches)
+
+{'You can play each match any day that week. ' if any_day else ''}The chat with your opponent opens \
+the week before, so you can set it up.
+
+— CSOPL
+"""
+    await send_player_email(
+        player_email,
+        player_id,
+        f'Your schedule for {session_name} - CSOPL',
+        markdown.markdown(body),
+        'notifications',
+        "you're a player in CSOPL",
+    )
 
 
 async def send_match_reminder(
