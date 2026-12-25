@@ -96,7 +96,10 @@ const ChatRow: React.FC<ChatRowProps> = ({ name, when, chat, isOpen, isCurrent, 
                 component="span"
                 sx={{ display: 'block' }}
             >
-                {chat.lastMessage ?? 'Say hi and pick a time to play'}
+                {chat.lastMessage ??
+                    (chat.match?.score_status
+                        ? 'No messages yet'
+                        : 'Say hi and pick a time to play')}
             </Typography>
         </ButtonBase>
     </Box>
