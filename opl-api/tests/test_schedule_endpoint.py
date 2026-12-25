@@ -352,3 +352,76 @@ def test_a_preview_counts_weeks_from_the_sessions_first_match(league):
     played = league.match(alice, bob, scheduled_date=now - 4 * week)
     league.admin_score(played, games(*[(alice, bob, 1)] * 3))
     assert weeks_shown(start_date=(now + week).isoformat()) == [6, 7]
+
+
+def underway_session(league, names=('Alice', 'Bob', 'Cara', 'Dan')):
+    """Alice beat Bob last week, so the session is underway."""
+    players = [league.player(name) for name in names]
+    alice, bob = players[:2]
+    last_week = league_now() - timedelta(weeks=1)
+    played = league.match(alice, bob, scheduled_date=last_week)
+    league.admin_score(played, games(*[(alice, bob, 1)] * 3))
+    return players
+
+
+def test_weeks_before_a_later_start_keep_their_matches(league):
+    alice, bob, cara, dan = underway_session(league)
+    now, week = league_now(), timedelta(weeks=1)
+    next_week = league.match(alice, cara, scheduled_date=now + week)
+    replaced = league.match(alice, dan, scheduled_date=now + 2 * week)
+    # Even with a score or a payment, since nothing happens to it
+    league.submit(league.match(bob, dan, scheduled_date=now), bob, games(*[(bob, dan, 1)] * 3))
+
+    start = (now + 2 * week).isoformat()
+    assert preview(league, start_date=start, weeks=1).json()['replaced'] == 1
+    [*new] = schedule(league, start_date=start, weeks=1).json()
+    league.session.expire_all()
+    assert (next_week.deleted, replaced.deleted) == (False, True)
+    # Alice still has Bob's and Cara's matches, so Dan is the only new opponent for her
+    pairs = {frozenset((m['player1_id'], m['player2_id'])) for m in new}
+    assert pairs == {
+        frozenset((alice.player_id, dan.player_id)),
+        frozenset((bob.player_id, cara.player_id)),
+    }
+
+
+def test_new_opponents_come_before_rematches(league):
+    alice, bob, cara, dan = underway_session(league)
+    now, week = league_now(), timedelta(weeks=1)
+    # Never played, so it doesn't count as having met
+    league.match(cara, dan, scheduled_date=now - week)
+    new = schedule(league, start_date=(now + week).isoformat(), weeks=5).json()
+    met = Counter(frozenset((m['player1_id'], m['player2_id'])) for m in new)
+    met[frozenset((alice.player_id, bob.player_id))] += 1
+    assert set(met.values()) <= {1, 2} and len(met) == 6
+    # Two matches a week, and the rematches come after the first two
+    first = {frozenset((m['player1_id'], m['player2_id'])) for m in new[:4]}
+    assert len(first) == 4 and frozenset((alice.player_id, bob.player_id)) not in first
+
+
+def test_one_division_can_be_rescheduled_by_itself(league):
+    alice, bob, *_ = underway_session(league)
+    other = league._save(Division(name='Other'))
+    league._save(SessionDivision(session_id=league.free.session_id, division_id=other.division_id))
+    start = (league_now() + timedelta(weeks=1)).isoformat()
+    in_other = league.match(
+        alice, bob, scheduled_date=datetime.fromisoformat(start), division_id=other.division_id
+    )
+    in_tuesday = league.match(alice, bob, scheduled_date=datetime.fromisoformat(start))
+
+    only = [league.division.division_id]
+    seen = preview(league, start_date=start, division_ids=only[0]).json()
+    assert ([d['name'] for d in seen['divisions']], seen['replaced']) == (['Tuesday'], 1)
+    chosen = {'seed': seen['seed'], 'fingerprint': seen['fingerprint']}
+    saved = schedule(league, start_date=start, division_ids=only, **chosen)
+    assert saved.status_code == 200
+    assert {m['division_id'] for m in saved.json()} == set(only)
+    league.session.expire_all()
+    assert (in_other.deleted, in_tuesday.deleted) == (False, True)
+
+
+def test_a_division_that_left_the_session_is_not_scheduled(league):
+    league.player('Alice'), league.player('Bob')
+    response = schedule(league, division_ids=[league.division.division_id, 999])
+    assert response.status_code == 409
+    assert league.session.exec(select(Match)).all() == []

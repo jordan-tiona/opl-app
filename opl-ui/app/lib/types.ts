@@ -167,6 +167,8 @@ export interface ScheduleInput {
     send_email?: boolean
     /** Players to leave out, because they haven't paid their buy-in */
     excluded_player_ids?: number[]
+    /** Only these divisions get a new schedule. Without it, all of the session's do. */
+    division_ids?: number[]
 }
 
 export type PreviewMatch = Pick<

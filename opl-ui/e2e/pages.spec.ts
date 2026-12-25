@@ -631,6 +631,7 @@ test.describe('admin', () => {
         await page.getByRole('button', { name: 'Schedule Round Robin' }).click()
         // After every match that has a score
         await page.getByLabel('Start Date').fill('2030-01-07')
+        await page.getByLabel('Weeks').fill('8')
         await page.getByRole('button', { name: 'Preview Schedule' }).click()
 
         const list = page.getByRole('region', { name: 'Matches by week' })
