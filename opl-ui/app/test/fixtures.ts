@@ -40,6 +40,9 @@ export function createPlayer(overrides: Partial<Player> = {}): Player {
         email: 'sam@example.com',
         email_notifications: true,
         match_reminders: true,
+        cashapp_name: '',
+        venmo_name: '',
+        zelle_name: '',
         deleted: false,
         ...overrides,
     }

@@ -5,7 +5,7 @@ export const BCA_RULES_URL =
     'https://www.billiards.com/blogs/articles/official-bca-one-pocket-rules'
 
 /** When the league rules last changed. Players who agreed before then are asked again. */
-export const RULES_UPDATED = '2026-12-22'
+export const RULES_UPDATED = '2026-12-25'
 
 /** The league rules, shown on the About page and agreed to the first time a player opens the app. */
 export const LEAGUE_RULES: { title: string; text: string }[] = [
@@ -16,6 +16,10 @@ export const LEAGUE_RULES: { title: string; text: string }[] = [
     {
         title: 'Play it straight.',
         text: 'Cheating, entering false scores, or abusing the app or other players can get you removed from the league.',
+    },
+    {
+        title: 'To join, pay $20 up front.',
+        text: "It covers your dues for your last two matches. If you quit or are removed before then, or one of those matches isn't played, what's left goes into the prize pool.",
     },
     {
         title: "Dues aren't refunded.",

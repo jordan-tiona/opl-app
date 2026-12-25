@@ -75,6 +75,15 @@ def test_welcome_says_when_the_session_starts_until_it_has(
     assert ('The session starts' in outbox[0].body) is shown
 
 
+@pytest.mark.parametrize(('days', 'shown'), [(0, True), (-1, False)])
+def test_welcome_says_when_the_buy_in_is_due_until_then(league, outbox, monkeypatch, days, shown):
+    due: date = league_now().date() + timedelta(days=days)
+    monkeypatch.setattr(email_service, 'BUY_IN_DUE', due)
+    welcome(league, league.player('Alice'))
+    assert '$20 buy-in' in outbox[0].body
+    assert (f'by {due:%A, %B} {due.day}' in outbox[0].body) is shown
+
+
 def test_only_admins_can_send_it(league, outbox):
     alice = league.player('Alice')
     assert welcome(league, alice, alice).status_code == 403

@@ -29,6 +29,8 @@ SUPPORT_EMAIL = 'support@csopl.com'
 
 # Welcome emails say when the next session starts, until it has.
 NEXT_SESSION_START = date(2027, 2, 15)
+# When new players should have paid their buy-in by. Change it together with the one above.
+BUY_IN_DUE = date(2027, 2, 8)
 
 
 def player_emails_enabled() -> bool:
@@ -85,6 +87,8 @@ async def send_welcome(player_email: str, player_name: str) -> None:
         if datetime.now(LEAGUE_TZ).date() < start
         else ''
     )
+    due = BUY_IN_DUE
+    by = f' by {due:%A, %B} {due.day}' if datetime.now(LEAGUE_TZ).date() <= due else ''
     body = f"""Hi {plain(player_name)},
 
 Thanks for joining the Colorado Springs One-Pocket League! Your account is ready.
@@ -94,6 +98,7 @@ Thanks for joining the Colorado Springs One-Pocket League! Your account is ready
 1. Go to [csopl.com]({UI_URL}) and tap **Player Sign In**.
 2. Choose the Google account you signed up with.
 3. Read and agree to the league rules.
+4. Pay your $20 buy-in from your home page{by}. It covers your dues for your last two matches.
 
 [Go to CSOPL]({UI_URL})
 
@@ -103,8 +108,8 @@ Thanks for joining the Colorado Springs One-Pocket League! Your account is ready
 opponent pick the day, time and place.
 - Message your opponent in the app to set it up. The chat opens the week before your match.
 - Keep score in the app while you play. One of you sends the score, and the other accepts it.
-- Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Nearly all of it goes \
-into the prize pool.
+- Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Your buy-in \
+covers the last two. Nearly all of it goes into the prize pool.
 
 {starts}Your matches will show up in the app once the schedule is set.
 

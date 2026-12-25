@@ -82,6 +82,22 @@ db.commit()`,
     E2E_PLAYER_EMAIL,
 ])
 
+// Everyone has paid their buy-in too. Take it back for one other player, to test paying it.
+run([
+    '-c',
+    `import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("""delete from buy_ins where player_id = (
+    select u.player_id from users u join division_players dp on dp.player_id = u.player_id
+    where u.rules_accepted_at is not null and dp.division_id not in (
+        select d.division_id from division_players d join users me on me.player_id = d.player_id
+        where me.email = ?)
+    order by u.user_id limit 1)""", (sys.argv[2],))
+db.commit()`,
+    E2E_DB_PATH,
+    E2E_PLAYER_EMAIL,
+])
+
 // The tests sign in by making their own tokens, so they need each user's id
 run([
     '-c',

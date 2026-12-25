@@ -12,7 +12,7 @@ import {
 } from '~/components/common'
 import { DivisionMatches, ScheduleRoundRobinDialog } from '~/components/divisions'
 import { ClockIcon } from '~/components/icons'
-import { type SessionEdits, SessionForm } from '~/components/sessions'
+import { BuyInList, type SessionEdits, SessionForm } from '~/components/sessions'
 import { DivisionStandings, NoStandings, PastStandings } from '~/components/standings'
 import { formatSessionDates, hasEdits, useAuth, useSnackbar, useUrlTab } from '~/lib'
 import {
@@ -22,7 +22,7 @@ import {
     useSessionStandings,
 } from '~/lib/react-query'
 
-const TABS = ['details', 'matches'] as const
+const TABS = ['details', 'matches', 'buy-ins'] as const
 
 export const SessionDetailPage: React.FC = () => {
     const sessionId = Number(useParams().id)
@@ -62,6 +62,9 @@ export const SessionDetailPage: React.FC = () => {
         : divisions
     const matchDivision =
         matchDivisions.find((d) => d.division_id === chosenId) ?? matchDivisions.at(0)
+    const hasBuyIns = session.active && session.dues > 0
+    // A link to it can outlast the session
+    const shownTab = tab === 'buy-ins' && !hasBuyIns ? 'details' : tab
     const close = () => setOpen(null)
 
     const handleDelete = async () => {
@@ -175,12 +178,15 @@ export const SessionDetailPage: React.FC = () => {
                 tabs={[
                     { value: 'details', label: 'Details' },
                     { value: 'matches', label: 'Matches' },
+                    ...(hasBuyIns ? [{ value: 'buy-ins' as const, label: 'Buy-Ins' }] : []),
                 ]}
-                value={tab}
+                value={shownTab}
                 onChange={setTab}
             />
 
-            {tab === 'matches' ? (
+            {shownTab === 'buy-ins' ? (
+                <BuyInList sessionId={sessionId} />
+            ) : shownTab === 'matches' ? (
                 matches
             ) : (
                 <DetailGrid>

@@ -19,11 +19,16 @@ router = APIRouter(
 )
 
 
+PAYMENT_NAMES = ("cashapp_name", "venmo_name", "zelle_name")
+PAYMENT_NAME_LENGTH = 100
+
+
 def hide_contact_info(player: Player, user: User) -> Player:
-    """Blank a player's phone and email for everyone but themselves and admins."""
+    """Blank a player's phone, email and payment names for everyone but themselves and admins."""
     if user.is_admin or user.player_id == player.player_id:
         return player
-    return Player(**{**player.model_dump(), "phone": "", "email": ""})
+    hidden = dict.fromkeys(("phone", "email", *PAYMENT_NAMES), "")
+    return Player(**{**player.model_dump(), **hidden})
 
 
 def normalize_email(email: str | None) -> str:
@@ -167,8 +172,8 @@ def update_player(player_id: int, player: Player, session: Session = Depends(get
     db_player = session.get(Player, player_id)
     if not db_player or db_player.deleted:
         raise HTTPException(status_code=404, detail="Player not found")
-    # Non-admins can only update their name, phone and email settings
-    allowed_fields = {"first_name", "last_name", "phone", "email_notifications", "match_reminders"} if not current_user.is_admin else None
+    # Non-admins can only update their name, phone, email settings and payment names
+    allowed_fields = {"first_name", "last_name", "phone", "email_notifications", "match_reminders", *PAYMENT_NAMES} if not current_user.is_admin else None
     changes = {
         key: value
         for key, value in player.model_dump(exclude={"player_id", "deleted"}, exclude_unset=True).items()
@@ -182,6 +187,11 @@ def update_player(player_id: int, player: Player, session: Session = Depends(get
             if key in changes and changes[key] != getattr(db_player, key)
         )
     )
+    for key in PAYMENT_NAMES:
+        if key in changes:
+            changes[key] = (changes[key] or "").strip()
+            if len(changes[key]) > PAYMENT_NAME_LENGTH:
+                raise HTTPException(status_code=400, detail="That payment name is too long")
     if "email" in changes:
         changes["email"] = normalize_email(changes["email"])
         has_login = session.exec(select(User).where(User.player_id == player_id)).first()

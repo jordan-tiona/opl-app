@@ -1,3 +1,4 @@
+from models.buy_in import BuyIn
 from models.division import Division, DivisionPlayer
 from models.forfeit import Forfeit
 from models.game import Game
@@ -12,6 +13,7 @@ from models.strike import STRIKE_LIFETIME, PlayerRecord, Strike, StrikeResponse
 from models.user import User
 
 __all__ = [
+    "BuyIn",
     "Division",
     "DivisionPlayer",
     "Forfeit",

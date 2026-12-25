@@ -101,6 +101,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
     },
     { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, nearly all of it into the prize pool' },
+    { label: 'Buy-in', value: '$20 to join, which covers your last two matches' },
     { label: 'Tournament', value: 'Top four in each division, double elimination' },
 ]
 
@@ -158,6 +159,11 @@ export const AboutPage: React.FC = () => {
                     below). Once the score is confirmed, each player pays dues by Cash App, Venmo
                     or Zelle. The match counts for standings and ratings once both players' dues
                     are confirmed.
+                </ReadingText>
+                <ReadingText>
+                    To join, you pay $20 up front in the app. It covers your dues for your last two
+                    matches of that session. If you quit or are removed before then, or one of
+                    those matches isn't played, what's left goes into the prize pool.
                 </ReadingText>
                 <ReadingText>
                     You set up each match with your opponent in the app.{' '}

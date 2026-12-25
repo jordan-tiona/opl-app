@@ -117,7 +117,7 @@ test('the opponent checks the score and accepts it, which confirms it', async ({
     await expect(page.getByRole('heading', { name: `Check ${firstName}'s score` })).toBeVisible()
     await expect(page.getByRole('listitem').filter({ hasText: `${firstName} won` })).toHaveCount(3)
     await page.getByRole('button', { name: 'Accept Score' }).click()
-    await expect(page.getByText('Score confirmed. You can now pay your dues.')).toBeVisible()
+    await expect(page.getByText('Score confirmed. Your home page shows if you still owe dues for it.')).toBeVisible()
 })
 
 test('both players report their dues', async ({ page }) => {

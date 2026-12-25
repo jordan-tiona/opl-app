@@ -1,4 +1,4 @@
-import type { Match, Session } from './types'
+import type { Match, Player, Session } from './types'
 
 export const toLocalDateString = (d: Date): string => {
     const y = d.getFullYear()
@@ -227,11 +227,26 @@ const PAYMENT_METHODS: Record<string, string> = {
     cashapp: 'Cash App',
     venmo: 'Venmo',
     zelle: 'Zelle',
+    buy_in: 'Buy-in',
 }
 
 /** How dues were sent, e.g. "Cash App" */
 export const formatPaymentMethod = (method: string | null): string =>
     PAYMENT_METHODS[method ?? ''] ?? 'an unknown method'
+
+/** The name on the account a player paid from, if they've filled it in. Admins only. */
+export const paymentNameOf = (player: Player | undefined, method: string | null): string => {
+    switch (method) {
+        case 'cashapp':
+            return player?.cashapp_name ?? ''
+        case 'venmo':
+            return player?.venmo_name ?? ''
+        case 'zelle':
+            return player?.zelle_name ?? ''
+        default:
+            return ''
+    }
+}
 
 /** e.g. "3rd" */
 export const ordinal = (n: number): string => {

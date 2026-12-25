@@ -57,6 +57,7 @@ const preview: SchedulePreview = {
     ],
     replaced: 0,
     emails: 3,
+    unpaid: [],
     seed: 11,
     fingerprint: 'abc',
 }
@@ -179,6 +180,37 @@ describe('ScheduleRoundRobinDialog', () => {
         await click('Schedule 1 Match')
         await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
         expect(scheduleRoundRobin.mock.calls[0][0].seed).toBe(12)
+    })
+
+    it('lists who has not paid to join, and can leave them out', async () => {
+        const unpaid: SchedulePreview['unpaid'] = [
+            { player_id: 3, name: 'Cal Lee', status: 'unpaid' },
+            { player_id: 4, name: 'Dee Lee', status: 'player_pending' },
+        ]
+
+        previewRoundRobin.mockResolvedValue({ ...preview, unpaid })
+        await userEvent.click(await open())
+        expect(
+            await screen.findByRole('group', { name: "2 players haven't paid to join" }),
+        ).toBeInTheDocument()
+        expect(screen.getByLabelText('Dee Lee (sent, not confirmed)')).toBeChecked()
+
+        previewRoundRobin.mockResolvedValue({
+            ...preview,
+            unpaid,
+            matches: [match('2027-02-15', 1, 2)],
+            seed: 12,
+        })
+        await userEvent.click(screen.getByLabelText('Cal Lee'))
+        await waitFor(() => expect(screen.getByLabelText('Cal Lee')).not.toBeChecked())
+        expect(previewRoundRobin.mock.lastCall![0].excluded_player_ids).toEqual([3])
+
+        await click('Schedule 1 Match')
+        await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
+        expect(scheduleRoundRobin.mock.calls[0][0]).toMatchObject({
+            excluded_player_ids: [3],
+            seed: 12,
+        })
     })
 
     it('goes back to the settings as they were', async () => {

@@ -185,6 +185,15 @@ export const HelpPage: React.FC = () => {
 
             <Section id="dues">
                 <ReadingText>
+                    Add your Cash App, Venmo or Zelle name to <strong>Your Account</strong> first, so
+                    the admin knows which payments are yours. Other players can't see it.
+                </ReadingText>
+                <ReadingText>
+                    New players pay a $20 buy-in from their home page before their first match. It
+                    covers your dues for your last two matches, so there's nothing to pay after
+                    those.
+                </ReadingText>
+                <ReadingText>
                     Once the score is confirmed, tap <strong>Pay Dues</strong> and pick Cash
                     App, Venmo or Zelle. Pay with the button or the QR code, then tap{' '}
                     <strong>I've Paid</strong> so the admin knows to look for it.

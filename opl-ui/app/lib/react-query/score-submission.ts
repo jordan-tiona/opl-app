@@ -25,6 +25,8 @@ const refreshScore = (queryClient: QueryClient, matchId: number) => {
     queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
     queryClient.invalidateQueries({ queryKey: ['matches'] })
     queryClient.invalidateQueries({ queryKey: ['games'] })
+    // A buy-in can pay the dues for it
+    queryClient.invalidateQueries({ queryKey: ['payments'] })
     queryClient.invalidateQueries({ queryKey: queryKeys.players })
     queryClient.invalidateQueries({ queryKey: ['scores'] })
 }

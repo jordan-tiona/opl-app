@@ -288,3 +288,20 @@ def test_removed_players_get_no_strike_emails(league):
         for _ in range(3):
             give_strike(league.session, player.player_id, 'x', outbox, match_id=match.match_id)
     assert {address for address, *_ in outbox.emails} == {'bob@example.com', 'admin@csopl.com'}
+
+
+def test_payment_names_are_only_for_the_player_and_admins(league):
+    alice, bob = league.player('Alice'), league.player('Bob')
+    url = f'/players/{alice.player_id}/'
+    saved = league.call('PUT', url, alice, {'cashapp_name': ' $alicepool ', 'venmo_name': None})
+    assert saved.status_code == 200
+    assert (saved.json()['cashapp_name'], saved.json()['venmo_name']) == ('$alicepool', '')
+
+    assert league.call('GET', url, league.admin).json()['cashapp_name'] == '$alicepool'
+    assert league.call('GET', url, bob).json()['cashapp_name'] == ''
+    for path in ('/players/', f'/divisions/{league.division.division_id}/players/'):
+        shown = league.call('GET', path, bob).json()
+        assert {p['cashapp_name'] for p in shown} == {''}
+
+    assert league.call('PUT', url, bob, {'cashapp_name': 'x'}).status_code == 403
+    assert league.call('PUT', url, alice, {'zelle_name': 'x' * 101}).status_code == 400

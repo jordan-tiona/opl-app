@@ -8,16 +8,11 @@ import {
     DialogContent,
     DialogTitle,
     Divider,
-    Stack,
     Typography,
 } from '@mui/material'
-import { QRCodeSVG } from 'qrcode.react'
-import { useRef, useState } from 'react'
 
-import { PageTabs } from '~/components/common'
 import { CheckCircleIcon } from '~/components/icons'
 import {
-    DEMO_MODE,
     formatMatchWeek,
     formatPaymentMethod,
     type Match,
@@ -26,34 +21,9 @@ import {
     type Player,
     useSnackbar,
 } from '~/lib'
-import { useMatchPayments, usePaymentMethods, useReportPayment } from '~/lib/react-query'
+import { useMatchPayments, useReportPayment } from '~/lib/react-query'
 
-/** Tab names in the demo, matching the real dialog. */
-const DEMO_NAMES = { cashapp: 'Cash App', venmo: 'Venmo', zelle: 'Zelle' } as const
-
-/** How far a finger has to move sideways to count as a swipe, in pixels. */
-const SWIPE_DISTANCE = 50
-
-interface PaymentOption {
-    key: 'cashapp' | 'venmo' | 'zelle'
-    name: string
-    /** Opens the payment in the app. Zelle has no such link. */
-    url?: string
-    qr: string
-    caption: string
-}
-
-/** A scannable QR code on a white tile so it stays readable in dark mode. */
-const QrTile: React.FC<{ value: string; caption: string; blurred?: boolean }> = ({ value, caption, blurred }) => (
-    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, my: 1 }}>
-        <Box sx={{ p: 1, bgcolor: '#fff', borderRadius: 3, lineHeight: 0, filter: blurred ? 'blur(6px)' : undefined }}>
-            <QRCodeSVG level="M" marginSize={2} size={148} value={value} />
-        </Box>
-        <Typography color="text.secondary" textAlign="center" variant="caption">
-            {caption}
-        </Typography>
-    </Box>
-)
+import { PaymentOptions } from './payment-options'
 
 interface PaymentDialogProps {
     open: boolean
@@ -89,7 +59,9 @@ const Receipt: React.FC<{ payment: Payment; match: Match; opponentName?: string 
             <Box sx={{ display: 'flex', gap: 1.25, mb: 2.5 }}>
                 <CheckCircleIcon color="success" sx={{ fontSize: 22, mt: '1px' }} />
                 <Typography fontWeight={600}>
-                    Your dues for this match have been paid and confirmed.
+                    {payment.payment_method === 'buy_in'
+                        ? 'Your buy-in covered the dues for this match.'
+                        : 'Your dues for this match have been paid and confirmed.'}
                 </Typography>
             </Box>
             <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 3, rowGap: 1, m: 0 }}>
@@ -115,73 +87,8 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
     opponentName,
 }) => {
     const { showSnackbar } = useSnackbar()
-    const { data: methods, isLoading: methodsLoading, error: methodsError } = usePaymentMethods()
-    const { data: payments, isLoading: paymentsLoading } = useMatchPayments(open ? match.match_id : 0)
+    const { data: payments, isLoading } = useMatchPayments(open ? match.match_id : 0)
     const reportPayment = useReportPayment()
-    const isLoading = methodsLoading || paymentsLoading
-    const cashAppUrl = methods?.cashapp && `https://cash.app/$${methods.cashapp}/${dues}`
-    const venmoUrl =
-        methods?.venmo && `https://venmo.com/${methods.venmo}?txn=pay&amount=${dues}&note=OPL+Dues`
-    const zelleInfo = methods?.zelle
-
-    const options: PaymentOption[] = []
-
-    if (DEMO_MODE) {
-        // The demo has no real accounts, so it shows the layout with a code that can't be scanned
-        options.push(
-            ...(['cashapp', 'venmo', 'zelle'] as const).map((key) => ({
-                key,
-                name: DEMO_NAMES[key],
-                url: key === 'zelle' ? undefined : '#',
-                qr: `csopl-demo-${key}`,
-                caption: 'Payment links are turned off in the demo',
-            })),
-        )
-    } else {
-
-        if (cashAppUrl) {
-            options.push({
-                key: 'cashapp',
-                name: 'Cash App',
-                url: cashAppUrl,
-                qr: cashAppUrl,
-                caption: `Scan to pay $${dues} via Cash App`,
-            })
-        }
-
-        if (venmoUrl) {
-            options.push({
-                key: 'venmo',
-                name: 'Venmo',
-                url: venmoUrl,
-                qr: venmoUrl,
-                caption: `Scan with your phone camera to pay $${dues} via Venmo`,
-            })
-        }
-
-        if (zelleInfo) {
-            options.push({
-                key: 'zelle',
-                name: 'Zelle',
-                qr: zelleInfo,
-                caption: 'Scan to copy the Zelle recipient',
-            })
-        }
-    }
-
-    const [selectedKey, setSelectedKey] = useState<PaymentOption['key'] | null>(null)
-    const selected = options.find((option) => option.key === selectedKey) ?? options[0]
-    const touchStartX = useRef(0)
-
-    const handleTouchEnd = (e: React.TouchEvent) => {
-        const distance = e.changedTouches[0].clientX - touchStartX.current
-
-        if (Math.abs(distance) < SWIPE_DISTANCE) {return}
-
-        const next = options[options.indexOf(selected) + (distance < 0 ? 1 : -1)]
-
-        if (next) {setSelectedKey(next.key)}
-    }
 
     const myPayment = payments?.find((p) => p.player_id === currentPlayer.player_id)
 
@@ -226,71 +133,13 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
         }
 
         return (
-            <Box>
-                <Typography sx={{ mb: 2 }}>
-                    Send <strong>${dues}</strong> for league dues, then tap{' '}
-                    <strong>I&apos;ve Paid</strong> so the admin knows to look for it.
-                </Typography>
-
-                {selected ? (
-                    <>
-                        <PageTabs
-                            fullWidth
-                            label="Payment method"
-                            tabs={options.map(({ key, name }) => ({ value: key, label: name }))}
-                            value={selected.key}
-                            onChange={setSelectedKey}
-                        />
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                touchAction: 'pan-y',
-                            }}
-                            onTouchEnd={handleTouchEnd}
-                            onTouchStart={(e) => {
-                                touchStartX.current = e.touches[0].clientX
-                            }}
-                        >
-                            {selected.key === 'zelle' && (
-                                <Typography sx={{ overflowWrap: 'anywhere' }}>
-                                    Send to <strong>{DEMO_MODE ? "the league's Zelle" : zelleInfo}</strong>
-                                </Typography>
-                            )}
-                            <QrTile blurred={DEMO_MODE} caption={selected.caption} value={selected.qr} />
-                            <Stack spacing={1.25} sx={{ width: '100%', mt: 1.5 }}>
-                                {selected.url && (
-                                    <Button
-                                        disabled={DEMO_MODE}
-                                        href={selected.url}
-                                        rel="noopener noreferrer"
-                                        size="large"
-                                        target="_blank"
-                                        variant="outlined"
-                                    >
-                                        Open {selected.name}
-                                    </Button>
-                                )}
-                                <Button
-                                    disabled={DEMO_MODE || reportPayment.isPending}
-                                    size="large"
-                                    variant="contained"
-                                    onClick={() => handleReport(selected.key)}
-                                >
-                                    I&apos;ve Paid via {selected.name}
-                                </Button>
-                            </Stack>
-                        </Box>
-                    </>
-                ) : (
-                    <Typography color="text.secondary" variant="body2">
-                        {methodsError
-                            ? "Couldn't load the payment options. Please try again."
-                            : 'Payment info not configured. Contact the admin.'}
-                    </Typography>
-                )}
-            </Box>
+            <PaymentOptions
+                amount={dues}
+                isReporting={reportPayment.isPending}
+                note="OPL Dues"
+                what="league dues"
+                onReport={handleReport}
+            />
         )
     }
 

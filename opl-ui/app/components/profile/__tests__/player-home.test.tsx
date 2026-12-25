@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals'
 import { MemoryRouter } from 'react-router'
 
-import type { Game, Match, Payment, PlayerScore, ScoreSubmissionResponse } from '~/lib'
+import type { Game, Match, MyBuyIn, Payment, PlayerScore, ScoreSubmissionResponse } from '~/lib'
 
 let matches: Match[]
 let payments: Payment[]
@@ -10,6 +10,10 @@ let scores: Partial<PlayerScore>[]
 let submission: ScoreSubmissionResponse | undefined
 let startDate: string | null
 const useMatchScoreSubmission = jest.fn((_matchId: number) => ({ data: submission }))
+
+let buyIn: MyBuyIn | null
+const useMyBuyIn = jest.fn(() => ({ data: buyIn }))
+const reportBuyIn = jest.fn(async (_payment: { sessionId: number; paymentMethod: string }) => {})
 
 const people = [
     { player_id: 1, first_name: 'Sam', last_name: 'Keller' },
@@ -20,6 +24,9 @@ const division = { division_id: 1, name: 'Pikes Peak' }
 
 jest.unstable_mockModule('~/components/matches', () => ({
     PaymentDialog: ({ opponentName }: { opponentName: string }) => <p>Paying for {opponentName}</p>,
+    PaymentOptions: ({ amount, onReport }: { amount: number; onReport: (method: string) => void }) => (
+        <button onClick={() => onReport('venmo')}>I've Paid ${amount}</button>
+    ),
 }))
 jest.unstable_mockModule('~/components/messages', () => ({
     MatchChatDialog: ({ matchId }: { matchId: number }) => <p>Chat for match {matchId}</p>,
@@ -31,8 +38,10 @@ jest.unstable_mockModule('~/lib/react-query', () => ({
     useMatchChats: () => ({ data: [{ match_id: 1, unread_count: 2 }] }),
     useMatches: () => ({ data: matches, isLoading: false }),
     useMatchScoreSubmission,
+    useMyBuyIn,
     usePlayerDivisions: () => ({ data: [division] }),
     usePlayerPayments: () => ({ data: payments, isLoading: false }),
+    useReportBuyIn: () => ({ mutateAsync: reportBuyIn, isPending: false }),
     useScores: () => ({ data: scores }),
     useSessions: () => ({ data: [createSession({ start_date: startDate, end_date: null })] }),
 }))
@@ -71,6 +80,9 @@ beforeEach(() => {
     games = []
     scores = []
     submission = undefined
+    buyIn = null
+    useMyBuyIn.mockClear()
+    reportBuyIn.mockClear()
     startDate = inWeeks(-5).slice(0, 10)
     useMatchScoreSubmission.mockClear()
 })
@@ -212,4 +224,55 @@ it('links to every match even when both lists are empty', () => {
     expect(screen.getByText("Matches show here after you've played them.")).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See all played matches' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See all upcoming matches' })).toBeInTheDocument()
+})
+
+describe('buying in', () => {
+    beforeEach(() => {
+        matches = []
+        buyIn = {
+            session_id: 4,
+            session_name: 'Winter 2027',
+            amount: 20,
+            status: 'unpaid',
+            payment_method: null,
+            due_date: '2027-02-08',
+        }
+    })
+
+    it('asks a new player to pay, and reports it', async () => {
+        renderHome()
+
+        const section = card('Pay $20 to join Winter 2027')
+
+        expect(section.getByText('Monday, February 8')).toBeInTheDocument()
+        await userEvent.click(section.getByRole('button', { name: 'Pay $20' }))
+        expect(screen.getByText(/what's left goes into the prize pool/)).toBeInTheDocument()
+        await userEvent.click(screen.getByRole('button', { name: "I've Paid $20" }))
+        expect(reportBuyIn).toHaveBeenCalledWith({ sessionId: 4, paymentMethod: 'venmo' })
+        expect(await screen.findByText(/^Payment reported/)).toBeInTheDocument()
+    })
+
+    it("doesn't mention the due date once it's past", () => {
+        buyIn = { ...buyIn!, due_date: null }
+        renderHome()
+        expect(card('Pay $20 to join Winter 2027').queryByText(/due by/)).not.toBeInTheDocument()
+    })
+
+    it("says when it's waiting for the admin, and when it's paid", () => {
+        buyIn = { ...buyIn!, status: 'player_pending', payment_method: 'cashapp' }
+
+        const { unmount } = renderHome()
+
+        expect(screen.getByText(/You sent your \$20 buy-in by Cash App/)).toBeInTheDocument()
+        unmount()
+        buyIn = { ...buyIn, status: 'confirmed' }
+        renderHome()
+        expect(screen.getByText(/you're in for Winter 2027/)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Pay/ })).not.toBeInTheDocument()
+    })
+
+    it("isn't shown to an admin viewing the player's page", () => {
+        renderHome(false)
+        expect(useMyBuyIn).not.toHaveBeenCalled()
+    })
 })

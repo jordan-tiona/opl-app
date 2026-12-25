@@ -13,6 +13,7 @@ import {
     useAllPlayers,
     useDivisions,
     useMatchesToSettle,
+    usePendingBuyIns,
     usePendingPayments,
     usePlayers,
     useSessions,
@@ -45,6 +46,7 @@ export const Dashboard: React.FC = () => {
     const { data: sessions } = useSessions({ active: true })
     const { data: matches } = useMatchesToSettle()
     const { data: payments } = usePendingPayments()
+    const { data: buyIns } = usePendingBuyIns()
     const week = getCurrentWeek(getCurrentSession(sessions ?? []))
 
     return (
@@ -59,7 +61,11 @@ export const Dashboard: React.FC = () => {
 
             <WaitingNav aria-label="Waiting on you">
                 <Waiting count={matches?.length} label="scores to settle" to="#scores" />
-                <Waiting count={payments?.length} label="payments to confirm" to="#payments" />
+                <Waiting
+                    count={payments && buyIns && payments.length + buyIns.length}
+                    label="payments to confirm"
+                    to="#payments"
+                />
             </WaitingNav>
 
             <Panels>
@@ -67,7 +73,7 @@ export const Dashboard: React.FC = () => {
                     <ScoresToSettle divisions={divisions} matches={matches} players={allPlayers} />
                 </ScoresArea>
                 <PaymentsArea>
-                    <PaymentsToConfirm payments={payments} players={allPlayers} />
+                    <PaymentsToConfirm buyIns={buyIns} payments={payments} players={allPlayers} />
                 </PaymentsArea>
                 <LeadersArea>
                     {sessions?.flatMap((session) =>

@@ -79,6 +79,8 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     const [race, setRace] = useState(3)
     const [preview, setPreview] = useState<Preview | null>(null)
     const [sendEmail, setSendEmail] = useState(true)
+    // New players who haven't paid to join
+    const [leftOut, setLeftOut] = useState<number[]>([])
     const settings: ScheduleInput = {
         session_id: sessionId,
         start_date: `${startDate}T00:00:00`,
@@ -86,10 +88,16 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
         race,
     }
 
-    const handlePreview = async () => {
+    const handlePreview = async (excluded = leftOut) => {
+        // Shown right away. It can't be saved before the preview for it is here.
+        setLeftOut(excluded)
+
         try {
-            setPreview(await previewRoundRobin.mutateAsync(settings))
+            setPreview(
+                await previewRoundRobin.mutateAsync({ ...settings, excluded_player_ids: excluded }),
+            )
         } catch (err) {
+            setLeftOut(leftOut)
             showSnackbar(err instanceof Error ? err.message : 'Failed to preview the schedule', 'error')
         }
     }
@@ -102,6 +110,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                 ...settings,
                 seed,
                 fingerprint,
+                excluded_player_ids: leftOut,
                 send_email: willEmail,
             })
 
@@ -128,12 +137,14 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                 <SchedulePreview
                     isBusy={previewRoundRobin.isPending || scheduleRoundRobin.isPending}
                     isSaving={scheduleRoundRobin.isPending}
+                    leftOut={leftOut}
                     preview={preview}
                     sendEmail={sendEmail}
                     onBack={() => setPreview(null)}
+                    onLeftOutChange={handlePreview}
                     onSave={() => handleSubmit(preview)}
                     onSendEmailChange={setSendEmail}
-                    onShuffle={handlePreview}
+                    onShuffle={() => handlePreview()}
                 />
             </SheetDialog>
         )
@@ -187,7 +198,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                 disabled={previewRoundRobin.isPending || !startDate}
                 size="large"
                 variant="contained"
-                onClick={handlePreview}
+                onClick={() => handlePreview()}
             >
                 {previewRoundRobin.isPending ? 'Loading...' : 'Preview Schedule'}
             </Button>

@@ -1,12 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 
-import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
+import type { Division, Match, MatchChat, MatchChatSummary, Player, PlayerBuyIn, Session } from '../app/lib'
 import { isAdminPath } from '../app/lib/access'
 import { recentMatches } from '../app/lib/division-matches'
 import { formatWeekRange } from '../app/lib/utils'
 import routes from '../app/routes'
 
-import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test } from './helpers'
+import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test, userForPlayer } from './helpers'
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 
@@ -984,6 +984,88 @@ test.describe('admin reviewing a match the rules voided', () => {
         await expect(record.getByText('0 active strikes', { exact: false })).toBeVisible()
         await page.goto(`/players/${p2.player_id}`)
         await expect(record.getByText(/1 active strike\b/)).toBeVisible()
+    })
+})
+
+test.describe('buying in', () => {
+    test.use(PHONE)
+
+    test('a new player pays to join, and the admin confirms it', async ({ page, request }) => {
+        const sessions = await apiGet<Session[]>(request, admin(), '/sessions/')
+        const { session_id, name } = sessions.find((s) => s.active)!
+        const buyIns = await apiGet<PlayerBuyIn[]>(
+            request,
+            admin(),
+            `/buy-ins/?session_id=${session_id}`,
+        )
+        const unpaid = buyIns.find((b) => b.status === 'unpaid')
+
+        if (!unpaid) {
+            throw new Error('The seed data has no player who still has to pay')
+        }
+
+        const { player_id, player_name } = unpaid
+
+        // The admin can leave them out of a new schedule
+        await signIn(page, admin())
+        await page.goto(`/sessions/${session_id}`)
+        await page.getByRole('button', { name: 'Schedule Round Robin' }).click()
+        await page.getByLabel('Start Date').fill('2030-01-07')
+        await page.getByRole('button', { name: 'Preview Schedule' }).click()
+
+        const list = page.getByRole('region', { name: 'Matches by week' })
+
+        await page.getByRole('combobox', { name: 'Division' }).click()
+        await page.getByRole('option').last().click()
+        await expect(list.getByText(player_name).first()).toBeVisible()
+        await page
+            .getByRole('group', { name: "1 player hasn't paid to join" })
+            .getByLabel(player_name)
+            .uncheck()
+        await expect(list.getByText(player_name)).toHaveCount(0)
+        await page.getByRole('button', { name: 'Back' }).last().click()
+        await page.getByRole('button', { name: 'Cancel' }).click()
+
+        await signIn(page, userForPlayer(player_id))
+        await page.goto('/account')
+        await page.getByLabel('Cash App').fill('$e2e-player')
+        await page.getByRole('button', { name: 'Save Changes' }).click()
+        await expect(page.getByText('Changes saved')).toBeVisible()
+        await page.goto('/profile')
+        await page
+            .getByRole('region', { name: `Pay $20 to join ${name}` })
+            .getByRole('button', { name: 'Pay $20' })
+            .click()
+
+        const dialog = page.getByRole('dialog', { name: 'Pay Your Buy-In' })
+
+        await expect(dialog.getByRole('link', { name: 'Open Cash App' })).toHaveAttribute(
+            'href',
+            /\/20$/,
+        )
+        await dialog.getByRole('button', { name: "I've Paid via Cash App" }).click()
+        await expect(dialog).toBeHidden()
+        await expect(page.getByText(/You sent your \$20 buy-in by Cash App/)).toBeVisible()
+
+        await signIn(page, admin())
+        await page.goto('/dashboard')
+
+        const row = page.getByRole('listitem').filter({ hasText: `Buy-in for ${name}` })
+
+        await expect(row).toContainText(`${player_name} sent $20 by Cash App`)
+        await expect(row).toContainText('From $e2e-player')
+        await row.getByRole('button', { name: 'Confirm' }).click()
+        await expect(row).toHaveCount(0)
+        await page.goto(`/sessions/${session_id}?tab=buy-ins`)
+        await expect(
+            page.getByText(`${buyIns.length} of ${buyIns.length} new players have paid`),
+        ).toBeVisible()
+
+        // They have matches, so their home page is back to normal
+        await signIn(page, userForPlayer(player_id))
+        await page.goto('/profile')
+        await expect(page.getByRole('region', { name: 'Your season' })).toBeVisible()
+        await expect(page.getByText(/buy-in/)).toHaveCount(0)
     })
 })
 

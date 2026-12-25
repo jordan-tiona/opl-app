@@ -1,7 +1,7 @@
 import { Box, Button, Typography } from '@mui/material'
 
 import { CheckIcon } from '~/components/icons'
-import { formatPaymentMethod, type Match, type Player, useAuth, useSnackbar } from '~/lib'
+import { formatPaymentMethod, type Match, paymentNameOf, type Player, useAuth, useSnackbar } from '~/lib'
 import { useConfirmPayment, useMatchPayments } from '~/lib/react-query'
 
 interface PaymentStatusProps {
@@ -46,10 +46,16 @@ export const PaymentStatus: React.FC<PaymentStatusProps> = ({ match, players }) 
             )
         }
 
+        const from = paymentNameOf(
+            players.find((p) => p.player_id === playerId),
+            payment.payment_method,
+        )
+
         return (
             <>
                 <Typography color="text.secondary">
                     Sent by {formatPaymentMethod(payment.payment_method)}
+                    {from && ` from ${from}`}
                 </Typography>
                 <Button
                     disabled={confirmPayment.isPending}

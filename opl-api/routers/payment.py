@@ -1,5 +1,6 @@
 import os
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -14,7 +15,8 @@ router = APIRouter(prefix="/payments")
 
 
 class PaymentReport(BaseModel):
-    payment_method: str  # "cashapp" | "venmo" | "zelle"
+    # Not "buy_in", which only a buy-in's own dues have
+    payment_method: Literal["cashapp", "venmo", "zelle"]
 
 
 class PaymentMethods(BaseModel):

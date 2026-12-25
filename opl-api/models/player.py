@@ -12,4 +12,8 @@ class Player(SQLModel, table=True):
     email: str
     email_notifications: bool = Field(default=True)
     match_reminders: bool = Field(default=True)
+    # The names on their payment accounts, so the admin can tell whose payment is whose
+    cashapp_name: str = Field(default="")
+    venmo_name: str = Field(default="")
+    zelle_name: str = Field(default="")
     deleted: bool = Field(default=False)
