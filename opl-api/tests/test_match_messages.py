@@ -316,8 +316,12 @@ def test_flexible_match_reminder(league, outbox):
     assert 'this week' in emails['alice@example.com']
     assert 'today' not in emails['alice@example.com']
     assert '19:00' not in emails['alice@example.com']
-    assert 'Bob Test (600) | Weight: <strong>8:7</strong>' in emails['alice@example.com']
-    assert 'Alice Test (700) | Weight: <strong>7:8</strong>' in emails['bob@example.com']
+    for name, texts in (
+        ('alice', ('Bob Test', 'Rating 600', '>8</span>:<span', '>7</span></div>')),
+        ('bob', ('Alice Test', 'Rating 700', '>7</span>:<span', '>8</span></div>')),
+    ):
+        for text in texts:
+            assert text in emails[f'{name}@example.com']
 
     league.session.expire_all()
     assert league.session.get(Match, match.match_id).reminder_sent is True

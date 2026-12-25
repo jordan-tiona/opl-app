@@ -80,6 +80,10 @@ export const useCreatePlayer = (): UseMutationResult<
     })
 }
 
+/** Emails a player how to sign in and how the league works. */
+export const useWelcomePlayer = (): UseMutationResult<{ message: string }, Error, number> =>
+    useMutation({ mutationFn: (id: number) => api.players.welcome(id) })
+
 export const usePlayerDivisions = (playerId: number, active?: boolean): UseQueryResult<Division[]> => {
     return useQuery({
         queryKey: queryKeys.playerDivisions(playerId),

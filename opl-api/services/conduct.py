@@ -134,7 +134,7 @@ def _warn(session: Session, player: Player, strike: Strike, outbox: Outbox) -> N
     )
     post_message(session, subject, body, [player.player_id])
     outbox.email_player(
-        player, f'{subject} - CSOPL', body + f'\n\n[Open the app]({UI_URL})\n\n— CSOPL'
+        player, f'{subject} - CSOPL', body + f'\n\n[Open the App]({UI_URL})\n\n— CSOPL'
     )
 
 

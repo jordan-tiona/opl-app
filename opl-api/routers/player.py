@@ -1,4 +1,6 @@
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, func, select
 
@@ -6,8 +8,11 @@ from models import Player, PlayerRecord, User
 from services.auth import get_current_user, require_admin
 from services.conduct import leave_league, player_record
 from services.database import get_session
+from services.email_service import player_emails_enabled, send_welcome
 from services.plain_text import looks_like_a_link
 from services.scoring import refresh_upcoming_matches
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/players"
@@ -99,6 +104,28 @@ def create_player(player: Player, session: Session = Depends(get_session), _admi
     session.commit()
     session.refresh(player)
     return player
+
+
+@router.post("/{player_id}/welcome/")
+async def welcome_player(
+    player_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """Email a player how to sign in and how the league works."""
+    player = session.get(Player, player_id)
+    if not player or player.deleted:
+        raise HTTPException(status_code=404, detail="Player not found")
+    if not player.email:
+        raise HTTPException(status_code=400, detail="This player has no email address")
+    if not player_emails_enabled():
+        raise HTTPException(status_code=503, detail="Emails aren't set up here")
+    try:
+        await send_welcome(player.email, player.first_name)
+    except Exception:
+        logger.exception("Welcome email failed for player %s", player_id)
+        raise HTTPException(status_code=502, detail="The mail server didn't accept it") from None
+    return {"message": "The welcome email was sent."}
 
 
 @router.get("/{player_id}/record/", response_model=PlayerRecord)

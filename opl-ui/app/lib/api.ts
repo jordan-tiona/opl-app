@@ -112,6 +112,10 @@ export const api = {
                 body: JSON.stringify(data),
             }),
 
+        /** Emails a player how to sign in and how the league works. Admins only. */
+        welcome: (id: number): Promise<{ message: string }> =>
+            fetchJson(`${API_BASE}/players/${id}/welcome/`, { method: 'POST' }),
+
         update: (id: number, data: Partial<Player>): Promise<Player> =>
             fetchJson(`${API_BASE}/players/${id}/`, {
                 method: 'PUT',

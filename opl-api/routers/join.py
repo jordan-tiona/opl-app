@@ -40,9 +40,7 @@ async def submit_join_request(data: JoinRequest):
     if not await verify_recaptcha(data.recaptcha_token):
         raise HTTPException(status_code=400, detail="reCAPTCHA verification failed")
 
-    body = f"""# New CSOPL Join Request
-
-- **Name:** {plain(data.name)}
+    body = f"""- **Name:** {plain(data.name)}
 - **Google Email:** {plain(data.email)}
 - **Phone:** {plain(data.phone)}
 """

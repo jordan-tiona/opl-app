@@ -1,11 +1,14 @@
 import os
+from datetime import date, datetime
 from html import escape
 
 import markdown
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
+from services.email_layout import MUTED, UI_URL, match_card, render_email
 from services.email_preferences import EmailKind, create_token
 from services.plain_text import break_links, plain, split_links
+from services.scoring import LEAGUE_TZ
 
 conf = ConnectionConfig(
     MAIL_USERNAME=os.environ.get('CSOPL_SMTP_USER', 'noreply@csopl.com'),
@@ -21,9 +24,11 @@ conf = ConnectionConfig(
 
 fm = FastMail(conf)
 
+# The noreply address the emails come from isn't read, so answers to a welcome go here.
+SUPPORT_EMAIL = 'support@csopl.com'
 
-# Where the links in emails point.
-UI_URL = os.environ.get('UI_URL', 'https://www.csopl.com').rstrip('/')
+# Welcome emails say when the next session starts, until it has.
+NEXT_SESSION_START = date(2027, 2, 15)
 
 
 def player_emails_enabled() -> bool:
@@ -37,15 +42,22 @@ async def send_email(to: list[str], subject: str, body: str) -> None:
     await send_html_email(to, subject, markdown.markdown(body))
 
 
-async def send_html_email(to: list[str], subject: str, html: str) -> None:
-    """Send each address its own copy, so recipients never see each other's addresses."""
+async def send_html_email(
+    to: list[str], subject: str, html: str, footer: str = '', reply_to: str | None = None
+) -> None:
+    """Send each address its own copy, so recipients never see each other's addresses.
+
+    The subject, without the league's name at the end, is also the heading inside the email.
+    """
+    body = render_email(subject.removesuffix(' - CSOPL'), html, footer)
     error = None
     for address in to:
         message = MessageSchema(
             subject=subject,
             recipients=[address],
-            body=html,
+            body=body,
             subtype=MessageType.html,
+            reply_to=[reply_to] if reply_to else [],
         )
         try:
             await fm.send_message(message)
@@ -60,10 +72,52 @@ async def send_player_email(
 ) -> None:
     """Email a player, with a link to stop that kind of email."""
     url = f'{UI_URL}/unsubscribe?token={create_token(player_id, kind)}'
-    footer = f"""
-<p style="margin-top: 24px; color: #777; font-size: 12px">You're receiving this email because
-{reason}. <a href="{url}" style="color: #777">Click here to stop receiving these.</a></p>"""
-    await send_html_email([player_email], subject, html + footer)
+    footer = f"""<div style="margin: 0 0 12px">You're receiving this email because {reason}.
+<a style="color: {MUTED}" href="{url}">Click here to stop receiving these.</a></div>"""
+    await send_html_email([player_email], subject, html, footer)
+
+
+async def send_welcome(player_email: str, player_name: str) -> None:
+    """Tell a new player how to sign in and how the league works."""
+    start = NEXT_SESSION_START
+    starts = (
+        f'The session starts {start:%A, %B} {start.day}. '
+        if datetime.now(LEAGUE_TZ).date() < start
+        else ''
+    )
+    body = f"""Hi {plain(player_name)},
+
+Thanks for joining the Colorado Springs One-Pocket League! Your account is ready.
+
+### Get set up
+
+1. Go to [csopl.com]({UI_URL}) and tap **Player Sign In**.
+2. Choose the Google account you signed up with.
+3. Read and agree to the league rules.
+
+[Go to CSOPL]({UI_URL})
+
+### How it works
+
+- You'll have one match a week, a race to three. Weeks run Monday through Sunday, and you and your \
+opponent pick the day, time and place.
+- Message your opponent in the app to set it up. The chat opens the week before your match.
+- Keep score in the app while you play. One of you sends the score, and the other accepts it.
+- Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Nearly all of it goes \
+into the prize pool.
+
+{starts}Your matches will show up in the app once the schedule is set.
+
+There's a guide on [how to use the app]({UI_URL}/help), and the rules and weights are on \
+[About CSOPL]({UI_URL}/about).
+
+Questions? Reply to this email or text me at (719) 822-1937.
+
+See you at the table,<br>Jordan
+"""
+    await send_html_email(
+        [player_email], 'Welcome to CSOPL', markdown.markdown(body), reply_to=SUPPORT_EMAIL
+    )
 
 
 async def send_announcement(recipients: list[tuple[str, int]], subject: str, body: str) -> None:
@@ -91,20 +145,19 @@ async def send_match_reminder(
     player_name: str,
     opponent_name: str,
     opponent_rating: int,
-    weight: str,
+    weight: int,
+    opponent_weight: int,
     when: str,
     match_id: int,
 ) -> None:
     """Tell a player who they play, the opponent's rating and the weight of the match."""
-    body = f"""# Match Reminder
-
-Hi {plain(player_name)},
+    body = f"""Hi {plain(player_name)},
 
 You have a match {when}:
 
-vs. {plain(opponent_name)} ({opponent_rating}) | Weight: **{weight}**
+{match_card(plain(opponent_name), opponent_rating, weight, opponent_weight)}
 
-[Message your opponent]({UI_URL}/messages?match={match_id})
+[Message Your Opponent]({UI_URL}/messages?match={match_id})
 
 Good luck!
 
@@ -156,7 +209,7 @@ the match is voided and you both get a strike."""
 
 {news}
 
-[Check the scores]({UI_URL}/score/{match_id})
+[Check the Scores]({UI_URL}/score/{match_id})
 
 — CSOPL
 """
@@ -187,7 +240,7 @@ async def send_chat_notification(
 
     # Built as HTML, not markdown, so nothing a player types can become a link or image.
     quotes = ''.join(
-        '<blockquote style="margin: 8px 0; padding-left: 12px; border-left: 3px solid #ccc">'
+        '<blockquote>'
         + ''.join(
             hidden_link if i % 2 else escape(break_links(part)).replace('\n', '<br>')
             for i, part in enumerate(split_links(text))
@@ -198,7 +251,7 @@ async def send_chat_notification(
     html = f"""<p>Hi {escape(break_links(player_name))},</p>
 <p>{escape(break_links(sender_name))} sent you a message about your match the week of {week}:</p>
 {quotes}
-<p><a href="{chat_url}">Read and reply</a></p>
+<p><a href="{chat_url}">Read and Reply</a></p>
 <p>Please reply on the site, not to this email.</p>
 <p>— CSOPL</p>"""
     await send_player_email(

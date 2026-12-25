@@ -47,8 +47,7 @@ async def submit_contact(
     player = session.get(Player, user.player_id) if user.player_id else None
     name = f"{player.first_name} {player.last_name}" if player else user.name or "Unknown"
     # Built as HTML, not markdown, so nothing in the message can become a link or image.
-    html = f"""<h1>New Contact Form Submission</h1>
-<p><strong>From:</strong> {escape(name)} ({escape(user.email)})<br>
+    html = f"""<p><strong>From:</strong> {escape(name)} ({escape(user.email)})<br>
 <strong>Reason:</strong> {escape(data.reason)}</p>
 <p>{escape(data.message.strip()).replace(chr(10), '<br>')}</p>"""
     await send_html_email(["support@csopl.com"], f"Contact Form - {data.reason}", html)
