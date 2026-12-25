@@ -117,6 +117,8 @@ export interface ScheduleInput {
     /** From a preview, to schedule exactly what it showed */
     seed?: number
     fingerprint?: string
+    /** Email each player their matches */
+    send_email?: boolean
 }
 
 export type PreviewMatch = Pick<
@@ -129,6 +131,8 @@ export interface SchedulePreview {
     matches: PreviewMatch[]
     /** How many unplayed matches it would replace */
     replaced: number
+    /** How many players could be emailed their matches */
+    emails: number
     seed: number
     fingerprint: string
 }

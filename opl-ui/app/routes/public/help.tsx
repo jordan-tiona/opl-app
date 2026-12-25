@@ -217,8 +217,8 @@ export const HelpPage: React.FC = () => {
                             <strong>Match reminders:</strong> your upcoming match.
                         </>,
                         <>
-                            <strong>Email notifications:</strong> unread messages from your
-                            opponent, scores that don't match, and league announcements.
+                            <strong>Email notifications:</strong> your session schedule, unread
+                            messages from your opponent, scores that don't match, and league announcements.
                         </>,
                     ]}
                 />
@@ -229,7 +229,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="Email settings"
-                    height={636}
+                    height={642}
                     src="email-settings"
                     width={780}
                 />

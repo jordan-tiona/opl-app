@@ -80,6 +80,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     const [weeks, setWeeks] = useState(() => getSuggestedWeeks(sessionStart, sessionEnd))
     const [race, setRace] = useState(3)
     const [preview, setPreview] = useState<Preview | null>(null)
+    const [sendEmail, setSendEmail] = useState(true)
     const settings: ScheduleInput = {
         session_id: sessionId,
         start_date: `${startDate}T00:00:00`,
@@ -95,17 +96,23 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
         }
     }
 
-    const handleSubmit = async ({ seed, fingerprint }: Preview) => {
+    const handleSubmit = async ({ seed, fingerprint, emails }: Preview) => {
+        const willEmail = sendEmail && emails > 0
+
         try {
             const scheduledMatches = await scheduleRoundRobin.mutateAsync({
                 ...settings,
                 seed,
                 fingerprint,
+                send_email: willEmail,
             })
 
             const total = scheduledMatches.filter((m) => !m.is_bye).length
 
-            showSnackbar(`Successfully scheduled ${total} matches`, 'success')
+            showSnackbar(
+                `Successfully scheduled ${total} matches${willEmail ? '. The emails are on their way.' : ''}`,
+                'success',
+            )
             onClose()
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to schedule round robin', 'error')
@@ -126,8 +133,10 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                     isSaving={scheduleRoundRobin.isPending}
                     players={players}
                     preview={preview}
+                    sendEmail={sendEmail}
                     onBack={() => setPreview(null)}
                     onSave={() => handleSubmit(preview)}
+                    onSendEmailChange={setSendEmail}
                     onShuffle={handlePreview}
                 />
             </SheetDialog>

@@ -19,6 +19,7 @@ from services.email_service import player_emails_enabled, send_score_mismatch
 from services.conduct import Outbox, bye_if_out, give_strike, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.plain_text import plain
+from services.schedule_emails import get_recipients, send_schedules, write_schedules
 from services.scoring import (
     get_started_matches,
     is_match_week,
@@ -58,6 +59,8 @@ class ScheduleInput(SQLModel):
     # From a preview: the seed draws the same matchups again, and the fingerprint makes sure of it
     seed: int | None = None
     fingerprint: str | None = None
+    # Email each player their matches. A preview ignores it.
+    send_email: bool = False
 
 
 class PreviewMatch(SQLModel):
@@ -73,6 +76,8 @@ class SchedulePreview(SQLModel):
     matches: list[PreviewMatch]
     # How many unplayed matches it would replace
     replaced: int
+    # How many players could be emailed their matches
+    emails: int
     seed: int
     fingerprint: str
 
@@ -328,6 +333,7 @@ def preview_round_robin(
     return SchedulePreview(
         matches=[m.model_dump() for m in plan.new],
         replaced=len(plan.replaced),
+        emails=len(get_recipients(session, plan.new)),
         seed=seed,
         fingerprint=plan.fingerprint(),
     )
@@ -336,9 +342,12 @@ def preview_round_robin(
 @router.post("/schedule-round-robin/", response_model=list[Match])
 def schedule_round_robin(
     body: ScheduleInput,
+    background_tasks: BackgroundTasks,
     session: Session = Depends(get_session),
     _admin: User = Depends(require_admin),
 ):
+    from models import Session as SessionModel
+
     seed = random.randrange(2**31) if body.seed is None else body.seed
     plan = _plan_schedule(session, body, seed)
     if body.fingerprint is not None and body.fingerprint != plan.fingerprint():
@@ -359,6 +368,10 @@ def schedule_round_robin(
 
     session.add_all([*plan.voided_byes, *plan.replaced, *plan.forfeited_byes, *plan.new])
     session.commit()
+    if body.send_email:
+        league_session = session.get(SessionModel, body.session_id)
+        emails = write_schedules(session, league_session, plan.new, plan.replaced)
+        background_tasks.add_task(send_schedules, emails)
     for match in plan.new:
         session.refresh(match)
     return plan.new

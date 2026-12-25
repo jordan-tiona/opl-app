@@ -1,4 +1,14 @@
-import { Alert, Box, Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import {
+    Alert,
+    Box,
+    Button,
+    FormControlLabel,
+    MenuItem,
+    Stack,
+    Switch,
+    TextField,
+    Typography,
+} from '@mui/material'
 import { useMemo, useState } from 'react'
 
 import {
@@ -46,6 +56,9 @@ interface SchedulePreviewProps {
     /** While it's being saved or shuffled */
     isBusy: boolean
     isSaving: boolean
+    /** Whether to email the players when it's saved */
+    sendEmail: boolean
+    onSendEmailChange: (sendEmail: boolean) => void
     onBack: () => void
     onShuffle: () => void
     onSave: () => void
@@ -53,11 +66,13 @@ interface SchedulePreviewProps {
 
 /** Every match a new schedule would have, to look over before it's saved. */
 export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
-    preview: { matches, replaced },
+    preview: { matches, replaced, emails },
     divisions,
     players,
     isBusy,
     isSaving,
+    sendEmail,
+    onSendEmailChange,
     onBack,
     onShuffle,
     onSave,
@@ -110,7 +125,7 @@ export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
                 spacing={2}
                 // Scrolls by itself, so the buttons stay in view
                 sx={{
-                    maxHeight: { xs: '34dvh', md: '42dvh' },
+                    maxHeight: { xs: '30dvh', md: '40dvh' },
                     overflowY: 'auto',
                     p: 2,
                     border: 1,
@@ -144,6 +159,20 @@ export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
                     </div>
                 ))}
             </Stack>
+            <FormControlLabel
+                control={
+                    <Switch
+                        checked={sendEmail && emails > 0}
+                        disabled={isBusy || emails === 0}
+                        onChange={(_, checked) => onSendEmailChange(checked)}
+                    />
+                }
+                label={
+                    emails === 0
+                        ? 'No players to email'
+                        : `Email ${emails} ${emails === 1 ? 'player' : 'players'} their schedule`
+                }
+            />
             <Button disabled={isBusy} size="large" variant="contained" onClick={onSave}>
                 {isSaving ? 'Scheduling...' : `Schedule ${total} ${total === 1 ? 'Match' : 'Matches'}`}
             </Button>

@@ -10,7 +10,7 @@ import type { Route } from './+types/unsubscribe'
 export const meta: Route.MetaFunction = () => pageMeta('Email Settings - CSOPL')
 
 const DESCRIPTIONS: Record<EmailPreference['kind'], string> = {
-    notifications: 'emails about match chats, scores and league announcements',
+    notifications: 'emails about your schedule, match chats, scores and league announcements',
     reminders: 'match reminder emails',
 }
 

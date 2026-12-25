@@ -95,6 +95,34 @@ def match_card(opponent: str, rating: int, weight: int, opponent_weight: int) ->
     )
 
 
+def schedule_table(rows: list[tuple[int, str, str | None]]) -> str:
+    """A player's matches: the week, its dates and the opponent, or None for a bye.
+
+    The dates and the opponent are HTML.
+    """
+    cells = []
+    for i, (week, dates, opponent) in enumerate(rows):
+        line = f'border-top: 1px solid {BORDER}; ' if i else ''
+        who = (
+            f'<td align="right" style="{line}padding: 10px 16px; color: {MUTED}">Bye</td>'
+            if opponent is None
+            else f'<td align="right" style="{line}padding: 10px 16px; color: {TEXT}; '
+            f'font-weight: 700">{opponent}</td>'
+        )
+        cells.append(
+            f'<tr><td style="{line}padding: 10px 0 10px 16px; white-space: nowrap">'
+            f'<div style="color: {TEXT}; line-height: 1.3">Week {week}</div>'
+            f'<div style="color: {MUTED}; font-size: 14px; line-height: 1.4">{dates}</div></td>'
+            f'{who}</tr>'
+        )
+    return (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        f'bgcolor="{RAISED}" style="margin: 0 0 16px; background-color: {RAISED}; '
+        f'border: 1px solid {BORDER}; border-radius: 14px; font-size: 16px">'
+        f'{"".join(cells)}</table>'
+    )
+
+
 def render_email(title: str, content: str, footer: str = '') -> str:
     """A whole email. title is plain text, content and footer are HTML."""
     content = _ACTION.sub(_button, content)

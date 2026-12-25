@@ -53,6 +53,7 @@ const preview: SchedulePreview = {
         match('2027-02-22', 1, null),
     ],
     replaced: 0,
+    emails: 3,
     seed: 11,
     fingerprint: 'abc',
 }
@@ -127,7 +128,39 @@ describe('ScheduleRoundRobinDialog', () => {
             session_id: 3,
             seed: 11,
             fingerprint: 'abc',
+            send_email: true,
         })
+        expect(screen.getByText(/The emails are on their way/)).toBeInTheDocument()
+    })
+
+    it('can leave out the emails, and remembers that', async () => {
+        await userEvent.click(await open())
+        await userEvent.click(
+            await screen.findByRole('switch', { name: 'Email 3 players their schedule' }),
+        )
+        await click('Back')
+        await click('Preview Schedule')
+        expect(
+            await screen.findByRole('switch', { name: 'Email 3 players their schedule' }),
+        ).not.toBeChecked()
+
+        await click('Schedule 2 Matches')
+        await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
+        expect(scheduleRoundRobin.mock.calls[0][0].send_email).toBe(false)
+        expect(await screen.findByText('Successfully scheduled 0 matches')).toBeInTheDocument()
+    })
+
+    it('has nothing to send when no one can be emailed', async () => {
+        previewRoundRobin.mockResolvedValue({ ...preview, emails: 0 })
+        await userEvent.click(await open())
+
+        const toggle = await screen.findByRole('switch', { name: 'No players to email' })
+
+        expect(toggle).toBeDisabled()
+        expect(toggle).not.toBeChecked()
+        await click('Schedule 2 Matches')
+        await waitFor(() => expect(scheduleRoundRobin).toHaveBeenCalled())
+        expect(scheduleRoundRobin.mock.calls[0][0].send_email).toBe(false)
     })
 
     it('schedules the last one shown after shuffling', async () => {
