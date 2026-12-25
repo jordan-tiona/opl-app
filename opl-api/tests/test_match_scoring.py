@@ -112,10 +112,31 @@ def test_uses_the_race_set_on_the_match(league):
     assert league.admin_score(match, games(*[(alice, bob, 1)] * 5)).status_code == 200
 
 
+@pytest.mark.parametrize('scored_by', ['admin', 'players'])
+def test_ratings_use_the_losers_weight_in_the_match(league, scored_by):
+    alice, bob = league.player('Alice', rating=820), league.player('Bob', rating=600)
+    match = league.match(alice, bob)
+    assert (match.player1_weight, match.player2_weight) == (10, 6)
+    result = games((alice, bob, 3), (bob, alice, 5), (alice, bob, 6), (alice, bob, 1))
+
+    if scored_by == 'admin':
+        league.admin_score(match, result)
+    else:
+        for player in (alice, bob):
+            assert league.submit(match, player, result).status_code == 200
+
+    rows = league.session.exec(select(Game).order_by(Game.game_id)).all()
+    # Without the 23, 21, 20 and 19 for how new they are: 3 of 6, 5 of 10, 6 of 6 and 1 of 6
+    base = [23, 21, 20, 19]
+    assert [g.winner_rating_change - b for g, b in zip(rows, base, strict=True)] == [4, 4, 8, 1]
+    assert [-g.loser_rating_change - b for g, b in zip(rows, base, strict=True)] == [4, 4, 8, 1]
+
+
 def test_rescore_replays_later_matches(league):
     """Rescoring must leave ratings as if the right score was entered first."""
     alice, bob, cara = (league.player(n) for n in ('Alice', 'Bob', 'Cara'))
-    first, second = league.match(alice, bob), league.match(alice, cara)
+    first = league.match(alice, bob, player1_weight=9, player2_weight=6)
+    second = league.match(alice, cara, player1_weight=5, player2_weight=11)
 
     league.admin_score(first, games(*[(bob, alice, 4)] * 3))
     for game in league.session.exec(select(Game)).all():
@@ -132,9 +153,10 @@ def test_rescore_replays_later_matches(league):
     assert response.json()['winner_id'] == alice.player_id
 
     expected = {p.player_id: [600, 0] for p in (alice, bob, cara)}
-    for winner, loser, balls in corrected + later:
+    weights = [{'Alice': 9, 'Bob': 6}] * len(corrected) + [{'Alice': 5, 'Cara': 11}] * len(later)
+    for (winner, loser, balls), weight in zip(corrected + later, weights, strict=True):
         w, l = expected[winner.player_id], expected[loser.player_id]  # noqa: E741
-        up, down = calculate_rating_change(w[1], l[1], balls)
+        up, down = calculate_rating_change(w[1], l[1], balls, weight[loser.first_name])
         w[0], l[0] = w[0] + up, l[0] + down
         w[1], l[1] = w[1] + 1, l[1] + 1
     actual = {p.player_id: [p.rating, p.games_played] for p in (alice, bob, cara)}

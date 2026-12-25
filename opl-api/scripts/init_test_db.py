@@ -33,7 +33,7 @@ from services.database import engine
 from services.conduct import Outbox
 from services.disputes import settle_mismatch
 from services.scoring import refresh_upcoming_matches, set_match_weights
-from utils import calculate_rating_change, get_match_weight
+from utils import calculate_rating_change, get_match_weight, get_player_weight
 
 TEST_DATA = json.loads((Path(__file__).parent / "test_data.json").read_text())
 
@@ -174,7 +174,10 @@ def complete_match(session: Session, match: Match, p1: Player, p2: Player, games
     for i, game in enumerate(games):
         winner, loser = players[game["winner_id"]], players[game["loser_id"]]
         winner_change, loser_change = calculate_rating_change(
-            winner.games_played, loser.games_played, game["balls_remaining"]
+            winner.games_played,
+            loser.games_played,
+            game["balls_remaining"],
+            get_player_weight(match, loser.player_id),
         )
         session.add(Game(
             match_id=match.match_id,

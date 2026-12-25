@@ -125,7 +125,20 @@ def schedule_round_robin(players: list[Player], start_date: datetime, session_id
 
     return matches
 
-def calculate_rating_change(winner_robustness: int, loser_robustness: int, balls_remaining: int) -> tuple[int, int]:
-    winner_change = floor(23 * (0.943 ** winner_robustness)) + balls_remaining
-    loser_change = -(floor(23 * (0.943 ** loser_robustness)) + balls_remaining)
+def get_player_weight(match: Match, player_id: int) -> int:
+    """The balls this player needs to win a game of the match."""
+    return match.player1_weight if player_id == match.player1_id else match.player2_weight
+
+
+def calculate_rating_change(
+    winner_robustness: int, loser_robustness: int, balls_remaining: int, loser_weight: int
+) -> tuple[int, int]:
+    """How one game changes the winner's and the loser's ratings.
+
+    Each side moves more in their first games. The bonus is how far from out the loser was, as a
+    share of their weight: a loser who didn't pocket a ball is worth 8 at any weight.
+    """
+    bonus = round(balls_remaining * 8 / loser_weight)
+    winner_change = floor(23 * (0.943 ** winner_robustness)) + bonus
+    loser_change = -(floor(23 * (0.943 ** loser_robustness)) + bonus)
     return (winner_change, loser_change)
