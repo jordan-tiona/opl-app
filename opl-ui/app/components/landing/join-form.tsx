@@ -1,9 +1,7 @@
 import {
-    Box,
     Button,
     FormControl,
     FormHelperText,
-    FormLabel,
     GlobalStyles,
     Link,
     OutlinedInput,
@@ -15,6 +13,8 @@ import { Link as RouterLink } from 'react-router'
 
 import { CheckCircleIcon } from '~/components/icons'
 import { api, DEMO_MODE, env, formatPhoneInput, useOnScreen, useSnackbar } from '~/lib'
+
+import { FieldLabel, Form, Notice } from './join-form.styles'
 
 type ExecuteRecaptcha = ReturnType<typeof useGoogleReCaptcha>['executeRecaptcha']
 
@@ -126,36 +126,21 @@ export const JoinForm: React.FC = () => {
 
     if (submitted) {
         return (
-            <Box
+            <Notice
                 ref={(el: HTMLElement | null) => el?.focus()}
                 role="status"
-                sx={{
-                    display: 'flex',
-                    gap: 1.5,
-                    maxWidth: 520,
-                    p: 2.25,
-                    borderRadius: 4,
-                    bgcolor: 'background.raised',
-                    outline: 'none',
-                }}
                 tabIndex={-1}
             >
                 <CheckCircleIcon color="success" />
                 <Typography fontWeight={600}>
                     Thanks for signing up! We&apos;ll be in touch soon.
                 </Typography>
-            </Box>
+            </Notice>
         )
     }
 
     return (
-        <Box
-            noValidate
-            component="form"
-            ref={formRef}
-            sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, maxWidth: 520 }}
-            onSubmit={handleSubmit}
-        >
+        <Form noValidate ref={formRef} onSubmit={handleSubmit}>
             {loadRecaptcha && (
                 <GoogleReCaptchaProvider reCaptchaKey={env.VITE_RECAPTCHA_SITE_KEY!}>
                     {/* Google allows this as long as the form says what the badge would */}
@@ -169,12 +154,7 @@ export const JoinForm: React.FC = () => {
 
                 return (
                     <FormControl error={isInvalid} key={name}>
-                        <FormLabel
-                            htmlFor={`join-${name}`}
-                            sx={{ mb: 0.75, fontWeight: 600, '&, &.Mui-focused': { color: 'text.primary' } }}
-                        >
-                            {label}
-                        </FormLabel>
+                        <FieldLabel htmlFor={`join-${name}`}>{label}</FieldLabel>
                         <OutlinedInput
                             autoComplete={autoComplete}
                             id={`join-${name}`}
@@ -217,6 +197,6 @@ export const JoinForm: React.FC = () => {
                     <Link href="https://policies.google.com/terms">Terms of Service</Link> apply.
                 </Typography>
             )}
-        </Box>
+        </Form>
     )
 }

@@ -1,6 +1,5 @@
 import {
     Alert,
-    alpha,
     Button,
     Card,
     Stack,
@@ -24,6 +23,8 @@ import {
     type Match,
     type ScoreSubmissionResponse,
 } from '~/lib'
+
+import { RuleList, SentGameRow } from './sent-score.styles'
 
 interface SentScoreProps {
     match: Match
@@ -66,20 +67,11 @@ const SentGames: React.FC<Pick<SentScoreProps, 'submission' | 'playerId' | 'weig
                 </TableHead>
                 <TableBody>
                     {Array.from({ length: Math.max(mine.length, theirs?.length ?? 0) }, (_, i) => (
-                        <TableRow
-                            key={i}
-                            sx={{
-                                '& td': { fontWeight: different.includes(i) ? 700 : undefined },
-                                bgcolor: different.includes(i)
-                                    ? (t) => alpha(t.palette.warning.main, 0.2)
-                                    : undefined,
-                                '&:last-child td': { borderBottom: 0 },
-                            }}
-                        >
+                        <SentGameRow different={different.includes(i)} key={i}>
                             <TableCell>{i + 1}</TableCell>
                             <TableCell>{describe(mine[i])}</TableCell>
                             {theirs && <TableCell>{describe(theirs[i])}</TableCell>}
-                        </TableRow>
+                        </SentGameRow>
                     ))}
                 </TableBody>
             </Table>
@@ -163,13 +155,13 @@ export const SentScore: React.FC<SentScoreProps> = ({
                             ? `If it's not sorted out in ${hoursLeft}h:`
                             : "It's being settled by the rules:"}
                     </Typography>
-                    <Stack component="ul" spacing={0.5} sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
+                    <RuleList>
                         {DISPUTE_RULES.map((rule) => (
                             <Typography component="li" key={rule} variant="body2">
                                 {rule}
                             </Typography>
                         ))}
-                    </Stack>
+                    </RuleList>
                 </Alert>
                 {games}
                 <Button size="hero" startIcon={<EditIcon />} variant="contained" onClick={onChange}>

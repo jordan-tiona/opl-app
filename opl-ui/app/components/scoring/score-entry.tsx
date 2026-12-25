@@ -1,4 +1,4 @@
-import { Box, Button, type ButtonProps, Stack, Typography } from '@mui/material'
+import { Box, Button, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
 
 import { srOnly } from '~/components/common'
@@ -23,21 +23,10 @@ import {
 
 import { FinalScore, GameList } from './game-list'
 import { ScoreDialog } from './score-dialog'
+import { BarButton, BarIconButton, CheckGames, FixHint } from './score-entry.styles'
 import { Scoreboard, ScoreFrame, ScoreHeader } from './scoreboard'
 
 const NEW_GAME: GameScore = { player1Score: 0, player2Score: 0 }
-
-/** A button in the bar at the top, wide enough for a thumb. */
-const BarButton: React.FC<ButtonProps & { icon?: boolean }> = ({ icon = false, sx, ...props }) => (
-    <Button
-        variant="outlined"
-        {...props}
-        sx={[
-            { flexShrink: 0, minHeight: 52, minWidth: 52, px: icon ? 0 : 1.5 },
-            ...(Array.isArray(sx) ? sx : [sx]),
-        ]}
-    />
-)
 
 interface ScoreEntryProps {
     matchId: number
@@ -147,16 +136,20 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
         return (
             <ScoreFrame>
                 <ScoreHeader
-                    left={<BarButton onClick={stopFixing}>Cancel</BarButton>}
+                    left={
+                        <BarButton variant="outlined" onClick={stopFixing}>
+                            Cancel
+                        </BarButton>
+                    }
                     right={
                         <>
-                            <BarButton
-                                icon
+                            <BarIconButton
                                 aria-label={`Remove game ${number}`}
+                                variant="outlined"
                                 onClick={() => setRemoving(true)}
                             >
                                 <DeleteIcon />
-                            </BarButton>
+                            </BarIconButton>
                             <BarButton
                                 disabled={!isFinished}
                                 startIcon={<CheckIcon />}
@@ -173,13 +166,9 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                         </>
                     }
                     subtitle={
-                        // No room for it between the buttons on the smallest phones
-                        <Box
-                            component="span"
-                            sx={{ '@media (max-width: 374px)': { display: 'none' } }}
-                        >
+                        <FixHint>
                             {isFinished ? "Save it when it's right" : 'Someone has to win it'}
-                        </Box>
+                        </FixHint>
                     }
                     title={`Fix game ${number}`}
                 />
@@ -235,7 +224,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
 
         return (
             <ScoreFrame>
-                <Stack spacing={2} sx={{ p: 2.25, pt: 'max(24px, env(safe-area-inset-top))' }}>
+                <CheckGames spacing={2}>
                     <Typography component="h1" variant="h3">
                         Check the games
                     </Typography>
@@ -265,7 +254,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                     </Button>
                     {seeTheirs}
                     {leave}
-                </Stack>
+                </CheckGames>
             </ScoreFrame>
         )
     }
@@ -281,33 +270,29 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
         <ScoreFrame>
             <ScoreHeader
                 left={
-                    <BarButton startIcon={<MatchesIcon />} onClick={() => setListOpen(true)}>
+                    <BarButton
+                        startIcon={<MatchesIcon />}
+                        variant="outlined"
+                        onClick={() => setListOpen(true)}
+                    >
                         Games
                     </BarButton>
                 }
                 right={
                     <>
-                        <BarButton
-                            icon
+                        <BarIconButton
                             aria-label="Undo last ball"
                             disabled={history.length === 0}
+                            variant="outlined"
                             onClick={undo}
                         >
                             <UndoIcon />
-                        </BarButton>
+                        </BarIconButton>
                         <BarButton
                             aria-label={`Turn ${opponent}'s side around`}
                             aria-pressed={flipped}
                             startIcon={<FlipIcon />}
-                            sx={
-                                flipped
-                                    ? {
-                                          bgcolor: 'text.primary',
-                                          color: 'background.default',
-                                          '&:hover': { bgcolor: 'text.primary' },
-                                      }
-                                    : undefined
-                            }
+                            variant="outlined"
                             onClick={() => setFlipped(!flipped)}
                         >
                             Flip

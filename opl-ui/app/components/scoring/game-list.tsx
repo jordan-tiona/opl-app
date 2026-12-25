@@ -1,7 +1,32 @@
-import { Box, Button, Typography } from '@mui/material'
+import { Button } from '@mui/material'
 
 import { EditIcon } from '~/components/icons'
 import { type GameScore, gameWinner } from '~/lib'
+
+import {
+    FinalScores,
+    GameBalls,
+    GameItem,
+    GameItems,
+    GameNumber,
+    GameResult,
+    GameSummary,
+    PlayerScore,
+    ScoreName,
+    ScoreNumber,
+    type Tone,
+} from './game-list.styles'
+
+/** With a real minus sign, which is as wide as a digit */
+const formatBalls = (balls: number) => String(balls).replace('-', '−')
+
+const describeResult = (winner: 1 | 2 | null, opponent: string): [Tone, string] => {
+    if (winner === null) {
+        return ['warning', 'Not finished']
+    }
+
+    return winner === 1 ? ['primary', 'You won'] : ['info', `${opponent} won`]
+}
 
 /** The games of a score, each with a button to fix it if they're being entered. */
 export const GameList: React.FC<{
@@ -10,61 +35,20 @@ export const GameList: React.FC<{
     opponent: string
     onFix?: (index: number) => void
 }> = ({ games, weights, opponent, onFix }) => (
-    <Box
-        component="ol"
-        sx={{ display: 'flex', flexDirection: 'column', gap: 1, m: 0, p: 0, listStyle: 'none' }}
-    >
+    <GameItems>
         {games.map((game, i) => {
-            const winner = gameWinner(game, ...weights)
+            const [tone, result] = describeResult(gameWinner(game, ...weights), opponent)
 
             return (
-                <Box
-                    component="li"
-                    key={i}
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1.5,
-                        minHeight: 62,
-                        py: 0.75,
-                        pl: 1.75,
-                        pr: 0.75,
-                        border: 1,
-                        borderColor: 'divider',
-                        borderRadius: 3.5,
-                        bgcolor: 'background.raised',
-                    }}
-                >
-                    <Typography
-                        color="text.secondary"
-                        component="span"
-                        sx={{ minWidth: 14 }}
-                        variant="h6"
-                    >
-                        {i + 1}
-                    </Typography>
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                        <Typography
-                            color={
-                                winner === 1
-                                    ? 'primary.main'
-                                    : winner === 2
-                                      ? 'info.main'
-                                      : 'warning.main'
-                            }
-                            fontWeight={700}
-                        >
-                            {winner === 1
-                                ? 'You won'
-                                : winner === 2
-                                  ? `${opponent} won`
-                                  : 'Not finished'}
-                        </Typography>
-                        <Typography color="text.secondary" variant="body2">
-                            You {String(game.player1Score).replace('-', '−')} · {opponent}{' '}
-                            {String(game.player2Score).replace('-', '−')}
-                        </Typography>
-                    </Box>
+                <GameItem key={i}>
+                    <GameNumber>{i + 1}</GameNumber>
+                    <GameSummary>
+                        <GameResult tone={tone}>{result}</GameResult>
+                        <GameBalls>
+                            You {formatBalls(game.player1Score)} · {opponent}{' '}
+                            {formatBalls(game.player2Score)}
+                        </GameBalls>
+                    </GameSummary>
                     {onFix && (
                         <Button
                             aria-label={`Fix game ${i + 1}`}
@@ -76,10 +60,10 @@ export const GameList: React.FC<{
                             Fix
                         </Button>
                     )}
-                </Box>
+                </GameItem>
             )
         })}
-    </Box>
+    </GameItems>
 )
 
 /** Two numbers side by side, the player's in gold and their opponent's in blue. */
@@ -87,21 +71,14 @@ export const FinalScore: React.FC<{ score: [number, number]; opponent: string }>
     score,
     opponent,
 }) => (
-    <Box sx={{ display: 'flex', justifyContent: 'center', gap: 3.5, textAlign: 'center' }}>
-        {(
-            [
-                ['You', score[0], 'primary.main'],
-                [opponent, score[1], 'info.main'],
-            ] as const
-        ).map(([name, value, color]) => (
-            <Box key={color} sx={{ minWidth: 0 }}>
-                <Typography color={color} component="p" sx={{ fontSize: '3.4rem' }} variant="h1">
-                    {String(value).replace('-', '−')}
-                </Typography>
-                <Typography noWrap color={color} component="p" variant="h6">
-                    {name}
-                </Typography>
-            </Box>
-        ))}
-    </Box>
+    <FinalScores>
+        <PlayerScore tone="primary">
+            <ScoreNumber>{formatBalls(score[0])}</ScoreNumber>
+            <ScoreName>You</ScoreName>
+        </PlayerScore>
+        <PlayerScore tone="info">
+            <ScoreNumber>{formatBalls(score[1])}</ScoreNumber>
+            <ScoreName>{opponent}</ScoreName>
+        </PlayerScore>
+    </FinalScores>
 )
