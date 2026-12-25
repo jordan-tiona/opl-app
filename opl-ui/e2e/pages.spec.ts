@@ -645,6 +645,21 @@ test.describe('admin', () => {
         await expect(list).not.toHaveText(first!)
         await page.getByRole('button', { name: 'Back' }).last().click()
         await expect(page.getByLabel('Start Date')).toHaveValue('2030-01-07')
+
+        // Only one of the divisions
+        const picker = page.getByRole('combobox', { name: 'Divisions' })
+        const options = page.getByRole('option')
+
+        await expect(picker).toHaveText('All divisions')
+        await picker.click()
+        await options.filter({ hasText: 'All Divisions' }).click()
+        await options.last().click()
+        await page.keyboard.press('Escape')
+        await expect(options).toHaveCount(0)
+        await page.getByRole('button', { name: 'Preview Schedule' }).click()
+        await expect(list).toBeVisible()
+        await expect(page.getByRole('combobox', { name: 'Division' })).toHaveCount(0)
+        await page.getByRole('button', { name: 'Back' }).last().click()
         await page.getByRole('button', { name: 'Cancel' }).click()
         expect((await matches()).length).toBe(before.length)
     })

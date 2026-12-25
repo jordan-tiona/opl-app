@@ -1,9 +1,8 @@
-import { Button, Checkbox, TextField } from '@mui/material'
+import { Button, TextField } from '@mui/material'
 import { useState } from 'react'
 
 import { SheetDialog } from '~/components/common'
 import {
-    describeSchedule,
     type Division,
     getMatchWeek,
     getSuggestedStartDate,
@@ -16,34 +15,13 @@ import {
     useSnackbar,
 } from '~/lib'
 import {
-    useDivisionPlayers,
     usePreviewRoundRobin,
     useScheduleRoundRobin,
     useSessionForfeits,
 } from '~/lib/react-query'
 
+import { DivisionPicker } from './division-picker'
 import { SchedulePreview } from './schedule-preview'
-import { DivisionChoice, DivisionLine, Divisions } from './schedule-round-robin-dialog.styles'
-
-/** One division's line in the dialog: what the chosen length gives its players. */
-const DivisionPlan: React.FC<{
-    division: Division
-    weeks: number
-    isUnderway: boolean
-    /** Players who are out of the session, so they aren't scheduled */
-    forfeited: Set<number>
-}> = ({ division, weeks, isUnderway, forfeited }) => {
-    const { data } = useDivisionPlayers(division.division_id)
-    const players = data?.filter((p) => !forfeited.has(p.player_id))
-
-    return (
-        <DivisionLine>
-            <strong>{division.name}</strong>
-            {players &&
-                ` (${players.length} players): ${describeSchedule(players.length, weeks, isUnderway)}`}
-        </DivisionLine>
-    )
-}
 
 /** What happens to the matches around the start date, once there are some. */
 const describeStart = (startDate: string): string => {
@@ -211,39 +189,16 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                     )
                 }
             />
-            <Divisions aria-label="Divisions to schedule" role="group">
-                {active.map((d) => {
-                    const plan = (
-                        <DivisionPlan
-                            division={d}
-                            forfeited={forfeited}
-                            isUnderway={isUnderway}
-                            weeks={weeks}
-                        />
-                    )
-
-                    return active.length === 1 ? (
-                        <div key={d.division_id}>{plan}</div>
-                    ) : (
-                        <DivisionChoice
-                            control={
-                                <Checkbox
-                                    checked={!unticked.includes(d.division_id)}
-                                    onChange={(_, checked) =>
-                                        setUnticked((prev) =>
-                                            checked
-                                                ? prev.filter((id) => id !== d.division_id)
-                                                : [...prev, d.division_id],
-                                        )
-                                    }
-                                />
-                            }
-                            key={d.division_id}
-                            label={plan}
-                        />
-                    )
-                })}
-            </Divisions>
+            <DivisionPicker
+                chosen={ticked}
+                divisions={active}
+                forfeited={forfeited}
+                isUnderway={isUnderway}
+                weeks={weeks}
+                onChange={(ids) =>
+                    setUnticked(active.map((d) => d.division_id).filter((id) => !ids.includes(id)))
+                }
+            />
             <Button
                 disabled={
                     previewRoundRobin.isPending ||
