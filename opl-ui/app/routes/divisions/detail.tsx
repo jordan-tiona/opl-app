@@ -109,7 +109,11 @@ export const DivisionDetailPage: React.FC = () => {
             <DetailHeader
                 deleteLabel="Delete division"
                 fallback="/divisions"
-                subtitle={matchSession ? `Playing in ${matchSession.name}` : 'Not in a session'}
+                subtitle={
+                    matchSession
+                        ? `${matchSession.active ? 'Playing' : 'Last played'} in ${matchSession.name}`
+                        : 'Not in a session'
+                }
                 title={division.name}
                 onDelete={user?.is_admin ? () => setOpen('delete') : undefined}
             />

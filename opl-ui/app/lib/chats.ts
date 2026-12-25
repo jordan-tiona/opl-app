@@ -1,7 +1,7 @@
 import type { Match, MatchChatSummary } from './types'
 import { isChatOpen } from './utils'
 
-/** A row in the inbox. A chat that's open is there before anyone has written in it. */
+/** A row in the inbox. A chat for a match still to play is there before anyone has written in it. */
 export interface InboxChat {
     matchId: number
     scheduledDate: string
@@ -27,8 +27,15 @@ export const groupChats = (
         lastMessage: chat.last_message,
         unread: chat.unread_count,
     }))
+    // Once a match is over, there's nothing left to arrange
     const unwritten = matches
-        .filter((m) => isChatOpen(m, now) && !chats.some((c) => c.match_id === m.match_id))
+        .filter(
+            (m) =>
+                isChatOpen(m, now) &&
+                !m.completed &&
+                !m.incompleted &&
+                !chats.some((c) => c.match_id === m.match_id),
+        )
         .map((match) => ({
             matchId: match.match_id,
             scheduledDate: match.scheduled_date,

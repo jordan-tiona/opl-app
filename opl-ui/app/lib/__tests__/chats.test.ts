@@ -33,6 +33,16 @@ describe('groupChats', () => {
         expect(ids(groupChats([chat(1, lastWeek.scheduled_date)], matches, NOW).past)).toEqual([1])
     })
 
+    it('leaves out a match that is over, unless something was written', () => {
+        const played = createMatch({ ...thisWeek, completed: true })
+        const voided = createMatch({ ...nextWeek, incompleted: true })
+
+        expect(groupChats([], [played, voided], NOW)).toEqual({ open: [], past: [] })
+        expect(
+            ids(groupChats([chat(2, played.scheduled_date)], [played, voided], NOW).open),
+        ).toEqual([2])
+    })
+
     it("keeps a chat open while the scores don't match", () => {
         const fixing = createMatch({ ...lastWeek, score_status: 'needs_review' })
 

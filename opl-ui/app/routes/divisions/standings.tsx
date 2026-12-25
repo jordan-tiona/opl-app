@@ -67,12 +67,15 @@ export const StandingsPage: React.FC = () => {
 /** The sessions being played now: every division for an admin, or the player's own. */
 const CurrentStandings: React.FC = () => {
     const { user } = useAuth()
-    const { data: divisions, error } = useDivisions()
-    const { data: sessions } = useSessions({ active: true })
-    const { data: ownDivisions, isLoading: ownLoading } = usePlayerDivisions(
-        user?.player_id ?? 0,
-        true,
-    )
+    const { data: divisions, error: divisionsError } = useDivisions()
+    const { data: sessions, error: sessionsError } = useSessions({ active: true })
+    const {
+        data: ownDivisions,
+        isLoading: ownLoading,
+        error: ownError,
+    } = usePlayerDivisions(user?.player_id ?? 0, true)
+    // An admin sees every division, whichever are their own
+    const error = divisionsError ?? sessionsError ?? (user?.is_admin ? null : ownError)
     const sectionRefs = useRef(new Map<string, HTMLElement>())
     const navRef = useRef<HTMLDivElement>(null)
 
