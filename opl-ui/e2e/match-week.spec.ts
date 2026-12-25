@@ -17,8 +17,8 @@ import {
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 
-// One match from start to finish: both players enter the score, both pay, and the admin
-// confirms the payments. Each step needs the one before it.
+// One match from start to finish: one player sends the score, the other accepts it, both pay,
+// and the admin confirms the payments. Each step needs the one before it.
 test.describe.configure({ mode: 'serial' })
 test.use(PHONE)
 
@@ -57,50 +57,66 @@ test.beforeAll(async ({ request }) => {
     opponentName = nameOf(opponentId)
 })
 
-/** Enters a score where `winner` takes every game, then submits it. */
+/** Enters a score where `winner`, "you" or the opponent's first name, takes every game, and sends it. */
 const enterScore = async (page: Page, winner: string) => {
     await page.goto(`/score/${match.match_id}`)
-    const submit = page.getByRole('button', { name: 'Submit Score' })
+    const more = page.getByRole('button', { name: `One ball more for ${winner}`, exact: true })
+    const next = page.getByRole('button', { name: /^(Start Game \d|Check and Send)$/ })
+    const send = page.getByRole('button', { name: 'Send Score' })
 
-    for (let game = 0; game < 10 && (await submit.isDisabled()); game++) {
-        await page.getByRole('button', { name: 'Add Game' }).click()
-        const more = page.getByRole('button', { name: `One ball more for ${winner}` }).nth(game)
-
-        while (await more.isEnabled()) {
+    for (let game = 0; game < 10 && !(await send.isVisible()); game++) {
+        while (!(await next.isVisible())) {
             await more.click()
         }
+
+        await next.click()
+        await expect(next).toBeHidden()
     }
 
-    await expect(submit).toBeEnabled()
-    await submit.click()
+    await send.click()
 }
 
 const payDues = async (page: Page, against: string) => {
-    await page.goto('/profile?tab=upcoming')
+    await page.goto('/profile')
     await page
-        .locator('.MuiCard-root')
-        .filter({ hasText: `vs. ${against}` })
-        .filter({ has: page.getByRole('button', { name: 'Pay dues' }) })
-        .getByRole('button', { name: 'Pay dues' })
+        .getByRole('region', { name: `vs ${against}` })
+        .getByRole('button', { name: /^Pay \$\d+ Dues$/ })
         .click()
     const dialog = page.getByRole('dialog')
 
     await expect(dialog.getByText(formatMatchWeek(match.scheduled_date))).toBeVisible()
-    await dialog.getByRole('button', { name: "I've Paid via CashApp" }).click()
-    await expect(dialog.getByText(/has been reported/)).toBeVisible()
+    await dialog.getByRole('button', { name: "I've Paid via Cash App" }).click()
+    await expect(dialog.getByText(/You reported paying with/)).toBeVisible()
 }
 
-test('the first player enters the score and waits', async ({ page }) => {
+test('one player sends the score and waits', async ({ page }) => {
     await signIn(page, player)
-    await enterScore(page, playerName)
-    await expect(page.getByText(`Score submitted — waiting for ${opponentName}`)).toBeVisible()
+    await enterScore(page, 'you')
+    await expect(
+        page.getByText(`Score sent. Waiting for ${opponentName} to accept it.`),
+    ).toBeVisible()
+
+    await page.goto('/profile')
+    const card = page.getByRole('region', { name: `vs ${opponentName}` })
+
+    await expect(
+        card.getByText(`Score sent. Waiting for ${opponentName.split(' ')[0]} to accept it.`),
+    ).toBeVisible()
+    await expect(card.getByText('games won')).toHaveCount(2)
 })
 
-test('the opponent enters the same score, which confirms it', async ({ page }) => {
+test('the opponent checks the score and accepts it, which confirms it', async ({ page }) => {
+    const firstName = playerName.split(' ')[0]
+
     await signIn(page, opponent)
-    await page.goto(`/score/${match.match_id}`)
-    await expect(page.getByText(/has already submitted their score/)).toBeVisible()
-    await enterScore(page, playerName)
+    await page.goto('/profile')
+    const card = page.getByRole('region', { name: `vs ${playerName}` })
+
+    await expect(card.getByText(`${firstName} sent a score for you to accept.`)).toBeVisible()
+    await card.getByRole('link', { name: 'Check the Score' }).click()
+    await expect(page.getByRole('heading', { name: `Check ${firstName}'s score` })).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: `${firstName} won` })).toHaveCount(3)
+    await page.getByRole('button', { name: 'Accept Score' }).click()
     await expect(page.getByText('Score confirmed. You can now pay your dues.')).toBeVisible()
 })
 
@@ -120,9 +136,9 @@ test('the admin confirms both payments, which completes the match', async ({ pag
         [opponentName, playerName],
     ]) {
         const row = page
-            .getByText(`${name} sent`)
-            .locator('xpath=ancestor::div[contains(@class, "MuiBox-root")][2]')
-            .filter({ hasText: `vs. ${against}` })
+            .getByRole('listitem')
+            .filter({ hasText: `${name} sent` })
+            .filter({ hasText: `vs ${against}` })
 
         await row.getByRole('button', { name: 'Confirm' }).click()
         await expect(row).toHaveCount(0)

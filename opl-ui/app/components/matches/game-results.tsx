@@ -1,6 +1,6 @@
-import { TrendingDown as TrendingDownIcon, TrendingUp as TrendingUpIcon } from '@mui/icons-material'
-import { Box, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material'
 
+import { RatingChange } from '~/components/common'
 import type { Game, Match, Player } from '~/lib'
 
 interface GameResultsProps {
@@ -9,137 +9,71 @@ interface GameResultsProps {
     players: Player[]
 }
 
-export const GameResults: React.FC<GameResultsProps> = ({ games, match, players }: GameResultsProps) => {
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+/** Each game's balls, and what it did to both players' ratings. */
+export const GameResults: React.FC<GameResultsProps> = ({ games, match, players }) => {
+    const sides = [
+        { id: match.player1_id, weight: match.player1_weight },
+        { id: match.player2_id, weight: match.player2_weight ?? 8 },
+    ].map((side) => ({ ...side, player: players.find((p) => p.player_id === side.id) }))
 
     return (
-        <Box>
-            <Typography gutterBottom fontWeight={600} variant="subtitle1">
-                Game Results
-            </Typography>
-            {games.map((game, index) => {
-                const winner = players.find((p) => p.player_id === game.winner_id)
-                const loser = players.find((p) => p.player_id === game.loser_id)
-                // Use the match's stored weights (set at match creation from initial ratings)
-                // to correctly decode balls_remaining, which was recorded using those same weights.
-                const isPlayer1Winner = game.winner_id === match.player1_id
-                const thisWinnerWeight = isPlayer1Winner ? match.player1_weight : (match.player2_weight ?? 8)
-                const thisLoserWeight = isPlayer1Winner ? (match.player2_weight ?? 8) : match.player1_weight
-                const loserScore = thisLoserWeight - game.balls_remaining
-                const winnerNewRating = game.winner_rating + game.winner_rating_change
-                const loserNewRating = game.loser_rating + game.loser_rating_change
+        <Table
+            sx={{
+                tableLayout: 'fixed',
+                '& th, & td': { px: 1, py: 1.1 },
+                '& th:first-of-type, & td:first-of-type': { width: 64, pl: 0 },
+                '& td': { fontSize: '1rem', fontVariantNumeric: 'tabular-nums' },
+                '& tr:last-child td': { borderBottom: 0 },
+            }}
+        >
+            <TableHead>
+                <TableRow>
+                    <TableCell>Game</TableCell>
+                    {sides.map(({ id, player }) => (
+                        <TableCell key={id}>{player?.first_name ?? 'Unknown'}</TableCell>
+                    ))}
+                </TableRow>
+            </TableHead>
+            <TableBody>
+                {games.map((game, i) => (
+                    <TableRow key={game.game_id}>
+                        <TableCell sx={{ color: 'text.secondary' }}>{i + 1}</TableCell>
+                        {sides.map(({ id, weight }) => {
+                            const won = game.winner_id === id
+                            // The match's own weights, which the balls left were counted from
+                            const balls = won ? weight : weight - game.balls_remaining
+                            const change = won
+                                ? game.winner_rating_change
+                                : game.loser_rating_change
+                            const before = won ? game.winner_rating : game.loser_rating
 
-                if (isMobile) {
-                    return (
-                        <Box
-                            key={game.game_id}
-                            sx={{
-                                py: 1.5,
-                                borderBottom:
-                                    index < games.length - 1 ? '1px solid' : 'none',
-                                borderColor: 'divider',
-                            }}
-                        >
-                            <Typography color="text.secondary" sx={{ mb: 0.5 }} variant="body2">
-                                Game {index + 1}
-                            </Typography>
-                            <Typography
-                                fontWeight={600}
-                                sx={{ mb: 0.5 }}
-                            >
-                                {thisWinnerWeight}:{loserScore}
-                            </Typography>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                <TrendingUpIcon
-                                    sx={{ fontSize: 14, color: 'success.main' }}
-                                />
-                                <Typography variant="body2">
-                                    {winner?.first_name} {winner?.last_name} ({winnerNewRating},{' '}
-                                    <Typography
-                                        color="success.main"
+                            return (
+                                <TableCell key={id}>
+                                    <Box
                                         component="span"
-                                        variant="body2"
+                                        sx={{
+                                            display: 'inline-block',
+                                            minWidth: 28,
+                                            mr: 1,
+                                            color: won ? 'text.primary' : 'text.secondary',
+                                            fontWeight: won ? 700 : 500,
+                                        }}
                                     >
-                                        +{game.winner_rating_change}
-                                    </Typography>
-                                    )
-                                </Typography>
-                            </Box>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                <TrendingDownIcon
-                                    sx={{ fontSize: 14, color: 'error.main' }}
-                                />
-                                <Typography variant="body2">
-                                    {loser?.first_name} {loser?.last_name} ({loserNewRating},{' '}
-                                    <Typography
-                                        color="error.main"
+                                        {String(balls).replace('-', '−')}
+                                    </Box>
+                                    <Box
                                         component="span"
-                                        variant="body2"
+                                        sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}
                                     >
-                                        -{Math.abs(game.loser_rating_change)}
-                                    </Typography>
-                                    )
-                                </Typography>
-                            </Box>
-                        </Box>
-                    )
-                }
-
-                return (
-                    <Box
-                        key={game.game_id}
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1,
-                            py: 1,
-                            borderBottom:
-                                index < games.length - 1 ? '1px solid' : 'none',
-                            borderColor: 'divider',
-                        }}
-                    >
-                        <Typography color="text.secondary" sx={{ minWidth: 60 }}>
-                            Game {index + 1}:
-                        </Typography>
-                        <Typography component="span">
-                            {winner?.first_name} {winner?.last_name} ({winnerNewRating}
-                            <TrendingUpIcon
-                                sx={{
-                                    fontSize: 14,
-                                    verticalAlign: 'middle',
-                                    ml: 0.5,
-                                    mr: 0.25,
-                                    color: 'success.main',
-                                }}
-                            />
-                            <Typography color="success.main" component="span" variant="body2">
-                                {game.winner_rating_change}
-                            </Typography>
+                                        {before + change}{' '}
+                                        <RatingChange change={change} variant="body2" />
+                                    </Box>
+                                </TableCell>
                             )
-                        </Typography>
-                        <Typography fontWeight={600}>
-                            {thisWinnerWeight}:{loserScore}
-                        </Typography>
-                        <Typography component="span">
-                            {loser?.first_name} {loser?.last_name} ({loserNewRating}
-                            <TrendingDownIcon
-                                sx={{
-                                    fontSize: 14,
-                                    verticalAlign: 'middle',
-                                    ml: 0.5,
-                                    mr: 0.25,
-                                    color: 'error.main',
-                                }}
-                            />
-                            <Typography color="error.main" component="span" variant="body2">
-                                {Math.abs(game.loser_rating_change)}
-                            </Typography>
-                            )
-                        </Typography>
-                    </Box>
-                )
-            })}
-        </Box>
+                        })}
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
     )
 }

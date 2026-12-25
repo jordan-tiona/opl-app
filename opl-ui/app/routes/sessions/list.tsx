@@ -1,26 +1,29 @@
-import { Add as AddIcon } from '@mui/icons-material'
-import { Alert, Box, Button, CircularProgress, Grid, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useState } from 'react'
 
-import { DeleteConfirmDialog } from '~/components/common'
+import { AddIcon } from '~/components/icons'
 import { AddSessionDialog, SessionCard } from '~/components/sessions'
-import { type Session, useAuth } from '~/lib'
-import { useDeleteSession, useDivisions, useSessions } from '~/lib/react-query'
+import type { Session } from '~/lib'
+import { useDivisions, useSessions } from '~/lib/react-query'
+
+/** As many next to each other as fit */
+const gridSx = {
+    display: 'grid',
+    gap: 2,
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
+} as const
 
 export const SessionsPage: React.FC = () => {
-    const { user } = useAuth()
-    const { data: sessions, isLoading, error } = useSessions()
+    const { data: sessions, error } = useSessions()
     const { data: divisions } = useDivisions()
-    const deleteSession = useDeleteSession()
-    const [dialogOpen, setDialogOpen] = useState(false)
-    const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null)
+    const [adding, setAdding] = useState(false)
 
     if (error) {
         return <Alert severity="error">Failed to load sessions: {error.message}</Alert>
     }
 
-    const activeSessions = sessions?.filter((s) => s.active) ?? []
-    const inactiveSessions = sessions?.filter((s) => !s.active) ?? []
+    const active = sessions?.filter((s) => s.active) ?? []
+    const past = sessions?.filter((s) => !s.active) ?? []
     const getDivisionNames = ({ division_ids }: Session) =>
         division_ids.length > 0
             ? divisions
@@ -28,89 +31,65 @@ export const SessionsPage: React.FC = () => {
                   .map((d) => d.name)
                   .join(', ')
             : 'No divisions'
-    const deleteTarget = sessions?.find((s) => s.session_id === deleteTargetId)
+
+    const renderCards = (shown: Session[]) => (
+        <Box sx={gridSx}>
+            {shown.map((session) => (
+                <SessionCard
+                    divisionNames={getDivisionNames(session)}
+                    key={session.session_id}
+                    session={session}
+                />
+            ))}
+        </Box>
+    )
 
     return (
-        <Box>
+        <Box sx={{ maxWidth: 1360 }}>
             <Box
                 sx={{
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    mb: 3,
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    mb: 2.5,
                 }}
             >
-                <Typography variant="h3">Sessions</Typography>
+                <Typography component="h1" variant="h4">
+                    Sessions
+                </Typography>
                 <Button
                     startIcon={<AddIcon />}
+                    sx={{ minHeight: 44 }}
                     variant="contained"
-                    onClick={() => setDialogOpen(true)}
+                    onClick={() => setAdding(true)}
                 >
                     New Session
                 </Button>
             </Box>
 
-            {isLoading ? (
+            {!sessions ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                     <CircularProgress />
                 </Box>
+            ) : active.length > 0 ? (
+                renderCards(active)
             ) : (
-                <>
-                    <Grid container spacing={3}>
-                        {activeSessions.map((session) => (
-                            <Grid key={session.session_id} size={{ xs: 12, sm: 6, md: 4 }}>
-                                <SessionCard
-                                    divisionNames={getDivisionNames(session)}
-                                    session={session}
-                                    onDelete={user?.is_admin ? () => setDeleteTargetId(session.session_id) : undefined}
-                                />
-                            </Grid>
-                        ))}
-                        {activeSessions.length === 0 && (
-                            <Grid size={{ xs: 12 }}>
-                                <Typography align="center" color="text.secondary" sx={{ py: 4 }}>
-                                    No active sessions. Create one to get started.
-                                </Typography>
-                            </Grid>
-                        )}
-                    </Grid>
+                <Typography color="text.secondary">
+                    No active sessions. Create one to get started.
+                </Typography>
+            )}
 
-                    {inactiveSessions.length > 0 && (
-                        <>
-                            <Typography sx={{ mt: 4, mb: 2 }} variant="h5">
-                                Past Sessions
-                            </Typography>
-                            <Grid container spacing={3}>
-                                {inactiveSessions.map((session) => (
-                                    <Grid key={session.session_id} size={{ xs: 12, sm: 6, md: 4 }}>
-                                        <SessionCard
-                                            divisionNames={getDivisionNames(session)}
-                                            session={session}
-                                            onDelete={user?.is_admin ? () => setDeleteTargetId(session.session_id) : undefined}
-                                        />
-                                    </Grid>
-                                ))}
-                            </Grid>
-                        </>
-                    )}
+            {past.length > 0 && (
+                <>
+                    <Typography component="h2" sx={{ mt: 4, mb: 1.5 }} variant="h5">
+                        Past Sessions
+                    </Typography>
+                    {renderCards(past)}
                 </>
             )}
 
-            <AddSessionDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
-
-            <DeleteConfirmDialog
-                description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? Its unplayed matches will be deleted too. Played ones stay in players' history, but its standings are no longer shown. To end a session and keep its standings, turn off Active instead.` : ''}
-                isPending={deleteSession.isPending}
-                open={deleteTargetId !== null}
-                title="Delete Session"
-                onClose={() => setDeleteTargetId(null)}
-                onConfirm={async () => {
-                    if (deleteTargetId !== null) {
-                        await deleteSession.mutateAsync(deleteTargetId)
-                        setDeleteTargetId(null)
-                    }
-                }}
-            />
+            {adding && <AddSessionDialog onClose={() => setAdding(false)} />}
         </Box>
     )
 }

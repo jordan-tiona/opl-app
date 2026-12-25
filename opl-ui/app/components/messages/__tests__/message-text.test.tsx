@@ -15,7 +15,7 @@ describe('MessageText', () => {
 
         await userEvent.click(address)
         expect(screen.getByRole('dialog')).toHaveTextContent('This link goes to evil.example')
-        expect(screen.getByRole('link', { name: 'Open site' })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: 'Open Site' })).toHaveAttribute(
             'href',
             'https://www.csopl.com@evil.example/a',
         )

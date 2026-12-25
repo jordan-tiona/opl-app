@@ -1236,13 +1236,6 @@
   resolved "https://registry.npmjs.org/@mui/core-downloads-tracker/-/core-downloads-tracker-7.3.8.tgz"
   integrity sha512-s9UHZo7QJVly7gNArEZkbbsimHqJZhElgBpXIJdehZ4OWXt+CCr0SBDgUCDJnQrqpd1dWK2dLq5rmO4mCBmI3w==
 
-"@mui/icons-material@^7.3.7":
-  version "7.3.8"
-  resolved "https://registry.npmjs.org/@mui/icons-material/-/icons-material-7.3.8.tgz"
-  integrity sha512-88sWg/UJc1X82OMO+ISR4E3P58I3BjFVg0qkmDu7OWlN8VijneZD3ylFA+ImxuPjMHW3SHosfSJYy1fztoz0fw==
-  dependencies:
-    "@babel/runtime" "^7.28.6"
-
 "@mui/material@^7.3.7":
   version "7.3.8"
   resolved "https://registry.npmjs.org/@mui/material/-/material-7.3.8.tgz"
@@ -5002,6 +4995,11 @@ lru-cache@^5.1.1:
   integrity sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==
   dependencies:
     yallist "^3.0.2"
+
+lucide-react@^1.96.0:
+  version "1.96.0"
+  resolved "https://registry.yarnpkg.com/lucide-react/-/lucide-react-1.96.0.tgz#8cd01588090c192d6e20dd360fd2e6c5805b16f6"
+  integrity sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==
 
 lz-string@^1.5.0:
   version "1.5.0"

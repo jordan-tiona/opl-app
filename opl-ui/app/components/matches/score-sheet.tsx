@@ -77,7 +77,7 @@ export const ScoreSheet: React.FC<ScoreSheetProps> = ({ match, players }) => {
             >
                 <img
                     alt="CSOPL Logo"
-                    src="/img/csopl-logo-transparent.svg"
+                    src="/img/csopl-logo-print.svg"
                     style={{ width: 60, height: 60 }}
                 />
                 <Box sx={{ flex: 1 }}>

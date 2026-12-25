@@ -25,7 +25,6 @@ describe('ScheduleRoundRobinDialog', () => {
 
         renderWithProviders(
             <ScheduleRoundRobinDialog
-                open
                 divisions={[division]}
                 sessionEnd="2026-03-09"
                 sessionId={3}

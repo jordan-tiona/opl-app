@@ -3,7 +3,7 @@
 A league-management web app for a real, weekly one-pocket pool league. Admins run the league from it; players use it to see their schedule, score their matches, and track their rating.
 
 - **Live site:** https://www.csopl.com (requires a league account)
-- **Try the demo:** https://csopl-demo-ui.fly.dev — read-only, seeded with sample data, no sign-in needed. Use **Try Admin** or **Try Player** on the login screen.
+- **Try the demo:** https://csopl-demo-ui.fly.dev — read-only, seeded with sample data, no sign-in needed. Use **Try Admin** or **Try Player** at the top of the page.
 
 ## Screenshots
 
@@ -15,11 +15,11 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 
 ![Match management](docs/screenshots/admin-matches.png)
 
-**Player profile** — the player's details, rating history, and record.
+**Player home** — this week's match with the next thing to do, and the season so far.
 
-![Player profile](docs/screenshots/player-profile.png)
+![Player home](docs/screenshots/player-profile.png)
 
-**On a phone** — the whole app is built mobile-first, since matches are played wherever there's a nine-foot table, not at a desk. The player's completed matches, with game-by-game results, rating changes, and paid dues:
+**On a phone** — the whole app is built mobile-first, since matches are played wherever there's a nine-foot table, not at a desk. The matches a player has played, with game-by-game results, rating changes, and receipts for dues:
 
 <img src="docs/screenshots/player-matches-mobile.png" alt="Player match list on mobile" width="320">
 
@@ -33,7 +33,7 @@ A league-management web app for a real, weekly one-pocket pool league. Admins ru
 
 **For players**
 - Profile with rating history, match history, and upcoming matches
-- Score matches in the app; both players submit independently and disagreements go to a dispute flow
+- Score matches in the app; one player sends the score and the other accepts it or enters their own, and disagreements go to a dispute flow
 - Submit league dues after a match, which officially records the result and updates ratings and standings, and see a receipt once dues are confirmed
 - Standings per division, a message center, and a chat with each opponent around their match week
 - Email reminders for upcoming matches and unread messages, which players can turn off
@@ -97,7 +97,7 @@ On Windows, use the PowerShell version (needs Node.js, and uv from `winget insta
 ```
 The local modes of `start.ps1` always use SQLite, even if `opl-api/.env` sets `DATABASE_URL`.
 
-By default, `start.sh` sets `AUTO_CONFIRM_SCORES=true` so you can test the post-match payment flow without needing two accounts. Use `--no-autoconfirm` to test the full scoring flow where both players submit independently and scores are compared.
+By default, `start.sh` sets `AUTO_CONFIRM_SCORES=true` so you can test the post-match payment flow without needing two accounts. Use `--no-autoconfirm` to test the full scoring flow where the opponent accepts the score or enters their own.
 
 ### Scripts
 
@@ -140,7 +140,7 @@ All of these run on every pull request, and before every deploy.
 
 The browser tests (`opl-ui/e2e`) build the UI and run it against a local API with a freshly seeded SQLite database in the temp folder. They sign in by making their own tokens with a test-only secret, so they need no Google account, and they set every API setting themselves, so `opl-api/.env` can't point them at a real database or mail server. They need `opl-api/.venv` (`uv sync` in `opl-api`) and a browser: `npx playwright install chromium`, or `PW_CHANNEL=msedge yarn e2e` to use Edge.
 
-They check that each page loads as a signed-out visitor, a player on a phone and an admin, with no errors, and walk one match through its week: both players enter the score, both report their dues, and the admin confirms them.
+They check that each page loads as a signed-out visitor, a player on a phone and an admin, with no errors, and walk one match through its week: one player sends the score, the other accepts it, both report their dues, and the admin confirms them.
 
 ### Fly.io Deployment
 

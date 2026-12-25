@@ -62,7 +62,6 @@ const submission = (id: number, by: number, games: [number, number][]) => ({
 const renderDialog = (match = createMatch({ match_id: 7, score_status: 'disputed' })) =>
     renderWithProviders(
         <DisputeDialog
-            open
             match={match}
             player1={alice}
             player2={bob}
@@ -92,8 +91,10 @@ describe('DisputeDialog', () => {
         renderDialog()
         expect(await screen.findByText(/2 disputes · 0 fixed mismatches/)).toBeInTheDocument()
         expect(screen.getByText(/0 disputes · 0 fixed mismatches/)).toBeInTheDocument()
-        expect(screen.getByText(/1 game differs/)).toBeInTheDocument()
-        expect(screen.getAllByText(/Game 4/)).toHaveLength(2)
+        expect(screen.getAllByText('differs')).toHaveLength(1)
+        expect(screen.getByRole('row', { name: '4 differs Alice 8 to 7 Bob 8 to 7' })).toBeVisible()
+        // Bob won this one, so his balls come first
+        expect(screen.getByRole('row', { name: '3 Bob 8 to 4 Bob 8 to 4' })).toBeVisible()
     })
 
     it("settles with one player's score and a strike", async () => {
@@ -138,7 +139,7 @@ describe('DisputeDialog', () => {
         expect(screen.getByRole('radio', { name: /Keep it void/ })).toBeInTheDocument()
         expect(await screen.findAllByText('Has a strike from this match')).toHaveLength(1)
 
-        await user.click(screen.getByRole('button', { name: 'Remove' }))
+        await user.click(screen.getByRole('button', { name: "Remove Alice's strike" }))
         await waitFor(() => expect(remove).toHaveBeenCalledWith(31))
     })
 })

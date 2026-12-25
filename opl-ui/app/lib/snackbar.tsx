@@ -4,6 +4,10 @@ import { createContext, useCallback, useContext, useState } from 'react'
 
 type Severity = 'success' | 'error' | 'info'
 
+const HIDE_AFTER_MS = 4000
+/** Errors are longer, and say what to do next */
+const HIDE_ERROR_AFTER_MS = 8000
+
 interface SnackbarContextValue {
     showSnackbar: (message: string, severity: Severity) => void
 }
@@ -24,11 +28,13 @@ export const SnackbarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const [open, setOpen] = useState(false)
     const [message, setMessage] = useState('')
     const [severity, setSeverity] = useState<Severity>('success')
+    const [count, setCount] = useState(0)
 
     const showSnackbar = useCallback((message: string, severity: Severity) => {
         setMessage(message)
         setSeverity(severity)
         setOpen(true)
+        setCount((prev) => prev + 1)
     }, [])
 
     return (
@@ -36,9 +42,17 @@ export const SnackbarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             {children}
             <Snackbar
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                autoHideDuration={4000}
+                autoHideDuration={severity === 'error' ? HIDE_ERROR_AFTER_MS : HIDE_AFTER_MS}
+                // A new message gets its full time, not what's left of the last one's
+                key={count}
                 open={open}
-                onClose={() => setOpen(false)}
+                sx={{ mb: 'var(--bottom-tabs-height, 0px)' }}
+                onClose={(_, reason) => {
+                    // A tap somewhere else would close it before it's been read
+                    if (reason !== 'clickaway') {
+                        setOpen(false)
+                    }
+                }}
             >
                 <Alert severity={severity} variant="filled" onClose={() => setOpen(false)}>
                     {message}

@@ -1,6 +1,12 @@
 import type { GameInput } from './types'
 import { parseUtc } from './utils'
 
+/** How far below zero fouls can take a player while they're keeping score */
+export const LOWEST_BALLS = -15
+
+/** The lowest a score can be once it's sent, the same as LOWEST_SCORE in the API */
+export const LOWEST_SENT = -3
+
 /** One game as entered on the score page: how many balls each player made. */
 export interface GameScore {
     player1Score: number
@@ -47,7 +53,10 @@ export const tallyGames = (
     }
 }
 
-/** Turns the score page's games into what the API stores: a winner and the loser's balls left. */
+/**
+ * Turns the score page's games into what the API stores: a winner and the loser's balls left. A
+ * loser who owes more balls than a score can have is sent with the lowest one.
+ */
 export const scoresToGameInputs = (
     games: GameScore[],
     p1Id: number,
@@ -57,8 +66,8 @@ export const scoresToGameInputs = (
 ): GameInput[] =>
     games.map((g) =>
         g.player1Score === p1Weight
-            ? { winner_id: p1Id, loser_id: p2Id, balls_remaining: p2Weight - g.player2Score }
-            : { winner_id: p2Id, loser_id: p1Id, balls_remaining: p1Weight - g.player1Score },
+            ? { winner_id: p1Id, loser_id: p2Id, balls_remaining: p2Weight - Math.max(g.player2Score, LOWEST_SENT) }
+            : { winner_id: p2Id, loser_id: p1Id, balls_remaining: p1Weight - Math.max(g.player1Score, LOWEST_SENT) },
     )
 
 /** The reverse of scoresToGameInputs, for editing a score that was already submitted. */
@@ -73,6 +82,21 @@ export const gameInputsToScores = (
             ? { player1Score: p1Weight, player2Score: p2Weight - g.balls_remaining }
             : { player1Score: p1Weight - g.balls_remaining, player2Score: p2Weight },
     )
+
+/** How a stored game went for one player: whether they won, and both ball counts, theirs first. */
+export const describeGame = (
+    game: Pick<GameInput, 'winner_id' | 'balls_remaining'>,
+    playerId: number,
+    [mine, theirs]: [number, number],
+): { won: boolean; score: string; text: string } => {
+    const won = game.winner_id === playerId
+    // The winner reached their weight, and the loser was this many balls short
+    const balls = won ? [mine, theirs - game.balls_remaining] : [mine - game.balls_remaining, theirs]
+
+    const score = balls.join(' to ').replaceAll('-', '−')
+
+    return { won, score, text: `${won ? 'Won' : 'Lost'} ${score}` }
+}
 
 const HOUR_MS = 60 * 60 * 1000
 
@@ -89,6 +113,29 @@ export const hoursUntilAdminNotified = (
 
     return Math.max(0, Math.ceil((deadline - now.getTime()) / HOUR_MS))
 }
+
+const isStarted = (game: GameScore): boolean => game.player1Score !== 0 || game.player2Score !== 0
+
+/**
+ * Splits a draft into the games on the list and the one being played, which is the last one if
+ * nobody has won it yet. Drafts from before the scoreboard can have others that aren't finished.
+ */
+export const splitDraft = (
+    draft: GameScore[],
+    p1Weight: number,
+    p2Weight: number,
+): { games: GameScore[]; current: GameScore } => {
+    const started = draft.filter(isStarted)
+    const last = started.at(-1)
+
+    return last && gameWinner(last, p1Weight, p2Weight) === null
+        ? { games: started.slice(0, -1), current: last }
+        : { games: started, current: { player1Score: 0, player2Score: 0 } }
+}
+
+/** The reverse of splitDraft. */
+export const joinDraft = (games: GameScore[], current: GameScore): GameScore[] =>
+    isStarted(current) ? [...games, current] : games
 
 // A score being entered is kept on the phone, so leaving the page doesn't lose it
 const draftKey = (matchId: number): string => `scoring-draft-${matchId}`

@@ -1,14 +1,7 @@
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    TextField,
-} from '@mui/material'
-import { useEffect, useState } from 'react'
+import { Box, Button, TextField } from '@mui/material'
+import { useState } from 'react'
 
+import { SheetDialog } from '~/components/common'
 import { type PlayerInput, useSnackbar } from '~/lib'
 import { useAddPlayerToDivision, useCreatePlayer } from '~/lib/react-query'
 
@@ -24,23 +17,18 @@ const initialFormState: PlayerInput = {
 }
 
 interface AddPlayerDialogProps {
-    open: boolean
     onClose: () => void
+    /** Puts the new player in this division */
     divisionId?: number
 }
 
-export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ open, onClose, divisionId }: AddPlayerDialogProps) => {
+/** Render it only while it's open. */
+export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ onClose, divisionId }) => {
     const createPlayer = useCreatePlayer()
     const addPlayerToDivision = useAddPlayerToDivision()
     const { showSnackbar } = useSnackbar()
 
-    const [formData, setFormData] = useState<PlayerInput>({ ...initialFormState })
-
-    useEffect(() => {
-        if (open) {
-            setFormData({ ...initialFormState })
-        }
-    }, [open])
+    const [formData, setFormData] = useState<PlayerInput>(initialFormState)
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target
@@ -64,18 +52,16 @@ export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ open, onClose,
 
             showSnackbar('Player created', 'success')
             onClose()
-            setFormData(initialFormState)
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to create player', 'error')
         }
     }
 
+    const isSaving = createPlayer.isPending || addPlayerToDivision.isPending
+
     return (
-        <Dialog fullWidth maxWidth="sm" open={open} onClose={onClose}>
-            <DialogTitle>Add New Player</DialogTitle>
-            <DialogContent>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-                    <Box sx={{ display: 'flex', gap: 2 }}>
+        <SheetDialog title="Add New Player" onClose={onClose}>
+            <Box sx={{ display: 'flex', gap: 2 }}>
                         <TextField
                             fullWidth
                             required
@@ -118,18 +104,15 @@ export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ open, onClose,
                         value={formData.rating}
                         onChange={handleInputChange}
                     />
-                </Box>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button
-                    disabled={createPlayer.isPending || addPlayerToDivision.isPending || !formData.first_name || !formData.last_name}
-                    variant="contained"
-                    onClick={handleSubmit}
-                >
-                    {createPlayer.isPending || addPlayerToDivision.isPending ? 'Creating...' : 'Create Player'}
-                </Button>
-            </DialogActions>
-        </Dialog>
+            <Button
+                disabled={isSaving || !formData.first_name || !formData.last_name}
+                size="large"
+                variant="contained"
+                onClick={handleSubmit}
+            >
+                {isSaving ? 'Creating...' : 'Create Player'}
+            </Button>
+            <Button onClick={onClose}>Cancel</Button>
+        </SheetDialog>
     )
 }

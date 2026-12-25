@@ -342,6 +342,12 @@ export const api = {
         get: (matchId: number): Promise<ScoreSubmissionResponse> =>
             fetchJson(`${API_BASE}/matches/${matchId}/score/`),
 
+        /** Agrees to the score the opponent sent. Refused if they've changed it since. */
+        accept: (matchId: number, submissionId: number): Promise<ScoreSubmissionResponse> =>
+            fetchJson(`${API_BASE}/matches/${matchId}/score/${submissionId}/accept/`, {
+                method: 'POST',
+            }),
+
         submit: (matchId: number, games: GameInput[]): Promise<ScoreSubmissionResponse> =>
             fetchJson(`${API_BASE}/matches/${matchId}/score/`, {
                 method: 'POST',

@@ -19,7 +19,6 @@ jest.mock('~/lib/react-query', () => ({
 
 describe('AddPlayerDialog', () => {
     const defaultProps = {
-        open: true,
         onClose: jest.fn(),
     }
 
@@ -27,7 +26,7 @@ describe('AddPlayerDialog', () => {
         jest.clearAllMocks()
     })
 
-    it('renders the dialog title and form fields when open', () => {
+    it('renders the dialog title and form fields', () => {
         renderWithProviders(<AddPlayerDialog {...defaultProps} />)
 
         expect(screen.getByText('Add New Player')).toBeInTheDocument()
@@ -36,12 +35,6 @@ describe('AddPlayerDialog', () => {
         expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
         expect(screen.getByLabelText(/phone/i)).toBeInTheDocument()
         expect(screen.getByLabelText(/starting rating/i)).toBeInTheDocument()
-    })
-
-    it('does not render when closed', () => {
-        renderWithProviders(<AddPlayerDialog {...defaultProps} open={false} />)
-
-        expect(screen.queryByText('Add New Player')).not.toBeInTheDocument()
     })
 
     it('disables submit button when required fields are empty', () => {

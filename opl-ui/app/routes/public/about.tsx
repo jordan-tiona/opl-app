@@ -1,14 +1,10 @@
 import {
     Box,
-    Container,
-    Divider,
+    Card,
     Link,
-    Paper,
-    Stack,
     Table,
     TableBody,
     TableCell,
-    TableContainer,
     TableHead,
     TableRow,
     Typography,
@@ -16,24 +12,25 @@ import {
 import type React from 'react'
 import { Link as RouterLink } from 'react-router'
 
-import { LeagueRules } from '~/components/common'
-import { DISPUTE_RULES, pageMeta } from '~/lib'
+import {
+    LeagueRules,
+    ReadingList,
+    ReadingPage,
+    ReadingSection,
+    ReadingText,
+    SectionLinks,
+} from '~/components/common'
+import { BCA_RULES_URL, DISPUTE_RULES, pageMeta, WEIGHTS } from '~/lib'
 
 import type { Route } from './+types/about'
 
 export const meta: Route.MetaFunction = () => pageMeta('About CSOPL')
 
-const WEIGHTS = [
-    ['0–50', '8–8'],
-    ['51–100', '8–7'],
-    ['101–150', '9–7'],
-    ['151–200', '9–6'],
-    ['201–250', '10–6'],
-    ['251–300', '10–5'],
-    ['301–350', '11–5'],
-    ['351–400', '11–4'],
-    ['Over 400', '12–4'],
-]
+const WEIGHT_ROWS = WEIGHTS.map(({ upTo, higher, lower }, i) => {
+    const from = i === 0 ? 0 : WEIGHTS[i - 1].upTo + 1
+
+    return [upTo === Infinity ? `Over ${from - 1}` : `${from}–${upTo}`, `${higher}–${lower}`]
+})
 
 const POINTS = [
     ['3–0', '3 points', '0 points'],
@@ -41,24 +38,29 @@ const POINTS = [
     ['3–2', '2 points', '1 point'],
 ]
 
-const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-    <section>
-        <Typography gutterBottom component="h2" variant="h5">
-            {title}
-        </Typography>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{children}</Box>
-    </section>
-)
+const SECTIONS = [
+    { id: 'weights', title: 'Ratings and Weights' },
+    { id: 'standings', title: 'Standings' },
+    { id: 'scores', title: 'Scores and Dues' },
+    { id: 'disputes', title: 'Score Disputes' },
+    { id: 'tournament', title: 'End of Session Tournament' },
+    { id: 'rules', title: 'League Rules' },
+]
 
-const Text: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <Typography color="text.secondary" variant="body1">
+const Section: React.FC<React.PropsWithChildren<{ id: string }>> = ({ id, children }) => (
+    <ReadingSection id={id} title={SECTIONS.find((s) => s.id === id)!.title}>
         {children}
-    </Typography>
+    </ReadingSection>
 )
 
 const SmallTable: React.FC<{ head: string[]; rows: string[][] }> = ({ head, rows }) => (
-    <TableContainer component={Paper} sx={{ width: 'fit-content', mx: 'auto' }} variant="outlined">
-        <Table size="small">
+    <Card sx={{ maxWidth: 440 }}>
+        <Table
+            sx={{
+                '& td': { py: 1.25, fontSize: '1rem', fontVariantNumeric: 'tabular-nums' },
+                '& tr:last-child td': { borderBottom: 0 },
+            }}
+        >
             <TableHead>
                 <TableRow>
                     {head.map((label) => (
@@ -70,16 +72,16 @@ const SmallTable: React.FC<{ head: string[]; rows: string[][] }> = ({ head, rows
                 {rows.map((row) => (
                     <TableRow key={row[0]}>
                         {row.map((cell, i) => (
-                            <TableCell key={head[i]}>{cell}</TableCell>
+                            <TableCell key={head[i]} sx={{ fontWeight: i === 0 ? 700 : undefined }}>
+                                {cell}
+                            </TableCell>
                         ))}
                     </TableRow>
                 ))}
             </TableBody>
         </Table>
-    </TableContainer>
+    </Card>
 )
-
-const BCA_RULES = 'https://www.billiards.com/blogs/articles/official-bca-one-pocket-rules'
 
 const FACTS: { label: string; value: React.ReactNode }[] = [
     {
@@ -87,14 +89,24 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
         value: (
             <>
                 Race to three,{' '}
-                <Link href={BCA_RULES} rel="noopener noreferrer" target="_blank">
+                <Link href={BCA_RULES_URL} rel="noopener noreferrer" target="_blank">
                     BCA one-pocket rules
                 </Link>
             </>
         ),
     },
     { label: 'Schedule', value: 'One match a week, any day Monday to Sunday. No league night.' },
-    { label: 'Weight', value: 'Set by the rating gap, from 8–8 to 12–4' },
+    {
+        label: 'Weight',
+        value: (
+            <>
+                Set by the rating gap, from 8–8 to{' '}
+                <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+                    12–4
+                </Box>
+            </>
+        ),
+    },
     { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, nearly all of it into the prize pool' },
     { label: 'Tournament', value: 'Top four in each division, double elimination' },
@@ -102,121 +114,110 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
 
 export const AboutPage: React.FC = () => {
     return (
-        <Container maxWidth="md" sx={{ py: { xs: 4, md: 6 } }}>
-            <Typography
-                gutterBottom
-                component="h1"
-                sx={{ fontSize: { xs: '1.75rem', md: '2.5rem' } }}
-                variant="h3"
-            >
-                About CSOPL
-            </Typography>
-            <Text>
-                A handicapped one-pocket league in Colorado Springs. You play one weighted match a
-                week, and the top of each division plays for the prize pool at the end of the session.
-            </Text>
-
-            <Paper sx={{ p: 2, mt: 3 }} variant="outlined">
-                <Stack divider={<Divider flexItem />} spacing={1.25}>
-                    {FACTS.map(({ label, value }) => (
-                        <Stack direction="row" key={label} spacing={2}>
-                            <Typography sx={{ width: 96, flexShrink: 0, fontWeight: 600 }} variant="body2">
-                                {label}
-                            </Typography>
-                            <Typography color="text.secondary" variant="body2">
-                                {value}
-                            </Typography>
-                        </Stack>
-                    ))}
-                </Stack>
-            </Paper>
-            <Divider sx={{ my: 4 }} />
-
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <Section title="Ratings and Weights">
-                    <Text>
-                        Ratings usually start at 600 and move after every game, more when the loser
-                        finished further from out, and more in your first games. The gap between two
-                        ratings sets the weight:
-                    </Text>
-                    <SmallTable head={['Rating Difference', 'Match Weight']} rows={WEIGHTS} />
-                </Section>
-
-                <Section title="Standings">
-                    <Text>
-                        Divisions run around ten players, and an odd number means byes. A match is
-                        worth up to three points:
-                    </Text>
-                    <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
-                    <Text>
-                        A bye is worth your average points per match, rounded to the nearest point.
-                        It's worked out from your matches so far, so it moves with your average
-                        through the session.
-                    </Text>
-                    <Text>
-                        Ties go to the better match record, then head-to-head, then whoever got there
-                        first.
-                    </Text>
-                </Section>
-
-                <Section title="Scores and Dues">
-                    <Text>
-                        Both players enter the score in the app, game by game, before the week is
-                        over. If they don't agree, you sort it out between you (see Score Disputes
-                        below). Once the score is confirmed, each player pays dues by Cash App, Venmo
-                        or Zelle. The match counts for standings and ratings once both players' dues
-                        are confirmed.
-                    </Text>
-                    <Text>
-                        You set up each match with your opponent in the app.{' '}
-                        <Link component={RouterLink} to="/help">
-                            Help
-                        </Link>{' '}
-                        shows how it all works.
-                    </Text>
-                </Section>
-
-                <Section title="Score Disputes">
-                    <Text>
-                        If your scores don't match, talk it over with your opponent and fix
-                        whichever is wrong. If they still don't match after 24 hours:
-                    </Text>
-                    <Box component="ul" sx={{ mt: 0, pl: 3 }}>
-                        {DISPUTE_RULES.map((rule) => (
-                            <Typography
-                                color="text.secondary"
-                                component="li"
-                                key={rule}
-                                sx={{ mb: 0.5 }}
-                            >
-                                {rule}
-                            </Typography>
-                        ))}
+        <ReadingPage
+            intro="A handicapped one-pocket league in Colorado Springs. You play one weighted match a week, and the top of each division plays for the prize pool at the end of the session."
+            title="About CSOPL"
+        >
+            <Card component="dl" sx={{ m: 0, mt: 3, px: { xs: 2, md: 2.75 }, borderRadius: 5.5 }}>
+                {FACTS.map(({ label, value }, index) => (
+                    <Box
+                        key={label}
+                        sx={{
+                            display: 'flex',
+                            gap: 2,
+                            py: 1.5,
+                            borderTop: index > 0 ? 1 : 0,
+                            borderColor: 'divider',
+                        }}
+                    >
+                        <Typography
+                            color="text.secondary"
+                            component="dt"
+                            sx={{ width: 96, flexShrink: 0 }}
+                        >
+                            {label}
+                        </Typography>
+                        <Typography component="dd" fontWeight={600} sx={{ m: 0 }}>
+                            {value}
+                        </Typography>
                     </Box>
-                    <Text>
-                        Strikes last six months. A second strike brings a written warning. A third
-                        forfeits the rest of the session: your remaining matches become byes for
-                        your opponents, and so do any matches voided in disputes with you, and you
-                        can't play in the end of session tournament. The admin can overturn any of
-                        this, and can give a strike for a dispute that looks like cheating.
-                    </Text>
-                </Section>
+                ))}
+            </Card>
+            <SectionLinks sections={SECTIONS} />
 
-                <Section title="End of Session Tournament">
-                    <Text>
-                        The top four in each division, depending on turnout, play a double-elimination
-                        tournament when the session ends. League dues go into the prize pool, which adds
-                        up to thousands of dollars. A small part, about $50 a session, pays for
-                        hosting this app.
-                    </Text>
-                </Section>
+            <Section id="weights">
+                <ReadingText>
+                    Ratings usually start at 600 and move after every game, more when the loser
+                    finished further from out, and more in your first games. The gap between two
+                    ratings sets the weight:
+                </ReadingText>
+                <SmallTable head={['Rating Difference', 'Match Weight']} rows={WEIGHT_ROWS} />
+            </Section>
 
-                <Section title="League Rules">
-                    <Text>By joining CSOPL, you agree to these rules.</Text>
-                    <LeagueRules />
-                </Section>
-            </Box>
-        </Container>
+            <Section id="standings">
+                <ReadingText>
+                    Divisions run around ten players, and an odd number means byes. A match is
+                    worth up to three points:
+                </ReadingText>
+                <SmallTable head={['Score', 'Winner', 'Loser']} rows={POINTS} />
+                <ReadingText>
+                    A bye is worth your average points per match, rounded to the nearest point.
+                    It's worked out from your matches so far, so it moves with your average
+                    through the session.
+                </ReadingText>
+                <ReadingText>
+                    Ties go to the better match record, then head-to-head, then whoever got there
+                    first.
+                </ReadingText>
+            </Section>
+
+            <Section id="scores">
+                <ReadingText>
+                    One player sends the score in the app, game by game, before the week is over.
+                    The other checks it and accepts it, or enters their own if something's wrong.
+                    If the two don't match, you sort it out between you (see Score Disputes
+                    below). Once the score is confirmed, each player pays dues by Cash App, Venmo
+                    or Zelle. The match counts for standings and ratings once both players' dues
+                    are confirmed.
+                </ReadingText>
+                <ReadingText>
+                    You set up each match with your opponent in the app.{' '}
+                    <Link component={RouterLink} to="/help">
+                        Help
+                    </Link>{' '}
+                    shows how it all works.
+                </ReadingText>
+            </Section>
+
+            <Section id="disputes">
+                <ReadingText>
+                    If your scores don't match, talk it over with your opponent and fix
+                    whichever is wrong. If they still don't match after 24 hours:
+                </ReadingText>
+                <ReadingList items={DISPUTE_RULES} />
+                <ReadingText>
+                    Strikes last six months. A second strike brings a written warning. A third
+                    forfeits the rest of the session: your remaining matches become byes for
+                    your opponents, and so do any matches voided in disputes with you, and you
+                    can't play in the end of session tournament. The admin can overturn any of
+                    this, and can give a strike for a dispute that looks like cheating.
+                </ReadingText>
+            </Section>
+
+            <Section id="tournament">
+                <ReadingText>
+                    The top four in each division, depending on turnout, play a double-elimination
+                    tournament when the session ends. League dues go into the prize pool, which adds
+                    up to thousands of dollars. A small part, about $50 a session, pays for
+                    hosting this app.
+                </ReadingText>
+            </Section>
+
+            <Section id="rules">
+                <ReadingText>By joining CSOPL, you agree to these rules.</ReadingText>
+                <LeagueRules />
+            </Section>
+        </ReadingPage>
     )
 }
 

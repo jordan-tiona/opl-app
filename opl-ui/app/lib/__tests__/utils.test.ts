@@ -1,8 +1,11 @@
 import {
     formatMatchDate,
     formatMatchWeek,
+    formatWeekRange,
     getCurrentSession,
+    getCurrentWeek,
     getMatchStatus,
+    getWeekNumber,
     getWeights,
     isAwaitingDues,
     isChatOpen,
@@ -10,10 +13,11 @@ import {
     isPastDue,
     isValidDues,
     type Match,
+    ordinal,
     parseUtc,
     type Session,
 } from '~/lib'
-import { createMatch } from '~/test'
+import { createMatch, createSession } from '~/test'
 
 describe('getWeights', () => {
     const match = createMatch({ player1_id: 1, player2_id: 2, player1_weight: 9, player2_weight: 6 })
@@ -87,6 +91,14 @@ describe('match week', () => {
         expect(isAwaitingDues(match({ score_status: 'confirmed', completed: true }))).toBe(false)
     })
 
+    it('never makes a match with a score to accept past due', () => {
+        const waiting = match({ score_status: 'pending' })
+
+        expect(isPastDue(waiting, at(31, 0))).toBe(false)
+        expect(isPastDue({ ...waiting, incompleted: true }, at(31, 0))).toBe(false)
+        expect(getMatchStatus(waiting, at(31, 0)).label).toBe('Score Not Accepted')
+    })
+
     it('shows disputes to the admin, even after the week is over', () => {
         const label = (fields: Partial<Match>, day = 17) => getMatchStatus(match(fields), at(day, 12)).label
 
@@ -140,5 +152,49 @@ describe('parseUtc', () => {
         expect(parseUtc('2026-12-19T22:00:00').getTime()).toBe(expected)
         expect(parseUtc('2026-12-19T22:00:00Z').getTime()).toBe(expected)
         expect(parseUtc('2026-12-19T15:00:00-07:00').getTime()).toBe(expected)
+    })
+})
+
+describe('week numbers', () => {
+    // Its first match is on a Tuesday, and the clocks go back on Nov 1
+    const session = createSession({ start_date: '2026-10-20', end_date: '2026-12-15' })
+
+    it('counts weeks from the one the session starts in', () => {
+        expect(getWeekNumber('2026-10-19T00:00:00', session)).toBe(1)
+        expect(getWeekNumber('2026-10-25T23:00:00', session)).toBe(1)
+        expect(getWeekNumber('2026-11-02T00:00:00', session)).toBe(3)
+        expect(getWeekNumber('2026-12-14T00:00:00', session)).toBe(9)
+    })
+
+    it('has none without a start date, or before it', () => {
+        expect(getWeekNumber('2026-10-18T00:00:00', session)).toBeNull()
+        expect(getWeekNumber('2026-11-02T00:00:00', createSession({ start_date: null }))).toBeNull()
+        expect(getWeekNumber('2026-11-02T00:00:00')).toBeNull()
+    })
+
+    it('only has a current week while the session is being played', () => {
+        expect(getCurrentWeek(session, new Date(2026, 9, 28, 12))).toBe(2)
+        expect(getCurrentWeek(session, new Date(2026, 11, 20, 12))).toBe(9)
+        expect(getCurrentWeek(session, new Date(2026, 11, 21, 12))).toBeNull()
+        expect(getCurrentWeek(null)).toBeNull()
+    })
+
+    it('shows both ends of a week', () => {
+        expect(formatWeekRange('2026-12-29T19:00:00')).toBe('Dec 28 – Jan 3')
+    })
+})
+
+describe('ordinal', () => {
+    it.each([
+        [1, '1st'],
+        [2, '2nd'],
+        [3, '3rd'],
+        [4, '4th'],
+        [11, '11th'],
+        [12, '12th'],
+        [13, '13th'],
+        [21, '21st'],
+    ])('%i is %s', (n, expected) => {
+        expect(ordinal(n)).toBe(expected)
     })
 })

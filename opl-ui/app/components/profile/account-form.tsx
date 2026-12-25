@@ -1,0 +1,121 @@
+import { Box, Button, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
+import { useState } from 'react'
+
+import { LEAGUE_PHONE, type Player, useSnackbar } from '~/lib'
+import { useUpdatePlayer } from '~/lib/react-query'
+
+const EMAILS = [
+    {
+        field: 'match_reminders',
+        label: 'Match reminders',
+        text: 'Your upcoming match.',
+    },
+    {
+        field: 'email_notifications',
+        label: 'Email notifications',
+        text: "Unread messages from your opponent, scores that don't match, and league announcements.",
+    },
+] as const
+
+/** The details and email settings a player can change themselves. */
+export const AccountForm: React.FC<{ player: Player }> = ({ player }) => {
+    const updatePlayer = useUpdatePlayer()
+    const { showSnackbar } = useSnackbar()
+    const [changes, setChanges] = useState<Partial<Player>>({})
+    const form = { ...player, ...changes }
+    const changed = (Object.keys(changes) as (keyof Player)[]).some((k) => changes[k] !== player[k])
+    const change = (next: Partial<Player>) => setChanges((prev) => ({ ...prev, ...next }))
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+
+        try {
+            await updatePlayer.mutateAsync({ id: player.player_id, data: changes })
+            showSnackbar('Changes saved', 'success')
+        } catch (err) {
+            showSnackbar(err instanceof Error ? err.message : 'Failed to save your changes', 'error')
+        }
+    }
+
+    return (
+        <Stack component="form" spacing={2.5} sx={{ maxWidth: 520 }} onSubmit={handleSubmit}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { sm: '1fr 1fr' }, gap: 2.5 }}>
+                <TextField
+                    required
+                    autoComplete="given-name"
+                    label="First Name"
+                    value={form.first_name}
+                    onChange={(e) => change({ first_name: e.target.value })}
+                />
+                <TextField
+                    required
+                    autoComplete="family-name"
+                    label="Last Name"
+                    value={form.last_name}
+                    onChange={(e) => change({ last_name: e.target.value })}
+                />
+            </Box>
+            <TextField
+                autoComplete="tel"
+                label="Phone"
+                type="tel"
+                value={form.phone}
+                onChange={(e) => change({ phone: e.target.value })}
+            />
+            <div>
+                <Typography fontWeight={600}>{player.email}</Typography>
+                <Typography color="text.secondary" variant="body2">
+                    The Google account you sign in with. To change it, text the league at{' '}
+                    <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+                        {LEAGUE_PHONE}
+                    </Box>
+                    .
+                </Typography>
+            </div>
+
+            <div>
+                <Typography component="h2" sx={{ mb: 1 }} variant="h6">
+                    Emails
+                </Typography>
+                {EMAILS.map(({ field, label, text }) => (
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                checked={form[field] ?? false}
+                                slotProps={{ input: { 'aria-label': label, role: 'switch' } }}
+                                onChange={(_, checked) => change({ [field]: checked })}
+                            />
+                        }
+                        key={field}
+                        label={
+                            <>
+                                <Typography fontWeight={600}>{label}</Typography>
+                                <Typography color="text.secondary" variant="body2">
+                                    {text}
+                                </Typography>
+                            </>
+                        }
+                        labelPlacement="start"
+                        sx={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            gap: 2,
+                            mx: 0,
+                            py: 1.5,
+                            borderTop: 1,
+                            borderColor: 'divider',
+                        }}
+                    />
+                ))}
+            </div>
+            <Button
+                disabled={!changed || updatePlayer.isPending}
+                size="large"
+                type="submit"
+                variant="contained"
+            >
+                {updatePlayer.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+        </Stack>
+    )
+}

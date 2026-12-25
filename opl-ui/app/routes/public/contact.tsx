@@ -1,19 +1,8 @@
-import {
-    Box,
-    Button,
-    Container,
-    Divider,
-    Link,
-    MenuItem,
-    Paper,
-    TextField,
-    Typography,
-} from '@mui/material'
+import { Box, Button, Card, Link, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 
 import { api, DEMO_MODE, env, LEAGUE_PHONE, LEAGUE_SMS, useSnackbar } from '~/lib'
-
 
 const REASONS = ['Bug Report', 'Issue with My Account', 'Issue Concerning CSOPL', 'General Question', 'Other'] as const
 
@@ -70,24 +59,16 @@ export const ContactPage: React.FC = () => {
     }
 
     return (
-        <Container maxWidth="sm" sx={{ py: { xs: 4, md: 6 } }}>
-            <Typography
-                gutterBottom
-                sx={{ fontSize: { xs: '1.75rem', md: '2.5rem' } }}
-                variant="h3"
-            >
+        <Box sx={{ maxWidth: 620 }}>
+            <Typography component="h1" sx={{ mb: 1 }} variant="h4">
                 Contact Us
             </Typography>
-            <Divider sx={{ mb: 4 }} />
-
-            <Paper sx={{ p: 4 }}>
-                <Typography color="text.secondary" sx={{ mb: 3 }} variant="body1">
-                    Have a bug to report, an issue, or a question? Let us know and we'll get back to you.
-                    You can also text the league at{' '}
-                    <Link href={LEAGUE_SMS}>{LEAGUE_PHONE}</Link>.
-                </Typography>
-
-                <Box component="form" sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }} onSubmit={handleSubmit}>
+            <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+                Have a bug to report, an issue, or a question? Let us know and we'll get back to
+                you. You can also text the league at <Link href={LEAGUE_SMS}>{LEAGUE_PHONE}</Link>.
+            </Typography>
+            <Card sx={{ p: { xs: 2, md: 2.75 }, borderRadius: 5.5 }}>
+                <Stack component="form" spacing={2.5} onSubmit={handleSubmit}>
                     <TextField
                         fullWidth
                         required
@@ -119,11 +100,11 @@ export const ContactPage: React.FC = () => {
                         type="submit"
                         variant="contained"
                     >
-                        {submitting ? 'Submitting...' : 'Submit'}
+                        {submitting ? 'Sending...' : 'Send Message'}
                     </Button>
-                </Box>
-            </Paper>
-        </Container>
+                </Stack>
+            </Card>
+        </Box>
     )
 }
 

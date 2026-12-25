@@ -1,47 +1,9 @@
-import {
-    ContactSupport as ContactSupportIcon,
-    Dashboard as DashboardIcon,
-    EmojiEvents as EmojiEventsIcon,
-    HelpOutline as HelpIcon,
-    Home as HomeIcon,
-    Leaderboard as LeaderboardIcon,
-    Login as LoginIcon,
-    Logout as LogoutIcon,
-    Mail as MailIcon,
-    Menu as MenuIcon,
-    People as PeopleIcon,
-    Person as PersonIcon,
-    Sports as SportsIcon,
-} from '@mui/icons-material'
-import {
-    Alert,
-    AppBar,
-    Avatar,
-    Backdrop,
-    Box,
-    Button,
-    CircularProgress,
-    Divider,
-    Drawer,
-    IconButton,
-    List,
-    ListItem,
-    ListItemButton,
-    ListItemIcon,
-    ListItemText,
-    Menu,
-    MenuItem,
-    Toolbar,
-    Typography,
-    useMediaQuery,
-    useTheme,
-} from '@mui/material'
+import { Alert, Backdrop, Box, Button, CircularProgress, Link, Typography } from '@mui/material'
 import { useGoogleOAuth } from '@react-oauth/google'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Outlet, useNavigate, useLocation } from 'react-router'
+import { Link as RouterLink, Outlet, useLocation, useNavigate } from 'react-router'
 
-import { DEMO_MODE, takeReturnPath, useAuth, useSnackbar } from '~/lib'
-
+import { appHome, DEMO_MODE, JOIN_OPEN, takeReturnPath, useAuth, type User, useSnackbar } from '~/lib'
 
 const isInAppBrowser = () => {
     if (typeof navigator === 'undefined') {return false}
@@ -49,30 +11,10 @@ const isInAppBrowser = () => {
     return /FBAN|FBAV|Instagram|FB_IAB/.test(navigator.userAgent)
 }
 
-const navItems = [
-    { label: 'Home', path: '/' },
+const footerLinks = [
     { label: 'About CSOPL', path: '/about' },
     { label: 'Help', path: '/help' },
-    { label: 'Join CSOPL', path: '/join' }, // Remove when registration closes (see routes.ts)
-]
-
-const adminNavItems = [
-    { label: 'Home', path: '/', icon: <HomeIcon /> },
-    { label: 'Dashboard', path: '/dashboard', icon: <DashboardIcon /> },
-    { label: 'Players', path: '/players', icon: <PeopleIcon /> },
-    { label: 'Divisions', path: '/divisions', icon: <EmojiEventsIcon /> },
-    { label: 'Matches', path: '/matches', icon: <SportsIcon /> },
-    { label: 'Standings', path: '/standings', icon: <LeaderboardIcon /> },
-    { label: 'Message Center', path: '/messages', icon: <MailIcon /> },
-]
-
-const playerNavItems = [
-    { label: 'Home', path: '/', icon: <HomeIcon /> },
-    { label: 'My Profile', path: '/profile', icon: <PersonIcon /> },
-    { label: 'Standings', path: '/standings', icon: <LeaderboardIcon /> },
-    { label: 'Messages', path: '/messages', icon: <MailIcon /> },
-    { label: 'Contact Us', path: '/contact', icon: <ContactSupportIcon /> },
-    { label: 'Help', path: '/help', icon: <HelpIcon /> },
+    ...(JOIN_OPEN ? [{ label: 'Join CSOPL', path: '/join' }] : []),
 ]
 
 const InAppBrowserBanner: React.FC = () => {
@@ -114,70 +56,104 @@ const InAppBrowserBanner: React.FC = () => {
     )
 }
 
+/**
+ * Google only signs people in from its own button, so that lies unseen over our text and takes
+ * the click. Our text is hidden from screen readers, which read Google's button instead.
+ */
+const PlayerSignIn: React.FC<{ googleRef: React.RefObject<HTMLDivElement | null> }> = ({ googleRef }) => {
+    const [focused, setFocused] = useState(false)
+
+    // Google's button is in a frame, so all this page can tell is that focus left it for there
+    useEffect(() => {
+        const handleBlur = () => setFocused(!!googleRef.current?.contains(document.activeElement))
+        const handleFocus = () => setFocused(false)
+
+        window.addEventListener('blur', handleBlur)
+        window.addEventListener('focus', handleFocus)
+
+        return () => {
+            window.removeEventListener('blur', handleBlur)
+            window.removeEventListener('focus', handleFocus)
+        }
+    }, [googleRef])
+
+    return (
+        <Box
+            sx={{
+                position: 'relative',
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 48,
+                px: 1,
+                borderRadius: 3,
+                '&:hover': { textDecoration: 'underline', textUnderlineOffset: 3 },
+                outline: focused ? '3px solid' : undefined,
+            }}
+        >
+            <Typography aria-hidden component="span" fontWeight={700}>
+                Player Sign In
+            </Typography>
+            <Box
+                ref={googleRef}
+                sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    opacity: 0,
+                    overflow: 'hidden',
+                    '& iframe': { width: '100% !important', height: '100% !important' },
+                }}
+            />
+        </Box>
+    )
+}
+
 export const PublicLayout: React.FC = () => {
-    const [mobileOpen, setMobileOpen] = useState(false)
-    const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
     const [demoLoading, setDemoLoading] = useState(false)
     const navigate = useNavigate()
-    const location = useLocation()
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
-    const { user, login, demoLogin, logout } = useAuth()
+    const { pathname } = useLocation()
+    const { user, login, demoLogin } = useAuth()
     const { showSnackbar } = useSnackbar()
     const { clientId, scriptLoadedSuccessfully } = useGoogleOAuth()
-    const desktopGoogleBtnRef = useRef<HTMLDivElement>(null)
-    const mobileGoogleBtnRef = useRef<HTMLDivElement>(null)
+    const headerGoogleRef = useRef<HTMLDivElement>(null)
+    const footerGoogleRef = useRef<HTMLDivElement>(null)
 
-    const profileMenuItems = user?.is_admin ? adminNavItems : playerNavItems
-
-    const handleDemoLogin = useCallback(
-        async (role: 'admin' | 'player') => {
-            setDemoLoading(true)
-
-            try {
-                const result = await demoLogin(role)
-
-                if (result.success && result.user) {
-                    navigate(takeReturnPath() ?? (result.user.is_admin ? '/dashboard' : '/profile'))
-                } else if (result.error) {
-                    showSnackbar(result.error, 'error')
-                }
-            } finally {
-                setDemoLoading(false)
-            }
-        },
-        [demoLogin, navigate, showSnackbar],
-    )
-
-    const handleGoogleSuccess = useCallback(
-        async (response: Parameters<typeof login>[0]) => {
-            const result = await login(response)
-
+    const openApp = useCallback(
+        (result: { success: boolean; user?: User; error?: string }) => {
             if (result.success && result.user) {
-                navigate(takeReturnPath() ?? (result.user.is_admin ? '/dashboard' : '/profile'))
+                navigate(takeReturnPath() ?? appHome(result.user).path)
             } else if (result.error) {
                 showSnackbar(result.error, 'error')
             }
         },
-        [login, navigate, showSnackbar],
+        [navigate, showSnackbar],
     )
+
+    const handleDemoLogin = async (role: 'admin' | 'player') => {
+        setDemoLoading(true)
+
+        try {
+            openApp(await demoLogin(role))
+        } finally {
+            setDemoLoading(false)
+        }
+    }
 
     useEffect(() => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const google = (window as any).google
 
-        if (!google?.accounts?.id || user) {
+        if (!google?.accounts?.id || user || DEMO_MODE) {
             return
         }
 
         google.accounts.id.initialize({
             client_id: clientId,
-            callback: (response: { credential: string }) => {
-                handleGoogleSuccess({ credential: response.credential })
+            callback: async (response: { credential: string }) => {
+                openApp(await login({ credential: response.credential }))
             },
         })
 
-        for (const ref of [desktopGoogleBtnRef, mobileGoogleBtnRef]) {
+        for (const ref of [headerGoogleRef, footerGoogleRef]) {
             if (ref.current) {
                 google.accounts.id.renderButton(ref.current, {
                     type: 'standard',
@@ -186,247 +162,113 @@ export const PublicLayout: React.FC = () => {
                 })
             }
         }
-    }, [clientId, scriptLoadedSuccessfully, handleGoogleSuccess, user])
+    }, [clientId, scriptLoadedSuccessfully, login, openApp, user])
 
-    const drawer = (
-        <Box sx={{ p: 2 }}>
-            <List>
-                {navItems.map((item) => (
-                    <ListItem disablePadding key={item.path}>
-                        <ListItemButton
-                            selected={location.pathname === item.path}
-                            onClick={() => {
-                                navigate(item.path)
-                                setMobileOpen(false)
-                            }}
-                        >
-                            <ListItemText primary={item.label} />
-                        </ListItemButton>
-                    </ListItem>
-                ))}
-                {user ? (
-                    <>
-                        <Divider sx={{ my: 1 }} />
-                        {profileMenuItems.map((item) => (
-                            <ListItem disablePadding key={item.path}>
-                                <ListItemButton
-                                    onClick={() => {
-                                        navigate(item.path)
-                                        setMobileOpen(false)
-                                    }}
-                                >
-                                    <ListItemIcon sx={{ minWidth: 36 }}>{item.icon}</ListItemIcon>
-                                    <ListItemText primary={item.label} />
-                                </ListItemButton>
-                            </ListItem>
-                        ))}
-                        <Divider sx={{ my: 1 }} />
-                        <ListItem disablePadding>
-                            <ListItemButton
-                                onClick={() => {
-                                    logout()
-                                    showSnackbar('You have been signed out', 'success')
-                                    setMobileOpen(false)
-                                }}
-                            >
-                                <ListItemIcon sx={{ minWidth: 36 }}>
-                                    <LogoutIcon />
-                                </ListItemIcon>
-                                <ListItemText primary="Logout" />
-                            </ListItemButton>
-                        </ListItem>
-                    </>
-                ) : DEMO_MODE ? (
-                    <>
-                        <Divider sx={{ my: 1 }} />
-                        <ListItem disablePadding>
-                            <ListItemButton onClick={() => { handleDemoLogin('admin'); setMobileOpen(false) }}>
-                                <ListItemIcon sx={{ minWidth: 36 }}><LoginIcon /></ListItemIcon>
-                                <ListItemText primary="Try Admin" />
-                            </ListItemButton>
-                        </ListItem>
-                        <ListItem disablePadding>
-                            <ListItemButton onClick={() => { handleDemoLogin('player'); setMobileOpen(false) }}>
-                                <ListItemIcon sx={{ minWidth: 36 }}><LoginIcon /></ListItemIcon>
-                                <ListItemText primary="Try Player" />
-                            </ListItemButton>
-                        </ListItem>
-                    </>
-                ) : (
-                    <>
-                        <Divider sx={{ my: 1 }} />
-                        <ListItem disablePadding>
-                            <Box sx={{ position: 'relative', width: '100%' }}>
-                                <ListItemButton>
-                                    <ListItemIcon sx={{ minWidth: 36 }}>
-                                        <LoginIcon />
-                                    </ListItemIcon>
-                                    <ListItemText primary="Sign In" />
-                                </ListItemButton>
-                                <Box
-                                    ref={mobileGoogleBtnRef}
-                                    sx={{
-                                        position: 'absolute',
-                                        inset: 0,
-                                        opacity: 0,
-                                        overflow: 'hidden',
-                                        '& iframe': { width: '100% !important', height: '100% !important' },
-                                    }}
-                                />
-                            </Box>
-                        </ListItem>
-                    </>
-                )}
-            </List>
-        </Box>
-    )
+    const renderAccount = () => {
+        if (user) {
+            const { label, path } = appHome(user)
 
-    const inAppBrowser = isInAppBrowser()
+            return (
+                <Button component={RouterLink} to={path} variant="outlined">
+                    {label}
+                </Button>
+            )
+        }
+
+        if (DEMO_MODE) {
+            return (
+                <Box sx={{ display: 'flex', flexShrink: 0, gap: 1 }}>
+                    <Button sx={{ px: 1.25 }} variant="outlined" onClick={() => handleDemoLogin('admin')}>
+                        Try Admin
+                    </Button>
+                    <Button sx={{ px: 1.25 }} variant="outlined" onClick={() => handleDemoLogin('player')}>
+                        Try Player
+                    </Button>
+                </Box>
+            )
+        }
+
+        return <PlayerSignIn googleRef={headerGoogleRef} />
+    }
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-            {inAppBrowser && !user && (
-                <InAppBrowserBanner />
-            )}
-            <AppBar
-                color="default"
-                elevation={1}
-                position="sticky"
-                sx={{ bgcolor: 'primary.main' }}
+        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
+            {isInAppBrowser() && !user && <InAppBrowserBanner />}
+            <Box
+                component="header"
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                    width: '100%',
+                    maxWidth: 1120,
+                    mx: 'auto',
+                    px: { xs: 2, md: 4 },
+                    pt: { xs: 1, md: 2 },
+                }}
             >
-                <Toolbar>
-                    {isMobile && (
-                        <IconButton
-                            aria-label="Open menu"
-                            edge="start"
-                            sx={{ mr: 1 }}
-                            onClick={() => setMobileOpen(true)}
-                        >
-                            <MenuIcon />
-                        </IconButton>
-                    )}
+                <Link component={RouterLink} sx={{ display: 'flex', minWidth: 0 }} to="/">
                     <Box
                         alt="CSOPL"
                         component="img"
                         src="/img/csopl-logo-transparent.svg"
-                        sx={{ height: 40, cursor: 'pointer' }}
-                        onClick={() => navigate('/')}
+                        sx={{
+                            height: { xs: 40, md: 56 },
+                            // Gives way to the demo's two buttons on the narrowest phones
+                            minWidth: 0,
+                            objectFit: 'contain',
+                        }}
                     />
-                    {!isMobile && (
-                        <Box sx={{ display: 'flex', alignItems: 'center', ml: 'auto', gap: 1 }}>
-                            {navItems.map((item) => (
-                                <Button
-                                    key={item.path}
-                                    sx={{
-                                        color:
-                                            location.pathname === item.path
-                                                ? 'primary.light'
-                                                : 'inherit',
-                                    }}
-                                    onClick={() => navigate(item.path)}
-                                >
-                                    {item.label}
-                                </Button>
-                            ))}
-                            {user ? (
-                                <>
-                                    <IconButton onClick={(e) => setAnchorEl(e.currentTarget)}>
-                                        <Avatar
-                                            src={user.picture ?? undefined}
-                                            sx={{ width: 32, height: 32 }}
-                                        />
-                                    </IconButton>
-                                    <Menu
-                                        anchorEl={anchorEl}
-                                        open={Boolean(anchorEl)}
-                                        onClose={() => setAnchorEl(null)}
-                                    >
-                                        {profileMenuItems.map((item) => (
-                                            <MenuItem
-                                                key={item.path}
-                                                onClick={() => {
-                                                    setAnchorEl(null)
-                                                    navigate(item.path)
-                                                }}
-                                            >
-                                                <ListItemIcon>{item.icon}</ListItemIcon>
-                                                {item.label}
-                                            </MenuItem>
-                                        ))}
-                                        <Divider />
-                                        <MenuItem
-                                            onClick={() => {
-                                                setAnchorEl(null)
-                                                logout()
-                                                showSnackbar('You have been signed out', 'success')
-                                            }}
-                                        >
-                                            <ListItemIcon>
-                                                <LogoutIcon />
-                                            </ListItemIcon>
-                                            Logout
-                                        </MenuItem>
-                                    </Menu>
-                                </>
-                            ) : DEMO_MODE ? (
-                                <Box sx={{ display: 'flex', gap: 1 }}>
-                                    <Button
-                                        startIcon={<LoginIcon />}
-                                        sx={{ color: 'inherit' }}
-                                        variant="outlined"
-                                        onClick={() => handleDemoLogin('admin')}
-                                    >
-                                        Try Admin
-                                    </Button>
-                                    <Button
-                                        startIcon={<LoginIcon />}
-                                        sx={{ color: 'inherit' }}
-                                        variant="outlined"
-                                        onClick={() => handleDemoLogin('player')}
-                                    >
-                                        Try Player
-                                    </Button>
-                                </Box>
-                            ) : (
-                                <Box sx={{ position: 'relative' }}>
-                                    <Button
-                                        startIcon={<LoginIcon />}
-                                        sx={{ color: 'inherit' }}
-                                    >
-                                        Sign In
-                                    </Button>
-                                    <Box
-                                        ref={desktopGoogleBtnRef}
-                                        sx={{
-                                            position: 'absolute',
-                                            inset: 0,
-                                            opacity: 0,
-                                            overflow: 'hidden',
-                                            '& iframe': { width: '100% !important', height: '100% !important' },
-                                        }}
-                                    />
-                                </Box>
-                            )}
-                        </Box>
-                    )}
-                </Toolbar>
-            </AppBar>
+                </Link>
+                {renderAccount()}
+            </Box>
 
-            <Drawer
-                ModalProps={{ keepMounted: true }}
-                open={mobileOpen}
-                sx={{ display: { sm: 'none' }, '& .MuiDrawer-paper': { width: 240 } }}
-                variant="temporary"
-                onClose={() => setMobileOpen(false)}
-            >
-                {drawer}
-            </Drawer>
-
-            <Box sx={{ flexGrow: 1 }}>
+            <Box component="main" sx={{ flexGrow: 1 }}>
                 <Outlet />
             </Box>
 
-            <Backdrop open={demoLoading} sx={{ zIndex: (theme) => theme.zIndex.modal + 1, flexDirection: 'column', gap: 2 }}>
+            <Box
+                component="footer"
+                sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    columnGap: 1.5,
+                    px: 2,
+                    pt: 3,
+                    pb: 5,
+                    color: 'text.secondary',
+                }}
+            >
+                {footerLinks.map(({ label, path }) => (
+                    <Link
+                        aria-current={pathname === path ? 'page' : undefined}
+                        component={RouterLink}
+                        key={path}
+                        sx={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            minHeight: 48,
+                            px: 1,
+                            color: 'inherit',
+                            fontWeight: 700,
+                            '&[aria-current]': { color: 'text.primary' },
+                        }}
+                        to={path}
+                        underline="hover"
+                    >
+                        {label}
+                    </Link>
+                ))}
+                {!user && !DEMO_MODE && <PlayerSignIn googleRef={footerGoogleRef} />}
+            </Box>
+
+            <Backdrop
+                open={demoLoading}
+                sx={{ zIndex: (theme) => theme.zIndex.modal + 1, flexDirection: 'column', gap: 2 }}
+            >
                 <CircularProgress color="inherit" />
                 <Typography color="inherit" variant="h6">
                     Starting demo server...

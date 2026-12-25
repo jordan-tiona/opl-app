@@ -47,7 +47,7 @@ const ExternalLinkDialog: React.FC<ExternalLinkDialogProps> = ({ url, onClose })
         <DialogActions>
             <Button onClick={onClose}>Cancel</Button>
             <Button {...NEW_TAB} href={url.href} variant="contained" onClick={onClose}>
-                Open site
+                Open Site
             </Button>
         </DialogActions>
     </Dialog>

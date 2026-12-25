@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import type { Division, Match, MatchChat, MatchChatSummary, Player, Session } from '../app/lib'
 import { isAdminPath } from '../app/lib/access'
 import { recentMatches } from '../app/lib/division-matches'
+import { formatWeekRange } from '../app/lib/utils'
 import routes from '../app/routes'
 
 import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test } from './helpers'
@@ -23,10 +24,10 @@ test('the route config has signed-in pages, and some for admins only', () => {
 
 test.describe('signed out', () => {
     const pages = [
-        ['/', 'Colorado Springs One Pocket League'],
+        ['/', 'Colorado Springs One-Pocket League'],
         ['/about', 'About CSOPL'],
         ['/help', 'How to Use the App'],
-        ['/join', 'Join CSOPL'],
+        ['/join', 'Join the league'],
     ]
 
     for (const [path, heading] of pages) {
@@ -36,13 +37,41 @@ test.describe('signed out', () => {
         })
     }
 
+    test('says when a page is missing, with a way out', async ({ page, pageErrors }) => {
+        await page.goto('/no-such-page')
+        await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
+        expect(pageErrors.splice(0)).toEqual([expect.stringContaining('404')])
+        await page.getByRole('link', { name: 'Go to the League Site' }).click()
+        await expect(
+            page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
+        ).toBeVisible()
+    })
+
+    for (const path of ['/about', '/help']) {
+        test(`links to every section of ${path}`, async ({ page }) => {
+            await page.goto(path)
+            const links = page.getByRole('navigation', { name: 'On this page' }).getByRole('link')
+
+            for (const link of await links.all()) {
+                const id = (await link.getAttribute('href'))!
+
+                await expect(page.locator(id).getByRole('heading', { level: 2 })).toHaveText(
+                    (await link.textContent())!,
+                )
+            }
+
+            await links.last().click()
+            await expect(page.locator((await links.last().getAttribute('href'))!)).toBeInViewport()
+        })
+    }
+
     // The print page is outside the signed-in layout, so it checks for itself. Signed-out
     // visitors go to /login, which passes them on to the home page and its sign-in button.
     for (const path of [...signedInPaths, '/matches/print?match_id=1']) {
         test(`is sent from ${path} to sign in`, async ({ page }) => {
             await page.goto(path)
             await expect(
-                page.getByRole('heading', { name: 'Colorado Springs One Pocket League' }),
+                page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
             ).toBeVisible()
             expect(new URL(page.url()).pathname).toBe('/')
         })
@@ -60,23 +89,70 @@ test.describe('player opening an admin page', () => {
     }
 })
 
-/** Whether the menu button is still at the top of the screen after scrolling to the bottom. */
-const expectBarStays = async (page: Page) => {
-    const menu = page.getByRole('button', { name: 'Open menu' })
+/** Whether part of the navigation is still on screen after scrolling to the bottom. */
+const expectStaysOnScreen = async (page: Page, navigation: Locator) => {
+    await expect(navigation).toBeInViewport({ ratio: 0.95 })
+    // Again until it moves, because there's nothing to scroll before the page has loaded
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                window.scrollTo(0, document.body.scrollHeight)
 
-    await expect(menu).toBeInViewport()
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
-    await expect(menu).toBeInViewport()
+                return window.scrollY
+            }),
+        )
+        .toBeGreaterThan(200)
+    await expect(navigation).toBeInViewport({ ratio: 0.95 })
 }
 
 test.describe('signed out on a phone', () => {
     test.use(PHONE)
 
-    test('keeps the top bar on screen while scrolling', async ({ page }) => {
-        await page.goto('/about')
-        await expect(page.getByRole('heading', { name: 'About CSOPL' })).toBeVisible()
-        await expectBarStays(page)
+    test('finds signing in at the top and the other pages at the bottom', async ({ page }) => {
+        await page.goto('/')
+        await expect(page.getByRole('banner').getByText('Player Sign In')).toBeInViewport()
+
+        const footer = page.getByRole('contentinfo')
+
+        for (const [link, heading] of [
+            ['About CSOPL', 'About CSOPL'],
+            ['Help', 'How to Use the App'],
+            ['Join CSOPL', 'Join the league'],
+        ]) {
+            await footer.getByRole('link', { name: link }).click()
+            await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+        }
+
+        await page.getByRole('banner').getByRole('link', { name: 'CSOPL' }).click()
+        await expect(page).toHaveURL('/')
+    })
+
+    test('can join from the bar while the other join button is off screen', async ({ page }) => {
+        await page.goto('/')
+        const join = page.getByRole('link', { name: 'Join the league' })
+
+        // Only the one at the top, until it's scrolled away
+        await expect(join).toHaveCount(1)
+        await page.getByRole('heading', { name: 'How a match week goes' }).scrollIntoViewIfNeeded()
+        await expect(join).toHaveCount(2)
+        await join.last().click()
+
+        await expect(page.getByLabel('Name')).toBeInViewport()
+        await expect(join).toHaveCount(1)
+
+        await page.getByRole('button', { name: 'Join the League' }).click()
+        await expect(page.getByText('Enter your name')).toBeVisible()
+        await expect(page.getByLabel('Name')).toBeFocused()
+    })
+
+    test('explains the weight with an example match', async ({ page }) => {
+        await page.goto('/')
+        const example = page.getByRole('figure').filter({ hasText: 'Example match' })
+
+        await expect(example.getByText('Rating 640')).toBeVisible()
+        await expect(example.getByText('Rating 520')).toBeVisible()
+        await expect(example.getByText('9', { exact: true })).toBeVisible()
+        await expect(example.getByText('7', { exact: true })).toBeVisible()
     })
 })
 
@@ -84,28 +160,138 @@ test.describe('player on a phone', () => {
     test.use(PHONE)
     test.beforeEach(({ page }) => signIn(page, demoPlayer()))
 
-    test('keeps the top bar on screen while scrolling', async ({ page }) => {
-        await page.goto('/profile?tab=upcoming')
-        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
-        await expectBarStays(page)
+    test('keeps the tabs on screen while scrolling', async ({ page }) => {
+        await page.goto('/profile/matches')
+        await expect(page.getByRole('heading', { name: 'Your Matches' })).toBeVisible()
+        await expectStaysOnScreen(page, page.getByRole('navigation', { name: 'Main' }))
     })
 
-    test('shows their profile in tabs', async ({ page }) => {
+    test('gets around with the tabs, and to the rest from More', async ({ page }) => {
         await page.goto('/profile')
-        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
-        await expect(page.getByRole('heading', { name: 'Upcoming' })).toBeVisible()
+        const tabs = page.getByRole('navigation', { name: 'Main' })
 
-        await page.getByRole('tab', { name: 'Upcoming' }).click()
-        await expect(page).toHaveURL(/tab=upcoming/)
-        await page.getByRole('tab', { name: 'Completed' }).click()
-        await expect(page).toHaveURL(/tab=completed/)
+        await tabs.getByRole('link', { name: 'Messages' }).click()
+        await expect(page).toHaveURL(/messages/)
+        await expect(tabs.getByRole('link', { name: 'Messages' })).toHaveAttribute(
+            'aria-current',
+            'page',
+        )
 
-        // Coming back keeps the tab
-        await page.reload()
-        await expect(page.getByRole('tab', { name: 'Completed' })).toHaveAttribute(
+        const more = tabs.getByRole('button', { name: 'More' })
+        const menu = page.getByRole('dialog')
+
+        for (const [name, url] of [
+            ['Standings', /standings/],
+            ['Your Account', /account/],
+            ['Contact Us', /contact/],
+        ] as const) {
+            await more.click()
+            await menu.getByRole('link', { name }).click()
+            await expect(page).toHaveURL(url)
+            await expect(menu).toBeHidden()
+            await expect(more).toHaveAttribute('aria-current', 'true')
+        }
+
+        // Help is outside the app's own layout, so it needs a way back
+        await more.click()
+        await menu.getByRole('link', { name: 'Help' }).click()
+        await page.getByRole('banner').getByRole('link', { name: 'Go to App' }).click()
+        await expect(page).toHaveURL(/profile/)
+
+        await more.click()
+        await menu.getByRole('button', { name: 'Sign Out' }).click()
+        await expect(
+            page.getByRole('heading', { name: 'Colorado Springs One-Pocket League' }),
+        ).toBeVisible()
+    })
+
+    test('stays where it was when More closes', async ({ page }) => {
+        await page.goto('/profile')
+        await expect(page.getByRole('heading', { name: 'Coming Up' })).toBeVisible()
+        await page.evaluate(() => window.scrollTo(0, 100))
+        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+        await expect(page.getByRole('dialog')).toBeHidden()
+        await expect(page.getByRole('button', { name: 'More' })).toBeFocused()
+        expect(await page.evaluate(() => window.scrollY)).toBe(100)
+    })
+
+    test('keeps score on the whole screen, and can leave it for later', async ({ page, request }) => {
+        const player = demoPlayer()
+        const matches = await apiGet<Match[]>(
+            request,
+            player,
+            `/matches/?player_id=${player.player_id}`,
+        )
+        const match = matches.find(
+            (m) => !m.completed && !m.incompleted && !m.is_bye && !m.score_status,
+        )!
+
+        await page.goto(`/score/${match.match_id}`)
+        const more = page.getByRole('button', { name: 'One ball more for you' })
+
+        // Nothing covers the button, and nothing is off screen
+        await more.click()
+        const button = (await more.boundingBox())!
+
+        expect(button.y + button.height).toBeLessThanOrEqual(PHONE.viewport.height)
+        await expect(page.getByRole('region', { name: 'You' })).toContainText('1/')
+
+        await page.getByRole('button', { name: 'Games' }).click()
+        await page.getByRole('button', { name: 'Leave for Now' }).click()
+        await expect(page).toHaveURL(/\/profile$/)
+        await page.goto(`/score/${match.match_id}`)
+        await expect(page.getByRole('region', { name: 'You' })).toContainText('1/')
+    })
+
+    test('opens every match and their rating from home, and comes back', async ({ page }) => {
+        await page.goto('/profile')
+        await page.getByRole('link', { name: 'See all played matches' }).click()
+        await expect(page).toHaveURL(/tab=played/)
+        await expect(page.getByRole('tab', { name: 'Played' })).toHaveAttribute(
             'aria-selected',
             'true',
         )
+
+        // Coming back keeps the tab
+        await page.getByRole('tab', { name: 'Upcoming' }).click()
+        await expect(page).not.toHaveURL(/tab=/)
+        await page.getByRole('button', { name: 'Back' }).click()
+        await expect(page).toHaveURL(/\/profile$/)
+
+        await page.getByRole('region', { name: 'Your season' }).getByRole('link').click()
+        await expect(page.getByRole('heading', { name: 'Your Rating' })).toBeVisible()
+        await expect(page.getByText('Rating History')).toBeVisible()
+    })
+
+    test('finds themselves in the standings', async ({ page }) => {
+        const player = demoPlayer()
+
+        await page.goto('/standings')
+        const row = page.getByRole('row').filter({ hasText: 'You' })
+
+        await expect(row).toHaveCount(1)
+        await expect(row).toContainText(player.name!)
+        // Only admins can open a player's page
+        await expect(row.getByRole('link')).toHaveCount(0)
+    })
+
+    test('changes their phone number and email settings', async ({ page }) => {
+        await page.goto('/account')
+        const save = page.getByRole('button', { name: 'Save Changes' })
+        const reminders = page.getByRole('switch', { name: 'Match reminders' })
+        const before = await reminders.isChecked()
+
+        await expect(save).toBeDisabled()
+        await page.getByLabel('Phone').fill('719-555-0123')
+        await reminders.click()
+        await save.click()
+        await expect(page.getByText('Changes saved')).toBeVisible()
+        await expect(save).toBeDisabled()
+
+        await page.reload()
+        await expect(page.getByLabel('Phone')).toHaveValue('719-555-0123')
+        await expect(reminders).toBeChecked({ checked: !before })
     })
 
     for (const [path, heading] of [
@@ -119,11 +305,66 @@ test.describe('player on a phone', () => {
         })
     }
 
-    test('says which session each completed match is from', async ({ page, request }) => {
+    test('says which session played matches are from', async ({ page, request }) => {
         const [session] = await apiGet<Session[]>(request, demoPlayer(), '/sessions/')
 
-        await page.goto('/profile?tab=completed')
-        await expect(page.getByText(session.name, { exact: true }).first()).toBeVisible()
+        await page.goto('/profile/matches?tab=played')
+        await expect(page.getByRole('heading', { name: session.name })).toBeVisible()
+    })
+
+    test('opens a played match for its games and receipt', async ({ page }) => {
+        await page.goto('/profile/matches?tab=played')
+        await page.getByRole('button', { name: /(Won|Lost)$/ }).first().click()
+        await expect(page.getByText(/^Your rating went from \d+ to \d+$/)).toBeVisible()
+        await page.getByRole('button', { name: 'See Receipt' }).click()
+        await expect(page.getByRole('dialog', { name: 'Dues Receipt' })).toBeVisible()
+    })
+
+    test('opens a chat from the inbox, and goes back to it', async ({ page }) => {
+        await page.goto('/messages')
+        await page.getByRole('button', { name: /new|Say hi|Week \d+/ }).first().click()
+        const chat = page.getByRole('dialog')
+
+        await expect(chat.getByRole('log')).toBeVisible()
+        await expect(page).toHaveURL(/match=\d+/)
+        await chat.getByRole('button', { name: 'Back' }).click()
+        await expect(chat).toBeHidden()
+        await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible()
+    })
+
+    test('lists closed chats last, and opens them to read', async ({ page, request }) => {
+        const player = demoPlayer()
+        const matches = await apiGet<Match[]>(
+            request,
+            player,
+            `/matches/?player_id=${player.player_id}&completed=true`,
+        )
+        const played = matches.find((m) => !m.is_bye)!
+
+        // Nobody has written in a chat that's closed in the demo data
+        await page.route('**/match-messages/', async (route) => {
+            const response = await route.fetch()
+            const closed: MatchChatSummary = {
+                match_id: played.match_id,
+                scheduled_date: played.scheduled_date,
+                opponent_name: 'Closed Opponent',
+                last_message: 'Good games',
+                last_message_at: `${played.scheduled_date}Z`,
+                unread_count: 0,
+            }
+
+            await route.fulfill({ response, json: [closed, ...(await response.json())] })
+        })
+        await page.goto('/messages')
+
+        const chats = page.getByRole('button', { name: /Week \d+/ })
+
+        await expect(chats.first()).not.toContainText('Closed')
+        await expect(chats.last()).toContainText('Closed Opponent')
+        await expect(chats.last()).toContainText('· Closed')
+        await chats.last().click()
+        await expect(page.getByText('This chat closed at the end of the match week.')).toBeVisible()
+        await expect(page.getByRole('textbox', { name: 'Message' })).toBeHidden()
     })
 
     test('sends a message in a match chat', async ({ page, request }) => {
@@ -152,20 +393,16 @@ test.describe('player on a phone', () => {
         )
         const match = matches.find((m) => m.match_id === open!.match_id)!
 
-        // Open it from the profile, where players find it
-        await page.goto('/profile?tab=upcoming')
+        // Too short for all the messages
+        await page.setViewportSize({ width: 390, height: 480 })
+        await page.goto('/profile/matches')
         const opponent = open!.players.find((p) => p.player_id !== player.player_id)!
-        const card = page
-            .locator('.MuiCard-root')
-            .filter({ hasText: `vs. ${opponent.name}` })
-            .filter({
-                hasText: new Date(match.scheduled_date).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                }),
-            })
+        const row = page
+            .getByRole('listitem')
+            .filter({ hasText: opponent.name })
+            .filter({ hasText: formatWeekRange(match.scheduled_date) })
 
-        await card.getByRole('button', { name: 'Message' }).click()
+        await row.getByRole('button', { name: /^Message/ }).click()
         const dialog = page.getByRole('dialog')
         const text = `See you at 7? (${Date.now()})`
 
@@ -173,6 +410,11 @@ test.describe('player on a phone', () => {
         await dialog.getByRole('button', { name: 'Send' }).click()
         await expect(dialog.getByText(text)).toBeVisible()
         await expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+        // It opens at the newest message, but the notice doesn't scroll away with the old ones
+        expect(await dialog.getByRole('log').evaluate((log) => log.scrollTop)).toBeGreaterThan(0)
+        await expect(dialog.getByText('League admins can also read this chat.')).toBeInViewport({
+            ratio: 1,
+        })
 
         // Links to other sites come with a warning
         const url = `https://pool-hall.example/tables?t=${Date.now()}`
@@ -183,11 +425,22 @@ test.describe('player on a phone', () => {
         const warning = page.getByRole('dialog', { name: 'Open an external site?' })
 
         await expect(warning).toContainText('This link goes to pool-hall.example')
-        await expect(warning.getByRole('link', { name: 'Open site' })).toHaveAttribute('href', url)
+        await expect(warning.getByRole('link', { name: 'Open Site' })).toHaveAttribute('href', url)
         await warning.getByRole('button', { name: 'Cancel' }).click()
         await expect(warning).toBeHidden()
         await expect(dialog.getByRole('button', { name: url })).toBeVisible()
     })
+})
+
+test('a player on a desktop reads a chat next to the inbox', async ({ page }) => {
+    await signIn(page, demoPlayer())
+    await page.goto('/messages')
+    await expect(page.getByText('Pick a chat to read it.')).toBeVisible()
+    await page.getByRole('button', { name: /new|Say hi|Week \d+/ }).first().click()
+
+    await expect(page.getByRole('region', { name: 'Chat' }).getByRole('log')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.locator('main [aria-current]')).toHaveCount(1)
 })
 
 test.describe('admin', () => {
@@ -200,13 +453,23 @@ test.describe('admin', () => {
         ['/sessions', 'Sessions'],
         ['/matches', 'Matches'],
         ['/standings', 'Standings'],
-        ['/messages', 'Message Center'],
+        ['/messages', 'Messages'],
     ]) {
         test(`shows ${path}`, async ({ page }) => {
             await page.goto(path)
             await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
         })
     }
+
+    test('keeps the match filters in place while picking dates', async ({ page }) => {
+        await page.goto('/matches')
+        const player = page.getByRole('combobox', { name: 'Player' })
+        const before = await player.boundingBox()
+
+        await page.getByRole('textbox', { name: 'Dates' }).click()
+        await expect(page.locator('.react-datepicker')).toBeVisible()
+        expect(await player.boundingBox()).toEqual(before)
+    })
 
     test("prints a match's score sheet", async ({ page, request }) => {
         const [match] = await apiGet<Match[]>(
@@ -320,6 +583,75 @@ test.describe('admin', () => {
         expect(changes).toEqual([])
     })
 
+    test('renames a session, keeping the change on the other tab until it is saved', async ({
+        page,
+        request,
+    }) => {
+        const [{ session_id, name }] = await apiGet<Session[]>(request, admin(), '/sessions/')
+        const save = page.getByRole('button', { name: 'Save Changes' })
+        const schedule = page.getByRole('button', { name: 'Schedule Round Robin' })
+
+        await page.goto(`/sessions/${session_id}`)
+        await expect(save).toBeDisabled()
+        await page.getByLabel('Name').fill(`${name} B`)
+        await expect(schedule).toBeDisabled()
+        await page.getByRole('tab', { name: 'Matches' }).click()
+        await page.getByRole('tab', { name: 'Details' }).click()
+        await save.click()
+        await expect(page.getByRole('heading', { name: `${name} B`, level: 1 })).toBeVisible()
+        await expect(save).toBeDisabled()
+        await expect(schedule).toBeEnabled()
+
+        await page.getByLabel('Name').fill(name)
+        await save.click()
+        await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
+    })
+
+    test("exits viewing as a player from any of the player's pages", async ({ page }) => {
+        const id = demoPlayer().player_id
+
+        for (const link of ['See all played matches', null]) {
+            await page.goto(`/players/${id}`)
+            await page.getByRole('link', { name: 'View as Player' }).click()
+            await expect(page.getByText(/^Viewing as/)).toBeVisible()
+
+            if (link) {
+                await page.getByRole('link', { name: link }).click()
+                await expect(page).toHaveURL(/\/profile\/matches/)
+            }
+
+            await page.getByRole('link', { name: 'Exit' }).click()
+            await expect(page).toHaveURL(new RegExp(`/players/${id}$`))
+            await expect(page.getByText(/^Viewing as/)).toBeHidden()
+
+            // Not back to viewing as the player
+            await page.getByRole('button', { name: 'Back to Players' }).click()
+            await expect(page).toHaveURL(/\/players$/)
+        }
+    })
+
+    test('has nothing left to save after the divisions are ticked in another order', async ({
+        page,
+        request,
+    }) => {
+        const [sessions, divisions] = await Promise.all([
+            apiGet<Session[]>(request, admin(), '/sessions/'),
+            apiGet<Division[]>(request, admin(), '/divisions/'),
+        ])
+        const session = sessions.find((s) => s.active && s.division_ids.length > 1)!
+        const first = divisions.find((d) => d.division_id === session.division_ids[0])!
+        const save = page.getByRole('button', { name: 'Save Changes' })
+
+        await page.goto(`/sessions/${session.session_id}`)
+        // Ends up last, and the API sends them back in order
+        await page.getByRole('checkbox', { name: first.name }).uncheck()
+        await page.getByRole('checkbox', { name: first.name }).check()
+        await save.click()
+        await expect(page.getByText('Session updated')).toBeVisible()
+        await expect(save).toBeDisabled()
+        await expect(page.getByRole('button', { name: 'Schedule Round Robin' })).toBeEnabled()
+    })
+
     test("shows a division's recent matches and links to the rest", async ({ page, request }) => {
         const [divisions, players] = await Promise.all([
             apiGet<Division[]>(request, admin(), '/divisions/'),
@@ -400,17 +732,17 @@ test.describe('admin settling a dispute', () => {
         )
 
         await page.goto('/dashboard')
-        await page
-            .locator('.MuiAccordion-root')
-            .filter({ hasText: `${p1.first_name} ${p1.last_name}` })
-            .filter({ hasText: `${p2.first_name} ${p2.last_name}` })
-            .first()
-            .click()
-        await page.getByRole('button', { name: 'Settle Score' }).click()
+        const names = [p1, p2].map((p) => `${p.first_name} ${p.last_name}`).join(' vs ')
+        const item = page.getByRole('article', { name: names })
 
-        const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
+        await expect(item.getByText('Players disagree')).toBeVisible()
+        // The case only lists the games they disagree on, under a row of headings
+        await expect(item.getByRole('row')).toHaveCount(3)
+        await item.getByRole('button', { name: 'Settle Score' }).click()
 
-        await expect(dialog.getByText(/2 games differ/)).toBeVisible()
+        const dialog = page.getByRole('dialog', { name: names })
+
+        await expect(dialog.getByText('differs')).toHaveCount(2)
         await expect(dialog.getByText(/1 dispute · 0 fixed mismatches/).first()).toBeVisible()
         await dialog.getByRole('radio', { name: `Use ${p1.first_name}'s score` }).check()
         await dialog.getByRole('checkbox', { name: `Give ${p2.first_name} a strike` }).check()
@@ -459,13 +791,13 @@ test.describe('admin settling a match with a removed player', () => {
 
         await page.goto('/dashboard')
         const item = page
-            .locator('.MuiAccordion-root')
-            .filter({ hasText: `${left.first_name} ${left.last_name}` })
-            .filter({ hasText: `${opponent.first_name} ${opponent.last_name}` })
-            .filter({ hasText: 'Awaiting Dues' })
+            .getByRole('article', {
+                name: [left, opponent].map((p) => `${p.first_name} ${p.last_name}`).join(' vs '),
+            })
+            .filter({ hasText: 'Player removed' })
             .first()
 
-        await item.click()
+        await item.getByRole('button', { name: 'Finish Match' }).click()
         await expect(item.getByRole('button', { name: 'Add Game' })).toBeVisible()
     })
 })
@@ -474,7 +806,7 @@ test.describe('admin on a phone', () => {
     test.use(PHONE)
     test.beforeEach(({ page }) => signIn(page, admin()))
 
-    test('jumps to a division in the standings without hiding it under the top bar', async ({
+    test('jumps to a division in the standings without hiding it under the division chips', async ({
         page,
     }) => {
         await page.goto('/standings')
@@ -501,12 +833,57 @@ test.describe('admin on a phone', () => {
                 return settled
             })
             .toBe(true)
-        const bar = await page.getByRole('banner').boundingBox()
         const nav = await chips.last().locator('..').boundingBox()
         const box = await heading.boundingBox()
 
-        expect(box!.y).toBeGreaterThanOrEqual(Math.max(bar!.y + bar!.height, nav!.y + nav!.height))
-        await expect(page.getByRole('button', { name: 'Open menu' })).toBeInViewport()
+        expect(box!.y).toBeGreaterThanOrEqual(nav!.y + nav!.height)
+    })
+
+    test('filters the matches, and opens one', async ({ page }) => {
+        await page.goto('/matches')
+        await page.getByRole('button', { name: 'Filters' }).click()
+        const filters = page.getByRole('dialog', { name: 'Filters' })
+        const dates = filters.getByRole('textbox', { name: 'Dates' })
+        const before = await dates.inputValue()
+        const calendar = page.locator('.react-datepicker')
+
+        // The whole calendar has to fit, not just the part over the sheet
+        await dates.click()
+        await expect(calendar).toBeInViewport({ ratio: 1 })
+        await calendar.getByRole('button', { name: 'Next Month' }).click()
+        await calendar.locator('.react-datepicker__day--010').first().click()
+        await calendar.locator('.react-datepicker__day--020').first().click()
+        await expect(calendar).toBeHidden()
+        await expect(dates).toHaveValue(/ 10, \d+ - .* 20, /)
+
+        // Tapping next to it closes it, but not the filters
+        await dates.click()
+        await page.mouse.click(5, 5)
+        await expect(calendar).toBeHidden()
+        await expect(filters).toBeVisible()
+        await page.reload()
+        await page.getByRole('button', { name: 'Filters' }).click()
+        await expect(dates).toHaveValue(before)
+
+        await filters.getByRole('combobox', { name: 'Status' }).click()
+        await page.getByRole('option', { name: 'Scheduled' }).click()
+        await filters.getByRole('button', { name: /^Show \d+ Match/ }).click()
+        await expect(page.getByRole('button', { name: 'Filters (1)' })).toBeVisible()
+
+        const match = page.getByRole('button', { name: / vs .*Scheduled/ }).first()
+
+        await match.click()
+        await expect(match).toHaveAttribute('aria-expanded', 'true')
+        await expect(page.getByRole('link', { name: 'Print Score Sheet' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Add Game' })).toBeVisible()
+    })
+
+    test('opens the pages without a tab from More', async ({ page }) => {
+        await page.goto('/dashboard')
+        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('dialog').getByRole('link', { name: 'Sessions' }).click()
+        await expect(page.getByRole('heading', { name: 'Sessions', exact: true })).toBeVisible()
+        await expect(page.getByRole('dialog')).toBeHidden()
     })
 })
 
@@ -532,19 +909,18 @@ test.describe('admin reviewing a match the rules voided', () => {
         )
 
         await page.goto('/dashboard')
-        await page
-            .locator('.MuiAccordion-root')
-            .filter({ hasText: `${p1.first_name} ${p1.last_name}` })
-            .filter({ hasText: 'Voided' })
-            .first()
-            .click()
-        await page.getByRole('button', { name: 'Review' }).click()
+        const names = [p1, p2].map((p) => `${p.first_name} ${p.last_name}`).join(' vs ')
 
-        const dialog = page.getByRole('dialog', { name: 'Settle the Score' })
+        await page
+            .getByRole('article', { name: names })
+            .getByRole('button', { name: 'Review' })
+            .click()
+
+        const dialog = page.getByRole('dialog', { name: names })
 
         await expect(dialog.getByText(/Voided by the rules/)).toBeVisible()
         await expect(dialog.getByText('Has a strike from this match')).toHaveCount(2)
-        await dialog.getByRole('button', { name: 'Remove' }).first().click()
+        await dialog.getByRole('button', { name: `Remove ${p1.first_name}'s strike` }).click()
         await expect(page.getByText('Strike removed')).toBeVisible()
         await expect(dialog.getByText('Has a strike from this match')).toHaveCount(1)
 
@@ -588,7 +964,7 @@ test.describe('new player on a phone', () => {
         await expect(rules).toBeHidden()
 
         await page.reload()
-        await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible()
+        await expect(page.getByRole('region', { name: 'Your season' })).toBeVisible()
         await expect(rules).toBeHidden()
     })
 })

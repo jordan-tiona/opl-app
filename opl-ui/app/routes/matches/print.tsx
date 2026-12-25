@@ -119,7 +119,7 @@ const PrintSheets: React.FC = () => {
                 },
             }}
         >
-            <Typography className="no-print" sx={{ textAlign: 'center', mb: 2, color: 'text.secondary' }}>
+            <Typography className="no-print" sx={{ textAlign: 'center', mb: 2, color: '#555' }}>
                 {matches.length} score sheet{matches.length !== 1 ? 's' : ''} ready — print dialog should open automatically.
             </Typography>
             {matches.map((match) => (

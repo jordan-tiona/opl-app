@@ -1,6 +1,9 @@
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import CssBaseline from '@mui/material/CssBaseline'
 import LinearProgress from '@mui/material/LinearProgress'
 import { ThemeProvider } from '@mui/material/styles'
+import Typography from '@mui/material/Typography'
 import { GoogleOAuthProvider } from '@react-oauth/google'
 import { QueryClient, QueryClientProvider, useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -113,39 +116,70 @@ export const App: React.FC = () => {
 export const ErrorBoundary: React.FC<Route.ErrorBoundaryProps> = ({
     error,
 }: Route.ErrorBoundaryProps) => {
-    let message = 'Oops!'
-    let details = 'An unexpected error occurred.'
-    let stack: string | undefined
-
-    if (isRouteErrorResponse(error)) {
-        message = error.status === 404 ? '404' : 'Error'
-        details =
-            error.status === 404
-                ? 'The requested page could not be found.'
-                : error.statusText || details
-    } else if (import.meta.env.DEV && error && error instanceof Error) {
-        details = error.message
-        stack = error.stack
-    }
+    const isMissing = isRouteErrorResponse(error) && error.status === 404
+    const devError = import.meta.env.DEV && error instanceof Error ? error : null
 
     return (
-        <main style={{ padding: '2rem', textAlign: 'center' }}>
-            <h1>{message}</h1>
-            <p>{details}</p>
-            {stack && (
-                <pre
-                    style={{
-                        width: '100%',
-                        padding: '1rem',
-                        overflow: 'auto',
-                        background: '#f5f5f5',
-                        textAlign: 'left',
-                    }}
-                >
-                    <code>{stack}</code>
-                </pre>
-            )}
-        </main>
+        <ThemeProvider theme={theme}>
+            <CssBaseline />
+            <Box
+                component="main"
+                sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '100dvh',
+                    p: 3,
+                    textAlign: 'center',
+                }}
+            >
+                <Box alt="CSOPL" component="img" height={72} src="/img/csopl-logo-transparent.svg" />
+                <Typography component="h1" sx={{ mt: 4, mb: 1 }} variant="h3">
+                    {isMissing ? 'Page Not Found' : 'Something Went Wrong'}
+                </Typography>
+                <Typography color="text.secondary" sx={{ maxWidth: 420, mb: 3 }}>
+                    {isMissing
+                        ? "This page doesn't exist. The link may be old or mistyped."
+                        : (devError?.message ??
+                          'Try loading the page again. If it keeps happening, let the league know.')}
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1.5 }}>
+                    {!isMissing && (
+                        <Button
+                            size="large"
+                            variant="contained"
+                            onClick={() => window.location.reload()}
+                        >
+                            Reload Page
+                        </Button>
+                    )}
+                    {/* Loads the site afresh, in case the app itself is what broke */}
+                    <Button
+                        href="/"
+                        size="large"
+                        variant={isMissing ? 'contained' : 'outlined'}
+                    >
+                        Go to the League Site
+                    </Button>
+                </Box>
+                {devError && (
+                    <Box
+                        component="pre"
+                        sx={{
+                            width: '100%',
+                            mt: 4,
+                            p: 2,
+                            overflow: 'auto',
+                            bgcolor: 'background.paper',
+                            textAlign: 'left',
+                        }}
+                    >
+                        <code>{devError.stack}</code>
+                    </Box>
+                )}
+            </Box>
+        </ThemeProvider>
     )
 }
 

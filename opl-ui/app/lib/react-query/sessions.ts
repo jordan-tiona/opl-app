@@ -76,12 +76,15 @@ export const useUpdateSession = (): UseMutationResult<
     return useMutation({
         mutationFn: ({ id, data }: { id: number; data: SessionUpdateInput }) =>
             api.sessions.update(id, data),
-        onSuccess: (_, { id }) => {
+        onSuccess: (session, { id }) => {
+            // Shown right away, so the old values don't come back for a moment
+            queryClient.setQueryData(queryKeys.session(id), session)
             queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
             queryClient.invalidateQueries({ queryKey: queryKeys.session(id) })
             // Changing the match time or the divisions changes the matches, and dropping the dues
             // completes the ones waiting for them
             queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: ['games'] })
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: ['scores'] })
         },

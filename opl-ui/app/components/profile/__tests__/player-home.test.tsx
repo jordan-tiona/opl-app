@@ -1,0 +1,215 @@
+import { jest } from '@jest/globals'
+import { MemoryRouter } from 'react-router'
+
+import type { Game, Match, Payment, PlayerScore, ScoreSubmissionResponse } from '~/lib'
+
+let matches: Match[]
+let payments: Payment[]
+let games: Partial<Game>[]
+let scores: Partial<PlayerScore>[]
+let submission: ScoreSubmissionResponse | undefined
+let startDate: string | null
+const useMatchScoreSubmission = jest.fn((_matchId: number) => ({ data: submission }))
+
+const people = [
+    { player_id: 1, first_name: 'Sam', last_name: 'Keller' },
+    { player_id: 2, first_name: 'Dana', last_name: 'Ruiz' },
+    { player_id: 3, first_name: 'Lee', last_name: 'Park' },
+]
+const division = { division_id: 1, name: 'Pikes Peak' }
+
+jest.unstable_mockModule('~/components/matches', () => ({
+    PaymentDialog: ({ opponentName }: { opponentName: string }) => <p>Paying for {opponentName}</p>,
+}))
+jest.unstable_mockModule('~/components/messages', () => ({
+    MatchChatDialog: ({ matchId }: { matchId: number }) => <p>Chat for match {matchId}</p>,
+}))
+jest.unstable_mockModule('~/lib/react-query', () => ({
+    useAllPlayers: () => ({ data: people, isLoading: false }),
+    useDivisionPlayers: () => ({ data: people }),
+    useGames: () => ({ data: games }),
+    useMatchChats: () => ({ data: [{ match_id: 1, unread_count: 2 }] }),
+    useMatches: () => ({ data: matches, isLoading: false }),
+    useMatchScoreSubmission,
+    usePlayerDivisions: () => ({ data: [division] }),
+    usePlayerPayments: () => ({ data: payments, isLoading: false }),
+    useScores: () => ({ data: scores }),
+    useSessions: () => ({ data: [createSession({ start_date: startDate, end_date: null })] }),
+}))
+// Loaded with the match lists. Jest can't read its build.
+jest.unstable_mockModule('react-datepicker', () => ({ default: () => null }))
+
+// Imported after the mocks, so they get the mocked hooks
+const { createMatch, createPayment, createPlayer, createSession, renderWithProviders, screen, userEvent, within } =
+    await import('~/test')
+const { PlayerHome } = await import('../player-home')
+
+const NOON = 12
+
+/** Noon on a day this many weeks from now, as the API writes it */
+const inWeeks = (weeks: number) => {
+    const date = new Date()
+
+    date.setDate(date.getDate() + weeks * 7)
+    date.setHours(NOON, 0, 0, 0)
+
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T12:00:00`
+}
+
+const renderHome = (isOwn = true) =>
+    renderWithProviders(
+        <MemoryRouter>
+            <PlayerHome isOwn={isOwn} pathTo={(path) => path} player={createPlayer({ rating: 612 })} />
+        </MemoryRouter>,
+    )
+
+const card = (name: string) => within(screen.getByRole('region', { name }))
+
+beforeEach(() => {
+    matches = [createMatch({ match_id: 1, scheduled_date: inWeeks(0) })]
+    payments = []
+    games = []
+    scores = []
+    submission = undefined
+    startDate = inWeeks(-5).slice(0, 10)
+    useMatchScoreSubmission.mockClear()
+})
+
+it("opens on this week's match, ready to score", () => {
+    renderHome()
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Week 6')
+    expect(card('vs Dana Ruiz').getByRole('link', { name: 'Start Scoring' })).toHaveAttribute(
+        'href',
+        '/score/1',
+    )
+    expect(card('vs Dana Ruiz').getAllByText('balls to win')).toHaveLength(2)
+})
+
+it("shows both ratings, the player's first", () => {
+    matches = [
+        createMatch({
+            match_id: 1,
+            player1_id: 2,
+            player2_id: 1,
+            player1_rating: 655,
+            player2_rating: 612,
+            scheduled_date: inWeeks(0),
+        }),
+    ]
+    renderHome()
+
+    expect(card('vs Dana Ruiz').getAllByText(/^Rating /).map((el) => el.textContent)).toEqual([
+        'Rating 612',
+        'Rating 655',
+    ])
+})
+
+it('has no week number without a start date', () => {
+    startDate = null
+    renderHome()
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home')
+})
+
+it('opens the chat, with how many messages are new', async () => {
+    renderHome()
+    await userEvent.click(screen.getByRole('button', { name: 'Message Dana 2 new' }))
+
+    expect(screen.getByText('Chat for match 1')).toBeInTheDocument()
+})
+
+it('shows the score and asks for dues once it is confirmed', async () => {
+    matches = [createMatch({ match_id: 1, scheduled_date: inWeeks(0), score_status: 'confirmed' })]
+    submission = {
+        my_submission: {
+            status: 'confirmed',
+            games_json: JSON.stringify([{ winner_id: 1 }, { winner_id: 2 }, { winner_id: 1 }, { winner_id: 1 }]),
+        },
+        opponent_submitted: true,
+        opponent_submission: null,
+    } as ScoreSubmissionResponse
+    renderHome()
+
+    expect(screen.getByText("You won 3–1. Your dues aren't paid yet.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Pay $10 Dues' }))
+    expect(screen.getByText('Paying for Dana Ruiz')).toBeInTheDocument()
+})
+
+it('puts an earlier match that needs the player above this week', () => {
+    matches = [
+        createMatch({ match_id: 1, scheduled_date: inWeeks(0) }),
+        createMatch({ match_id: 2, player2_id: 3, scheduled_date: inWeeks(-1), score_status: 'confirmed' }),
+    ]
+    renderHome()
+
+    expect(screen.getAllByRole('heading', { level: 2 }).slice(0, 2).map((h) => h.textContent)).toEqual([
+        'vs Lee Park',
+        'vs Dana Ruiz',
+    ])
+})
+
+it('moves it down to the played matches once the dues are reported', () => {
+    matches = [
+        createMatch({ match_id: 2, player2_id: 3, scheduled_date: inWeeks(-1), score_status: 'confirmed' }),
+    ]
+    payments = [createPayment({ match_id: 2, status: 'player_pending' })]
+    renderHome()
+
+    expect(screen.queryByRole('region', { name: 'vs Lee Park' })).not.toBeInTheDocument()
+    expect(screen.getByText('Waiting for dues to be confirmed')).toBeInTheDocument()
+})
+
+it('shows the next match in a bye week, without a button to score it', () => {
+    matches = [
+        createMatch({ match_id: 1, player2_id: null, is_bye: true, scheduled_date: inWeeks(0) }),
+        createMatch({ match_id: 2, player2_id: 3, scheduled_date: inWeeks(1) }),
+    ]
+    renderHome()
+
+    expect(screen.getByText('You have a bye this week')).toBeInTheDocument()
+    expect(card('vs Lee Park').getByText('Your next match')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Start Scoring' })).not.toBeInTheDocument()
+})
+
+it('says who won a forfeit, which has no games', () => {
+    matches = [
+        createMatch({ match_id: 1, scheduled_date: inWeeks(0), completed: true, winner_id: 1, loser_id: 2 }),
+    ]
+    renderHome()
+
+    expect(screen.getByText('You won.')).toBeInTheDocument()
+})
+
+it('shows where they stand, and links to how their rating got there', () => {
+    scores = [
+        { player_id: 2, wins: 4, losses: 0 },
+        // Has left the division
+        { player_id: 9, wins: 3, losses: 1 },
+        { player_id: 1, wins: 2, losses: 2 },
+    ]
+    renderHome()
+    const season = card('Your season')
+
+    expect(season.getByText('2nd')).toBeInTheDocument()
+    expect(season.getByText('of 3')).toBeInTheDocument()
+    expect(season.getByText('2–2')).toBeInTheDocument()
+    expect(season.getByRole('link', { name: /612/ })).toHaveAttribute('href', '/profile/rating')
+})
+
+it("doesn't ask for scores an admin can't load", () => {
+    matches = [createMatch({ match_id: 1, scheduled_date: inWeeks(0), score_status: 'pending' })]
+    renderHome(false)
+
+    expect(useMatchScoreSubmission).toHaveBeenCalledWith(0)
+    expect(useMatchScoreSubmission).not.toHaveBeenCalledWith(1)
+})
+
+it('links to every match even when both lists are empty', () => {
+    matches = []
+    renderHome()
+
+    expect(screen.getByText("Matches show here after you've played them.")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See all played matches' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See all upcoming matches' })).toBeInTheDocument()
+})

@@ -1,26 +1,22 @@
-import { FilterList as FilterListIcon, Print as PrintIcon } from '@mui/icons-material'
 import {
     Alert,
-    Badge,
     Box,
     Button,
     Card,
-    CardContent,
     CircularProgress,
-    Drawer,
-    IconButton,
     Typography,
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
+import { SheetDialog } from '~/components/common'
+import { FilterIcon, PrintIcon } from '~/components/icons'
 import {
     type CompletionFilter,
-    MatchAccordion,
-    MatchCard,
     MatchFilters,
+    MatchList,
 } from '~/components/matches'
 import { isPastDue, type Player, readMatchFilters, toLocalDateString } from '~/lib'
 import { useMarkIncompletedMatch, useMatches, useAllPlayers } from '~/lib/react-query'
@@ -54,9 +50,8 @@ const MatchesPage: React.FC = () => {
     const [sessionId, setSessionId] = useState<number | null>(linked?.sessionId ?? null)
     const [divisionId, setDivisionId] = useState<number | null>(linked?.divisionId ?? null)
     const [completionFilter, setCompletionFilter] = useState<CompletionFilter>('all')
-    const [expandedMatch, setExpandedMatch] = useState<number | null>(null)
     const [hasExpandedDateRange, setHasExpandedDateRange] = useState(false)
-    const [filterDrawerOpen, setFilterDrawerOpen] = useState(false)
+    const [filtersOpen, setFiltersOpen] = useState(false)
 
     // Count active filters (non-default values) for badge
     const activeFilterCount = useMemo(() => {
@@ -95,10 +90,6 @@ const MatchesPage: React.FC = () => {
     }, [selectedPlayer, hasExpandedDateRange])
 
     const markIncompletedMatch = useMarkIncompletedMatch()
-
-    const handleToggle = useCallback((matchId: number) => {
-        setExpandedMatch((prev) => (prev === matchId ? null : matchId))
-    }, [])
 
     const matchParams = useMemo(() => {
         const params: {
@@ -189,58 +180,53 @@ const MatchesPage: React.FC = () => {
         players: players ?? [],
     }
 
+    const count = `${sortedMatches.length} ${sortedMatches.length === 1 ? 'Match' : 'Matches'}`
+
     return (
-        <Box>
+        <Box sx={{ maxWidth: 1360 }}>
             <Box
                 sx={{
                     display: 'flex',
-                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
                     alignItems: 'center',
-                    mb: 3,
+                    gap: 1,
+                    mb: 2.5,
+                    '& .MuiButton-root': { minHeight: 44 },
                 }}
             >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Typography variant="h3">Matches</Typography>
-                    {divisionId !== null && (
-                        <Button
-                            size="small"
-                            startIcon={<PrintIcon />}
-                            variant="outlined"
-                            onClick={() =>
-                                window.open(
-                                    `/matches/print?date=${dateRange.start}&division_id=${divisionId}`,
-                                    '_blank',
-                                )
-                            }
-                        >
-                            Print All
-                        </Button>
-                    )}
-                </Box>
+                <Typography component="h1" sx={{ flexGrow: 1 }} variant="h4">
+                    Matches
+                </Typography>
+                {divisionId !== null && (
+                    <Button
+                        href={`/matches/print?date=${dateRange.start}&division_id=${divisionId}`}
+                        rel="noopener"
+                        startIcon={<PrintIcon />}
+                        target="_blank"
+                        variant="outlined"
+                    >
+                        Print All
+                    </Button>
+                )}
                 {isMobile && (
-                    <IconButton onClick={() => setFilterDrawerOpen(true)}>
-                        <Badge badgeContent={activeFilterCount} color="primary">
-                            <FilterListIcon />
-                        </Badge>
-                    </IconButton>
+                    <Button
+                        startIcon={<FilterIcon />}
+                        variant="outlined"
+                        onClick={() => setFiltersOpen(true)}
+                    >
+                        Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                    </Button>
                 )}
             </Box>
 
-            {isMobile ? (
-                <Drawer
-                    anchor="right"
-                    open={filterDrawerOpen}
-                    onClose={() => setFilterDrawerOpen(false)}
-                >
-                    <Box sx={{ width: 320, p: 3 }}>
-                        <Typography sx={{ mb: 2 }} variant="h6">
-                            Filters
-                        </Typography>
-                        <MatchFilters {...filterProps} vertical />
-                    </Box>
-                </Drawer>
-            ) : (
-                <MatchFilters {...filterProps} />
+            {!isMobile && <MatchFilters {...filterProps} />}
+            {isMobile && filtersOpen && (
+                <SheetDialog title="Filters" onClose={() => setFiltersOpen(false)}>
+                    <MatchFilters {...filterProps} />
+                    <Button size="large" variant="contained" onClick={() => setFiltersOpen(false)}>
+                        {isLoading ? 'Show Matches' : `Show ${count}`}
+                    </Button>
+                </SheetDialog>
             )}
 
             {isLoading ? (
@@ -248,37 +234,25 @@ const MatchesPage: React.FC = () => {
                     <CircularProgress />
                 </Box>
             ) : sortedMatches.length === 0 ? (
-                <Card>
-                    <CardContent>
-                        <Typography align="center" color="text.secondary">
-                            No matches found for the selected filters
-                        </Typography>
-                    </CardContent>
+                <Card sx={{ p: 3 }}>
+                    <Typography color="text.secondary">No matches fit these filters.</Typography>
                 </Card>
             ) : (
-                <Box>
-                    {sortedMatches.map((match) =>
-                        isMobile ? (
-                            <MatchCard
-                                expanded={expandedMatch === match.match_id}
-                                key={match.match_id}
-                                match={match}
-                                players={players ?? []}
-                                onMarkIncompleted={(id) => markIncompletedMatch.mutate(id)}
-                                onToggle={handleToggle}
-                            />
-                        ) : (
-                            <MatchAccordion
-                                expanded={expandedMatch === match.match_id}
-                                key={match.match_id}
-                                match={match}
-                                players={players ?? []}
-                                onMarkIncompleted={(id) => markIncompletedMatch.mutate(id)}
-                                onToggle={handleToggle}
-                            />
-                        ),
-                    )}
-                </Box>
+                <>
+                    <Typography
+                        color="text.secondary"
+                        component="h2"
+                        sx={{ mb: 1 }}
+                        variant="body1"
+                    >
+                        {count}
+                    </Typography>
+                    <MatchList
+                        matches={sortedMatches}
+                        players={players ?? []}
+                        onMarkIncompleted={(id) => markIncompletedMatch.mutate(id)}
+                    />
+                </>
             )}
         </Box>
     )

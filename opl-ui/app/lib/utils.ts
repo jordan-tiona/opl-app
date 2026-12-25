@@ -20,6 +20,12 @@ export const getWeights = (match: Match, playerId: number): [number, number] => 
         : [player2Weight, match.player1_weight]
 }
 
+/** The ratings that set the match's weights: the player's, then their opponent's. */
+export const getRatings = (match: Match, playerId: number): [number | null, number | null] =>
+    playerId === match.player1_id
+        ? [match.player1_rating, match.player2_rating]
+        : [match.player2_rating, match.player1_rating]
+
 /** Monday 00:00 to Sunday 23:59 of the match's week: the same window the API scores in. */
 export const getMatchWeek = (scheduledDate: string): [Date, Date] => {
     const monday = new Date(scheduledDate)
@@ -56,10 +62,47 @@ export const isChatOpen = (match: Match, now = new Date()): boolean => {
     )
 }
 
+const formatShortDay = (date: Date) =>
+    date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
 /** e.g. "Week of Dec 14" */
 export const formatMatchWeek = (scheduledDate: string): string =>
-    'Week of ' +
-    getMatchWeek(scheduledDate)[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    `Week of ${formatWeekStart(scheduledDate)}`
+
+/** e.g. "Dec 14" */
+export const formatWeekStart = (scheduledDate: string): string =>
+    formatShortDay(getMatchWeek(scheduledDate)[0])
+
+/** e.g. "Dec 21 – Dec 27" */
+export const formatWeekRange = (scheduledDate: string): string =>
+    getMatchWeek(scheduledDate).map(formatShortDay).join(' – ')
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * Which week of the session the date is in, counting from the week it starts. Null when the
+ * session has no start date yet, or hasn't started by then.
+ */
+export const getWeekNumber = (date: string, session?: Session | null): number | null => {
+    if (!session?.start_date) {
+        return null
+    }
+
+    // A date without a time is read as UTC, which is the day before here
+    const [first] = getMatchWeek(`${session.start_date}T00:00:00`)
+    // Rounded, because a clock change makes one of the weeks an hour longer or shorter
+    const week = Math.round((getMatchWeek(date)[0].getTime() - first.getTime()) / WEEK_MS) + 1
+
+    return week > 0 ? week : null
+}
+
+/** The week it is now in a session that's being played. Null before it starts and after it ends. */
+export const getCurrentWeek = (session: Session | null, now = new Date()): number | null => {
+    const week = getWeekNumber(now.toISOString(), session)
+    const last = session?.end_date && getWeekNumber(`${session.end_date}T00:00:00`, session)
+
+    return week && last && week > last ? null : week
+}
 
 /**
  * Its week, or for a division with a set day, the date and time: "Dec 15, 2026 at 7:00 PM". The
@@ -84,18 +127,23 @@ export const isAwaitingDues = (match: Match): boolean =>
 export const isScoreContested = (match: Match): boolean =>
     !match.completed && (match.score_status === 'needs_review' || match.score_status === 'disputed')
 
+/** One player sent a score that the other hasn't accepted yet. They still can after the week. */
+export const isAwaitingAccept = (match: Match): boolean =>
+    !match.completed && !match.incompleted && match.score_status === 'pending'
+
 /** The week ended without the match being played. */
 export const isPastDue = (match: Match, now = new Date()): boolean =>
     !match.completed &&
     !match.incompleted &&
     !match.is_bye &&
+    !isAwaitingAccept(match) &&
     !isAwaitingDues(match) &&
     !isScoreContested(match) &&
     now > getMatchWeek(match.scheduled_date)[1]
 
 interface MatchStatus {
     label: string
-    color: 'default' | 'primary' | 'info' | 'success' | 'warning' | 'error'
+    color: 'default' | 'info' | 'success' | 'warning' | 'error'
 }
 
 /** How an admin sees the match in lists. */
@@ -112,9 +160,11 @@ export const getMatchStatus = (match: Match, now = new Date()): MatchStatus => {
 
     if (match.score_status === 'needs_review') {return { label: "Scores Don't Match", color: 'warning' }}
 
+    if (isAwaitingAccept(match)) {return { label: 'Score Not Accepted', color: 'info' }}
+
     if (isAwaitingDues(match)) {return { label: 'Awaiting Dues', color: 'info' }}
 
-    return { label: 'Scheduled', color: 'primary' }
+    return { label: 'Scheduled', color: 'default' }
 }
 
 /** The active session being played now: the latest one to have started, else the next one. */
@@ -140,6 +190,53 @@ export const getPastSessions = (sessions: Session[], now = new Date()): Session[
 export const isValidDues = (dues: unknown): boolean =>
     dues !== '' && Number.isInteger(Number(dues)) && Number(dues) >= 0
 
+const formatLongDay = (date: string): string =>
+    new Date(date.includes('T') ? date : `${date}T00:00:00`).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    })
+
+/** From a session's first match to its last, e.g. "Oct 19, 2026 – Feb 15, 2027" */
+export const formatSessionDates = ({
+    start_date,
+    end_date,
+}: Pick<Session, 'start_date' | 'end_date'>): string =>
+    start_date && end_date
+        ? `${formatLongDay(start_date)} – ${formatLongDay(end_date)}`
+        : 'No matches scheduled yet'
+
+/** e.g. "7:00 PM", from "19:00" */
+export const formatTimeOfDay = (time: string): string =>
+    new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+    })
+
+/** Whether saving a form would change anything. */
+export const hasEdits = <T extends object>(saved: T, edits: { [K in keyof T]?: unknown }): boolean =>
+    (Object.keys(edits) as (keyof T)[]).some(
+        (key) => JSON.stringify(edits[key]) !== JSON.stringify(saved[key]),
+    )
+
 /** The API sends some UTC times without an offset, which browsers would read as local time. */
 export const parseUtc = (timestamp: string): Date =>
     new Date(/Z$|[+-]\d\d:\d\d$/.test(timestamp) ? timestamp : `${timestamp}Z`)
+
+const PAYMENT_METHODS: Record<string, string> = {
+    cashapp: 'Cash App',
+    venmo: 'Venmo',
+    zelle: 'Zelle',
+}
+
+/** How dues were sent, e.g. "Cash App" */
+export const formatPaymentMethod = (method: string | null): string =>
+    PAYMENT_METHODS[method ?? ''] ?? 'an unknown method'
+
+/** e.g. "3rd" */
+export const ordinal = (n: number): string => {
+    // 11th to 13th don't follow their last digit
+    const suffix = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+
+    return `${n}${suffix}`
+}

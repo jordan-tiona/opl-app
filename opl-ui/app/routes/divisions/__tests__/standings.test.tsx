@@ -4,23 +4,42 @@ import { MemoryRouter } from 'react-router'
 import type { Session } from '~/lib'
 
 let sessions: Session[] = []
+let isAdmin = true
+/** The request that fails */
+let failing: 'active sessions' | 'own divisions' | null = null
 
 jest.unstable_mockModule('~/lib/env', () => ({ env: {}, DEMO_MODE: false }))
-const admin = { user_id: 1, email: 'admin@csopl.com', is_admin: true, player_id: null }
+const user = () => ({ user_id: 1, email: 'admin@csopl.com', is_admin: isAdmin, player_id: 4 })
 
 jest.unstable_mockModule('~/lib/auth', () => ({
-    useAuth: () => ({ user: admin, loading: false }),
+    useAuth: () => ({ user: user(), loading: false }),
     AuthProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 jest.unstable_mockModule('react-datepicker', () => ({ default: () => null }))
 jest.unstable_mockModule('~/lib/api', () => ({
     api: {
-        players: { list: async () => [], divisions: async () => [] },
+        players: {
+            list: async () => [],
+            getDivisions: async () => {
+                if (failing === 'own divisions') {
+                    throw new Error('Server error')
+                }
+
+                return []
+            },
+        },
         divisions: { list: async () => [], players: async () => [] },
         matches: { scores: async () => [] },
         sessions: {
-            list: async (params?: { active?: boolean }) =>
-                sessions.filter((s) => params?.active === undefined || s.active === params.active),
+            list: async (params?: { active?: boolean }) => {
+                if (params?.active && failing === 'active sessions') {
+                    throw new Error('Server error')
+                }
+
+                return sessions.filter(
+                    (s) => params?.active === undefined || s.active === params.active,
+                )
+            },
             forfeits: async () => [],
             standings: async (id: number) => [
                 {
@@ -69,7 +88,7 @@ describe('StandingsPage with past sessions', () => {
         renderPage()
         expect(await screen.findByText('Division of 2')).toBeInTheDocument()
         expect(screen.getByText('Ada Gone')).toBeInTheDocument()
-        expect(screen.getByText('2-1, 1 bye')).toBeInTheDocument()
+        expect(screen.getByRole('cell', { name: '2–1, 1 bye' })).toBeInTheDocument()
         // Today's rating says nothing about how a past session went
         expect(screen.queryByText('Rating')).not.toBeInTheDocument()
     })
@@ -99,7 +118,37 @@ describe('StandingsPage with past sessions', () => {
 
         sessions = [now]
         renderPage()
-        expect(await screen.findByText('No session is being played right now')).toBeInTheDocument()
+        expect(await screen.findByText('No session is being played right now.')).toBeInTheDocument()
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    })
+})
+
+describe('StandingsPage when a request fails', () => {
+    beforeEach(() => {
+        sessions = [now]
+    })
+    afterEach(() => {
+        isAdmin = true
+        failing = null
+    })
+
+    it('says so if the sessions being played could not be loaded', async () => {
+        failing = 'active sessions'
+        renderPage()
+        expect(await screen.findByText(/Failed to load standings: Server error/)).toBeVisible()
+    })
+
+    it("says so if the player's own divisions could not be loaded", async () => {
+        isAdmin = false
+        failing = 'own divisions'
+        renderPage()
+        expect(await screen.findByText(/Failed to load standings: Server error/)).toBeVisible()
+        expect(screen.queryByText('No session is being played right now.')).not.toBeInTheDocument()
+    })
+
+    it("doesn't matter to an admin, who sees every division", async () => {
+        failing = 'own divisions'
+        renderPage()
+        expect(await screen.findByText('No session is being played right now.')).toBeVisible()
     })
 })

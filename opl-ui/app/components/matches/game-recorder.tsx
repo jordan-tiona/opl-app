@@ -1,16 +1,15 @@
-import { Add as AddIcon, Delete as DeleteIcon, Save as SaveIcon } from '@mui/icons-material'
 import {
     Autocomplete,
     Box,
     Button,
     IconButton,
+    Stack,
     TextField,
     Typography,
-    useMediaQuery,
-    useTheme,
 } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
+import { AddIcon, DeleteIcon, SaveIcon } from '~/components/icons'
 import { type GameInput, type Player, useSnackbar } from '~/lib'
 import { useCompleteMatch } from '~/lib/react-query'
 
@@ -36,13 +35,9 @@ export const GameRecorder: React.FC<GameRecorderProps> = ({
     weights: [p1Weight, p2Weight],
     onSubmit,
 }: GameRecorderProps) => {
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'))
     const completeMatch = useCompleteMatch()
     const { showSnackbar } = useSnackbar()
     const [games, setGames] = useState<GameScore[]>(initialGames ?? [])
-    const p1Options = Array.from({ length: p1Weight + 4 }, (_, i) => String(i - 3))
-    const p2Options = Array.from({ length: p2Weight + 4 }, (_, i) => String(i - 3))
     const lastGameRef = useRef<HTMLInputElement>(null)
     const [focusLastGame, setFocusLastGame] = useState(false)
 
@@ -121,223 +116,107 @@ export const GameRecorder: React.FC<GameRecorderProps> = ({
     const allGamesValid = games.length > 0 && games.every(isValidGame)
 
     return (
-        <Box>
-            <Typography fontWeight={600} sx={{ mb: 2 }} variant="subtitle1">
-                Record Games
+        <div>
+            <Typography component="h3" sx={{ mb: 1.5 }} variant="h6">
+                {onSubmit ? 'Edit Scores' : 'Record Games'}
             </Typography>
 
-            {games.length === 0 ? (
-                <Typography align="center" color="text.secondary" sx={{ py: 2 }}>
-                    Click "Add Game" to start recording game results
-                </Typography>
-            ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    {games.map((game, index) => {
-                        const valid = isValidGame(game)
-
-                        return isMobile ? (
-                            <Box
-                                key={index}
-                                sx={{
-                                    border: 1,
-                                    borderColor: 'divider',
-                                    borderRadius: 1,
-                                    p: 1.5,
-                                }}
+            <Box sx={{ display: 'flex', gap: 1, mb: games.length ? 2 : 0 }}>
+                <Stack
+                    component="ol"
+                    spacing={1.5}
+                    sx={{ flexGrow: 1, minWidth: 0, maxWidth: { sm: 480 }, m: 0, p: 0 }}
+                >
+                    {games.map((game, index) => (
+                        <Box
+                            aria-label={`Game ${index + 1}`}
+                            component="li"
+                            key={index}
+                            sx={{ display: 'flex', alignItems: 'center', gap: 1, listStyle: 'none' }}
+                        >
+                            <Typography
+                                aria-hidden
+                                color="text.secondary"
+                                sx={{ width: { xs: 16, sm: 64 }, flexShrink: 0 }}
                             >
-                                <Box
-                                    sx={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        mb: 1.5,
-                                    }}
-                                >
-                                    <Typography color="text.secondary" variant="body2">
-                                        Game {index + 1}
-                                    </Typography>
-                                    <IconButton
-                                        color="error"
-                                        size="small"
-                                        tabIndex={-1}
-                                        onClick={() => removeGame(index)}
-                                    >
-                                        <DeleteIcon fontSize="small" />
-                                    </IconButton>
+                                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                                    Game{' '}
                                 </Box>
-                                <Box
-                                    sx={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 1,
-                                        mb: 1,
-                                    }}
-                                >
-                                    <Typography sx={{ flex: 1 }} variant="body2">
-                                        {player1.first_name} {player1.last_name}
-                                    </Typography>
-                                    <Autocomplete
-                                        autoSelect
-                                        disableClearable
-                                        freeSolo
-                                        options={p1Options}
-                                        renderInput={(params) => (
-                                            <TextField
-                                                {...params}
-                                                error={!valid && game.player1Score > 0}
-                                                inputRef={
-                                                    index === games.length - 1
-                                                        ? lastGameRef
-                                                        : undefined
-                                                }
-                                            />
-                                        )}
-                                        size="small"
-                                        sx={{ width: 80 }}
-                                        value={String(game.player1Score)}
-                                        onChange={(_, value) =>
-                                            updateScore(index, 'player1Score', value ?? 0)
-                                        }
-                                        onInputChange={(_, value, reason) => {
-                                            if (reason === 'input') {
-                                                updateScore(index, 'player1Score', value)
-                                            }
-                                        }}
-                                    />
-                                </Box>
-                                <Box
-                                    sx={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 1,
-                                    }}
-                                >
-                                    <Typography sx={{ flex: 1 }} variant="body2">
-                                        {player2.first_name} {player2.last_name}
-                                    </Typography>
-                                    <Autocomplete
-                                        autoSelect
-                                        disableClearable
-                                        freeSolo
-                                        options={p2Options}
-                                        renderInput={(params) => (
-                                            <TextField
-                                                {...params}
-                                                error={!valid && game.player2Score > 0}
-                                            />
-                                        )}
-                                        size="small"
-                                        sx={{ width: 80 }}
-                                        value={String(game.player2Score)}
-                                        onChange={(_, value) =>
-                                            updateScore(index, 'player2Score', value ?? 0)
-                                        }
-                                        onInputChange={(_, value, reason) => {
-                                            if (reason === 'input') {
-                                                updateScore(index, 'player2Score', value)
-                                            }
-                                        }}
-                                    />
-                                </Box>
-                            </Box>
-                        ) : (
-                            <Box key={index} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography color="text.secondary" sx={{ minWidth: 60 }}>
-                                    Game {index + 1}:
-                                </Typography>
-                                <Typography sx={{ minWidth: 120 }}>
-                                    {player1.first_name} {player1.last_name}
-                                </Typography>
+                                {index + 1}
+                            </Typography>
+                            {(
+                                [
+                                    ['player1Score', player1, p1Weight],
+                                    ['player2Score', player2, p2Weight],
+                                ] as const
+                            ).map(([key, player, weight]) => (
                                 <Autocomplete
                                     autoSelect
                                     disableClearable
                                     freeSolo
-                                    options={p1Options}
+                                    key={key}
+                                    options={Array.from({ length: weight + 4 }, (_, i) => String(i - 3))}
                                     renderInput={(params) => (
                                         <TextField
                                             {...params}
-                                            error={!valid && game.player1Score > 0}
+                                            error={!isValidGame(game) && game[key] > 0}
                                             inputRef={
-                                                index === games.length - 1 ? lastGameRef : undefined
+                                                key === 'player1Score' && index === games.length - 1
+                                                    ? lastGameRef
+                                                    : undefined
                                             }
+                                            label={player.first_name}
                                         />
                                     )}
-                                    size="small"
-                                    sx={{ width: 80 }}
-                                    value={String(game.player1Score)}
-                                    onChange={(_, value) =>
-                                        updateScore(index, 'player1Score', value ?? 0)
-                                    }
+                                    sx={{ flex: 1, minWidth: 0, maxWidth: 200 }}
+                                    value={String(game[key])}
+                                    onChange={(_, value) => updateScore(index, key, value ?? 0)}
                                     onInputChange={(_, value, reason) => {
                                         if (reason === 'input') {
-                                            updateScore(index, 'player1Score', value)
+                                            updateScore(index, key, value)
                                         }
                                     }}
                                 />
-                                <Typography fontWeight={600}>:</Typography>
-                                <Autocomplete
-                                    autoSelect
-                                    disableClearable
-                                    freeSolo
-                                    options={p2Options}
-                                    renderInput={(params) => (
-                                        <TextField
-                                            {...params}
-                                            error={!valid && game.player2Score > 0}
-                                        />
-                                    )}
-                                    size="small"
-                                    sx={{ width: 80 }}
-                                    value={String(game.player2Score)}
-                                    onChange={(_, value) =>
-                                        updateScore(index, 'player2Score', value ?? 0)
-                                    }
-                                    onInputChange={(_, value, reason) => {
-                                        if (reason === 'input') {
-                                            updateScore(index, 'player2Score', value)
-                                        }
-                                    }}
-                                />
-                                <Typography sx={{ minWidth: 120 }}>
-                                    {player2.first_name} {player2.last_name}
-                                </Typography>
-                                <IconButton
-                                    color="error"
-                                    size="small"
-                                    tabIndex={-1}
-                                    onClick={() => removeGame(index)}
-                                >
-                                    <DeleteIcon />
-                                </IconButton>
-                            </Box>
-                        )
-                    })}
-                </Box>
-            )}
+                            ))}
+                        </Box>
+                    ))}
+                </Stack>
+                {/* After every score, so that Tab goes from one score to the next */}
+                <Stack spacing={1.5}>
+                    {games.map((_, index) => (
+                        <Box key={index} sx={{ display: 'grid', placeItems: 'center', height: 56 }}>
+                            <IconButton
+                                aria-label={`Remove game ${index + 1}`}
+                                color="error"
+                                sx={{ width: 44, height: 44 }}
+                                onClick={() => removeGame(index)}
+                            >
+                                <DeleteIcon />
+                            </IconButton>
+                        </Box>
+                    ))}
+                </Stack>
+            </Box>
 
-            <Box
-                sx={{
-                    mt: 2,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                }}
-            >
-                <Button color="secondary" size="small" startIcon={<AddIcon />} onClick={addGame}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, '& > *': { minHeight: 48 } }}>
+                <Button startIcon={<AddIcon />} variant="outlined" onClick={addGame}>
                     Add Game
                 </Button>
                 {games.length > 0 && (
                     <Button
                         disabled={completeMatch.isPending || !allGamesValid}
-                        size="small"
                         startIcon={<SaveIcon />}
                         variant="contained"
                         onClick={handleSubmit}
                     >
-                        {completeMatch.isPending ? 'Saving...' : 'Complete Match'}
+                        {completeMatch.isPending
+                            ? 'Saving...'
+                            : onSubmit
+                              ? 'Save Scores'
+                              : 'Complete Match'}
                     </Button>
                 )}
             </Box>
-        </Box>
+        </div>
     )
 }
