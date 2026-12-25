@@ -13,7 +13,7 @@ jest.unstable_mockModule('~/lib/react-query', () => ({
 const { PlayerForm } = await import('../player-form')
 const { createPlayer, renderWithProviders, screen, userEvent, waitFor } = await import('~/test')
 
-const player = createPlayer({ player_id: 4, last_name: 'Keller', phone: '5550100', rating: 600 })
+const player = createPlayer({ player_id: 4, last_name: 'Keller', phone: '719-555-0100', rating: 600 })
 const onDone = jest.fn()
 const form = (rating = 600) => (
     <PlayerForm divisions={[]} player={{ ...player, rating }} onDone={onDone} />
@@ -35,13 +35,14 @@ describe('PlayerForm', () => {
     it("sends only what was changed, so it can't undo a rating that changed since", async () => {
         const { rerender } = renderWithProviders(form())
 
-        await retype('Phone', '5550199')
+        expect(screen.getByLabelText('Phone')).toHaveValue('(719) 555-0100')
+        await retype('Phone', '7195550199')
         // A match was finished while the form was open
         rerender(form(612))
         expect(screen.getByLabelText('Rating')).toHaveValue(612)
         await save()
 
-        expect(update).toHaveBeenCalledWith({ id: 4, data: { phone: '5550199' } })
+        expect(update).toHaveBeenCalledWith({ id: 4, data: { phone: '(719) 555-0199' } })
         await waitFor(() => expect(onDone).toHaveBeenCalled())
     })
 

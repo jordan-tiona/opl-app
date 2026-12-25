@@ -13,7 +13,7 @@ import { Link as RouterLink, useNavigate } from 'react-router'
 
 import { srOnly } from '~/components/common'
 import { DeleteIcon } from '~/components/icons'
-import { backTo, type Player } from '~/lib'
+import { backTo, formatPhone, type Player } from '~/lib'
 
 const wideOnly = { display: { xs: 'none', md: 'table-cell' } } as const
 
@@ -109,7 +109,7 @@ export const PlayersTable: React.FC<PlayersTableProps> = ({
                                             <>
                                                 {player.email}
                                                 {player.email && player.phone && <br />}
-                                                {player.phone}
+                                                {formatPhone(player.phone)}
                                             </>
                                         ) : (
                                             `${player.games_played} games`
@@ -120,7 +120,7 @@ export const PlayersTable: React.FC<PlayersTableProps> = ({
                                     <>
                                         <TableCell sx={wideOnly}>{player.email}</TableCell>
                                         <TableCell sx={{ ...wideOnly, whiteSpace: 'nowrap' }}>
-                                            {player.phone}
+                                            {formatPhone(player.phone)}
                                         </TableCell>
                                     </>
                                 )}

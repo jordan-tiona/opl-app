@@ -14,7 +14,7 @@ import { GoogleReCaptchaProvider, useGoogleReCaptcha } from 'react-google-recapt
 import { Link as RouterLink } from 'react-router'
 
 import { CheckCircleIcon } from '~/components/icons'
-import { api, DEMO_MODE, env, useOnScreen, useSnackbar } from '~/lib'
+import { api, DEMO_MODE, env, formatPhoneInput, useOnScreen, useSnackbar } from '~/lib'
 
 type ExecuteRecaptcha = ReturnType<typeof useGoogleReCaptcha>['executeRecaptcha']
 
@@ -184,7 +184,10 @@ export const JoinForm: React.FC = () => {
                             type={type}
                             value={values[name]}
                             onChange={(e) => {
-                                setValues({ ...values, [name]: e.target.value })
+                                const value =
+                                    name === 'phone' ? formatPhoneInput(e.target) : e.target.value
+
+                                setValues({ ...values, [name]: value })
                                 setInvalid(invalid.filter((n) => n !== name))
                             }}
                         />

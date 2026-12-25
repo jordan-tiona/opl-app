@@ -59,7 +59,7 @@ describe('JoinForm', () => {
         expect(submit).toHaveBeenCalledWith({
             name: 'Sam Keller',
             email: 'sam@example.com',
-            phone: '719-555-0199',
+            phone: '(719) 555-0199',
             recaptchaToken: 'token',
         })
         expect(screen.getByRole('status')).toHaveTextContent('Thanks for signing up!')

@@ -48,7 +48,7 @@ it('saves only what changed', async () => {
 
     expect(update).toHaveBeenCalledWith({
         id: 1,
-        data: { phone: '719-555-0123', match_reminders: false },
+        data: { phone: '(719) 555-0123', match_reminders: false },
     })
     expect(await screen.findByText('Changes saved')).toBeInTheDocument()
 })

@@ -283,14 +283,22 @@ test.describe('player on a phone', () => {
         const before = await reminders.isChecked()
 
         await expect(save).toBeDisabled()
-        await page.getByLabel('Phone').fill('719-555-0123')
+        await page.getByLabel('Phone').fill('')
+        await page.getByLabel('Phone').pressSequentially('7195550123')
+        // Changing a digit in the middle leaves the cursor there
+        await page.getByLabel('Phone').press('Home')
+        for (let i = 0; i < 7; i++) {
+            await page.getByLabel('Phone').press('ArrowRight')
+        }
+        await page.getByLabel('Phone').press('Backspace')
+        await page.getByLabel('Phone').pressSequentially('5')
         await reminders.click()
         await save.click()
         await expect(page.getByText('Changes saved')).toBeVisible()
         await expect(save).toBeDisabled()
 
         await page.reload()
-        await expect(page.getByLabel('Phone')).toHaveValue('719-555-0123')
+        await expect(page.getByLabel('Phone')).toHaveValue('(719) 555-0123')
         await expect(reminders).toBeChecked({ checked: !before })
     })
 
