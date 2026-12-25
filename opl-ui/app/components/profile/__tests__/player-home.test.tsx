@@ -204,3 +204,12 @@ it("doesn't ask for scores an admin can't load", () => {
     expect(useMatchScoreSubmission).toHaveBeenCalledWith(0)
     expect(useMatchScoreSubmission).not.toHaveBeenCalledWith(1)
 })
+
+it('links to every match even when both lists are empty', () => {
+    matches = []
+    renderHome()
+
+    expect(screen.getByText("Matches show here after you've played them.")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See all played matches' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See all upcoming matches' })).toBeInTheDocument()
+})

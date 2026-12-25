@@ -6,10 +6,12 @@ import type { Match, MatchScoreSubmission, ScoreSubmissionResponse } from '~/lib
 
 const mutateAsync = jest.fn<(input: unknown) => Promise<unknown>>()
 const acceptAsync = jest.fn<(input: unknown) => Promise<unknown>>()
-let submission: ScoreSubmissionResponse
+const refetch = jest.fn()
+/** Undefined if it couldn't be loaded */
+let submission: ScoreSubmissionResponse | undefined
 
 jest.unstable_mockModule('~/lib/react-query', () => ({
-    useMatchScoreSubmission: () => ({ data: submission, isLoading: false }),
+    useMatchScoreSubmission: () => ({ data: submission, isLoading: false, refetch }),
     useSubmitMatchScore: () => ({ mutateAsync, isPending: false }),
     useAcceptScore: () => ({ mutateAsync: acceptAsync, isPending: false }),
     // The sidebar's, loaded with the layout
@@ -305,7 +307,7 @@ describe('ScoringPage', () => {
     })
 
     it("can't be changed anymore once the week is over", () => {
-        submission.my_submission = sent({ status: 'pending' })
+        submission!.my_submission = sent({ status: 'pending' })
         renderPage({ scheduled_date: '2026-03-03T19:00:00' })
 
         expect(screen.getByText(/Waiting for Dana Ruiz to accept it/)).toBeInTheDocument()
@@ -313,7 +315,7 @@ describe('ScoringPage', () => {
     })
 
     it('waits for the opponent after submitting', () => {
-        submission.my_submission = sent({ status: 'pending' })
+        submission!.my_submission = sent({ status: 'pending' })
         renderPage()
 
         expect(screen.getByText(/Waiting for Dana Ruiz/)).toBeInTheDocument()
@@ -325,8 +327,8 @@ describe('ScoringPage', () => {
     })
 
     it("compares two scores that don't match, from the player's side", () => {
-        submission.my_submission = sent({ status: 'needs_review' })
-        submission.opponent_submission = sent({
+        submission!.my_submission = sent({ status: 'needs_review' })
+        submission!.opponent_submission = sent({
             status: 'needs_review',
             games_json: JSON.stringify([
                 { winner_id: 10, loser_id: 20, balls_remaining: 4 },
@@ -339,6 +341,39 @@ describe('ScoringPage', () => {
         expect(same).toHaveTextContent('1Won 8 to 3Won 8 to 3')
         expect(different).toHaveTextContent('2Won 8 to 0Lost 2 to 7')
         expect(screen.getByRole('button', { name: 'Fix My Score' })).toBeInTheDocument()
+    })
+
+    it.each([
+        ['complete', { completed: true }, 'This match is complete.'],
+        ['confirmed', { score_status: 'confirmed' }, /You can now pay your dues/],
+        ['disputed', { score_status: 'disputed' }, /an admin has been notified/],
+        ['not played', { incompleted: true }, 'This match was marked as not played.'],
+    ] as [string, Partial<Match>, string | RegExp][])(
+        "says a match is %s even if its score can't be loaded",
+        (_, overrides, message) => {
+            submission = undefined
+            renderPage(overrides)
+
+            expect(screen.getByText(message)).toBeInTheDocument()
+            expect(screen.queryByRole('region', { name: 'You' })).not.toBeInTheDocument()
+        },
+    )
+
+    it("doesn't start an empty scoreboard when a sent score can't be loaded", () => {
+        submission = undefined
+        renderPage({ score_status: 'pending' })
+
+        expect(screen.getByText(/Couldn't load the score/)).toBeInTheDocument()
+        expect(screen.queryByRole('region', { name: 'You' })).not.toBeInTheDocument()
+        click('Try Again')
+        expect(refetch).toHaveBeenCalled()
+    })
+
+    it('can keep score without a connection when nobody has sent one', () => {
+        submission = undefined
+        renderPage()
+
+        expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
     })
 
     it('points to dues once the score is confirmed', () => {

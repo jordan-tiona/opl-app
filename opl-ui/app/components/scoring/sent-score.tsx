@@ -27,7 +27,8 @@ import {
 
 interface SentScoreProps {
     match: Match
-    submission: ScoreSubmissionResponse
+    /** Missing if it couldn't be loaded */
+    submission?: ScoreSubmissionResponse
     playerId: number
     /** The player's own first */
     weights: [number, number]
@@ -42,7 +43,7 @@ const SentGames: React.FC<Pick<SentScoreProps, 'submission' | 'playerId' | 'weig
     playerId,
     weights,
 }) => {
-    if (!submission.my_submission) {
+    if (!submission?.my_submission) {
         return null
     }
 
@@ -95,7 +96,7 @@ export const SentScore: React.FC<SentScoreProps> = ({
     opponentName,
     onChange,
 }) => {
-    const mine = submission.my_submission
+    const mine = submission?.my_submission
     const games = <SentGames playerId={playerId} submission={submission} weights={weights} />
     const home = (
         <Button component={RouterLink} size="large" to="/profile" variant="contained">

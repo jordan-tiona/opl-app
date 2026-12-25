@@ -36,19 +36,18 @@ export const HomeMatchList: React.FC<{
             <Typography component="h2" variant="h6">
                 {title}
             </Typography>
-            {rows.length > 0 && (
-                <Link
-                    aria-label={all.label}
-                    color="text.primary"
-                    component={RouterLink}
-                    sx={{ display: 'inline-flex', alignItems: 'center', py: 1.25, fontWeight: 700 }}
-                    to={all.path}
-                    underline="hover"
-                >
-                    See All
-                    <ChevronRightIcon fontSize="small" />
-                </Link>
-            )}
+            {/* Shown for an empty list too, because it's the only way to all of them */}
+            <Link
+                aria-label={all.label}
+                color="text.primary"
+                component={RouterLink}
+                sx={{ display: 'inline-flex', alignItems: 'center', py: 1.25, fontWeight: 700 }}
+                to={all.path}
+                underline="hover"
+            >
+                See All
+                <ChevronRightIcon fontSize="small" />
+            </Link>
         </Box>
         {rows.length === 0 && <Typography color="text.secondary">{empty}</Typography>}
         <MatchRows>

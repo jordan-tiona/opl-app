@@ -21,7 +21,9 @@ export const SessionForm: React.FC<{
     session: Session
     edits: SessionEdits
     onEdit: (edits: SessionEdits) => void
-}> = ({ session, edits, onEdit }) => {
+    /** Called with the edits that were saved */
+    onSaved: (edits: SessionEdits) => void
+}> = ({ session, edits, onEdit, onSaved }) => {
     const updateSession = useUpdateSession()
     const { showSnackbar } = useSnackbar()
     const [updateMatches, setUpdateMatches] = useState(false)
@@ -42,6 +44,7 @@ export const SessionForm: React.FC<{
                 },
             })
             setUpdateMatches(false)
+            onSaved(edits)
             showSnackbar('Session updated', 'success')
         } catch (err) {
             showSnackbar(err instanceof Error ? err.message : 'Failed to update session', 'error')

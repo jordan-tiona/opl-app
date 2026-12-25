@@ -40,7 +40,10 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ player, divisions, onDon
     const updatePlayer = useUpdatePlayer()
     const addToDivision = useAddPlayerToDivision()
     const removeFromDivision = useRemovePlayerFromDivision()
-    const [formData, setFormData] = useState<Partial<Player>>(player)
+    // Only what's been changed, so that saving can't undo what changed elsewhere since this opened,
+    // such as a rating after a match
+    const [changes, setChanges] = useState<Partial<Player>>({})
+    const values = { ...player, ...changes }
     const [addingDivision, setAddingDivision] = useState(false)
     const [edits, setEdits] = useState<{ added: number[]; removed: number[] }>({
         added: [],
@@ -62,7 +65,7 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ player, divisions, onDon
     const handleChange = ({ target: { name, value } }: React.ChangeEvent<HTMLInputElement>) => {
         const isNumber = name === 'rating' || name === 'games_played'
 
-        setFormData((prev) => ({
+        setChanges((prev) => ({
             ...prev,
             [name]: isNumber ? (value ? Number(value) : null) : value,
         }))
@@ -88,9 +91,17 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ player, divisions, onDon
 
     const handleSave = async () => {
         const playerId = player.player_id
+        const names = (Object.keys(changes) as (keyof Player)[]).filter(
+            (name) => changes[name] !== player[name],
+        )
 
         try {
-            await updatePlayer.mutateAsync({ id: playerId, data: formData })
+            if (names.length > 0) {
+                await updatePlayer.mutateAsync({
+                    id: playerId,
+                    data: Object.fromEntries(names.map((name) => [name, changes[name]])),
+                })
+            }
 
             // One at a time, forgetting each once it's saved, so that saving again after an error
             // only sends the rest
@@ -128,7 +139,7 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ player, divisions, onDon
             label={label}
             name={name}
             type={type}
-            value={formData[name] ?? ''}
+            value={values[name] ?? ''}
             onChange={handleChange}
         />
     )
@@ -155,9 +166,9 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ player, divisions, onDon
                     <FormControlLabel
                         control={
                             <Switch
-                                checked={formData[name] ?? false}
+                                checked={values[name]}
                                 onChange={(_, checked) =>
-                                    setFormData((prev) => ({ ...prev, [name]: checked }))
+                                    setChanges((prev) => ({ ...prev, [name]: checked }))
                                 }
                             />
                         }

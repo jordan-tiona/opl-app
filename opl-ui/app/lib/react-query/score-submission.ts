@@ -1,4 +1,11 @@
-import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query'
+import {
+    type QueryClient,
+    useMutation,
+    type UseMutationResult,
+    useQuery,
+    useQueryClient,
+    type UseQueryResult,
+} from '@tanstack/react-query'
 
 import {
     api,
@@ -10,6 +17,16 @@ import {
 } from '~/lib'
 
 import { queryKeys } from './query-keys'
+
+/** Refreshes what a score changes. One that's confirmed can complete the match right away, which
+ * also changes the players' ratings and the standings. */
+const refreshScore = (queryClient: QueryClient, matchId: number) => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
+    queryClient.invalidateQueries({ queryKey: ['matches'] })
+    queryClient.invalidateQueries({ queryKey: ['games'] })
+    queryClient.invalidateQueries({ queryKey: queryKeys.players })
+    queryClient.invalidateQueries({ queryKey: ['scores'] })
+}
 
 export const useMatchScoreSubmission = (matchId: number): UseQueryResult<ScoreSubmissionResponse> => {
     return useQuery({
@@ -40,12 +57,8 @@ export const useResolveDispute = (): UseMutationResult<
     return useMutation({
         mutationFn: ({ matchId, resolution }) => api.scoreSubmissions.resolve(matchId, resolution),
         onSuccess: (_, { matchId }) => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
-            queryClient.invalidateQueries({ queryKey: ['matches'] })
-            queryClient.invalidateQueries({ queryKey: queryKeys.games(matchId) })
-            // Ratings, and each player's record of disputes and strikes
-            queryClient.invalidateQueries({ queryKey: queryKeys.players })
-            queryClient.invalidateQueries({ queryKey: ['scores'] })
+            // Also each player's record of disputes and strikes
+            refreshScore(queryClient, matchId)
             // A third strike forfeits the session
             queryClient.invalidateQueries({ queryKey: queryKeys.sessions })
         },
@@ -66,10 +79,7 @@ export const useAcceptScore = (): UseMutationResult<
         onSuccess: (response, { matchId }) =>
             queryClient.setQueryData(queryKeys.scoreSubmission(matchId), response),
         // Also after an error: the opponent may have changed their score
-        onSettled: (_data, _error, { matchId }) => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
-            queryClient.invalidateQueries({ queryKey: ['matches'] })
-        },
+        onSettled: (_data, _error, { matchId }) => refreshScore(queryClient, matchId),
     })
 }
 
@@ -82,8 +92,7 @@ export const useSubmitMatchScore = (): UseMutationResult<ScoreSubmissionResponse
         onSuccess: (response, { matchId }) => {
             // Shown right away, so there's no moment to send it twice
             queryClient.setQueryData(queryKeys.scoreSubmission(matchId), response)
-            queryClient.invalidateQueries({ queryKey: queryKeys.scoreSubmission(matchId) })
-            queryClient.invalidateQueries({ queryKey: ['matches'] })
+            refreshScore(queryClient, matchId)
         },
     })
 }

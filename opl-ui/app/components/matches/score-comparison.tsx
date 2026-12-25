@@ -28,6 +28,27 @@ export const getEntries = (
         return submission ? (JSON.parse(submission.games_json) as GameInput[]) : null
     }) as [GameInput[] | null, GameInput[] | null]
 
+/** Who won a game, and the balls, the winner's first. */
+export const EnteredGame: React.FC<{
+    game: GameInput
+    players: [Player, Player]
+    weights: [number, number]
+}> = ({ game, players, weights }) => {
+    const winner = game.winner_id === players[0].player_id ? 0 : 1
+    const theirWeights: [number, number] = winner === 0 ? weights : [weights[1], weights[0]]
+
+    return (
+        <>
+            <Box component="span" sx={{ color: winner === 0 ? 'primary.main' : 'info.main' }}>
+                {players[winner].first_name}
+            </Box>{' '}
+            <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+                {describeGame(game, game.winner_id, theirWeights).score}
+            </Box>
+        </>
+    )
+}
+
 interface ScoreComparisonProps {
     players: [Player, Player]
     weights: [number, number]
@@ -59,19 +80,7 @@ export const ScoreComparison: React.FC<ScoreComparisonProps> = ({
             )
         }
 
-        const winner = game.winner_id === players[0].player_id ? 0 : 1
-        const theirWeights: [number, number] = winner === 0 ? weights : [weights[1], weights[0]]
-
-        return (
-            <>
-                <Box component="span" sx={{ color: winner === 0 ? 'primary.main' : 'info.main' }}>
-                    {players[winner].first_name}
-                </Box>{' '}
-                <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-                    {describeGame(game, game.winner_id, theirWeights).score}
-                </Box>
-            </>
-        )
+        return <EnteredGame game={game} players={players} weights={weights} />
     }
 
     return (
