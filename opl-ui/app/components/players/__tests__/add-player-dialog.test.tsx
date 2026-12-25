@@ -42,6 +42,18 @@ describe('AddPlayerDialog', () => {
         expect(submitButton).toBeDisabled()
     })
 
+    it('formats the phone number as it is typed', async () => {
+        renderWithProviders(<AddPlayerDialog {...defaultProps} />)
+        const phone = screen.getByRole('textbox', { name: /Phone/ })
+
+        await userEvent.type(phone, '71955')
+        expect(phone).toHaveValue('(719) 55')
+        await userEvent.type(phone, '50100')
+        expect(phone).toHaveValue('(719) 555-0100')
+        await userEvent.type(phone, '{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}')
+        expect(phone).toHaveValue('(719) 55')
+    })
+
     it('calls onClose when cancel button is clicked', () => {
         const onClose = jest.fn()
 

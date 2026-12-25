@@ -1,7 +1,7 @@
 import { Box, Button, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 
-import { LEAGUE_PHONE, type Player, useSnackbar } from '~/lib'
+import { formatPhone, formatPhoneInput, LEAGUE_PHONE, type Player, useSnackbar } from '~/lib'
 import { useUpdatePlayer } from '~/lib/react-query'
 
 const EMAILS = [
@@ -59,8 +59,8 @@ export const AccountForm: React.FC<{ player: Player }> = ({ player }) => {
                 autoComplete="tel"
                 label="Phone"
                 type="tel"
-                value={form.phone}
-                onChange={(e) => change({ phone: e.target.value })}
+                value={formatPhone(form.phone)}
+                onChange={(e) => change({ phone: formatPhoneInput(e.target) })}
             />
             <div>
                 <Typography fontWeight={600}>{player.email}</Typography>

@@ -1,7 +1,7 @@
 import { Box, Chip, Link, Stack, Typography } from '@mui/material'
 import { useNavigate } from 'react-router'
 
-import { backTo, type Division, type Player } from '~/lib'
+import { backTo, type Division, formatPhone, type Player } from '~/lib'
 
 const Row: React.FC<React.PropsWithChildren<{ label: string }>> = ({ label, children }) => (
     <Box sx={{ display: 'flex', gap: 2 }}>
@@ -31,7 +31,11 @@ export const PlayerDetails: React.FC<{ player: Player; divisions: Division[] }> 
                 {player.email ? <Link href={`mailto:${player.email}`}>{player.email}</Link> : 'None'}
             </Row>
             <Row label="Phone">
-                {player.phone ? <Link href={`tel:${player.phone}`}>{player.phone}</Link> : 'None'}
+                {player.phone ? (
+                    <Link href={`tel:${player.phone.replace(/\s/g, '')}`}>
+                        {formatPhone(player.phone)}
+                    </Link>
+                ) : 'None'}
             </Row>
             <Row label="Emails on">
                 {emails.length > 0 ? emails.join(' and ').replace(/^./, (c) => c.toUpperCase()) : 'None'}

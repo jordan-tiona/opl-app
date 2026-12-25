@@ -2,7 +2,7 @@ import { Box, Button, FormControlLabel, Switch, TextField } from '@mui/material'
 import { useState } from 'react'
 
 import { SheetDialog } from '~/components/common'
-import { type PlayerInput, useSnackbar } from '~/lib'
+import { formatPhoneInput, type PlayerInput, useSnackbar } from '~/lib'
 import { useAddPlayerToDivision, useCreatePlayer, useWelcomePlayer } from '~/lib/react-query'
 
 const initialFormState: PlayerInput = {
@@ -113,8 +113,13 @@ export const AddPlayerDialog: React.FC<AddPlayerDialogProps> = ({ onClose, divis
                         required
                         label="Phone"
                         name="phone"
+                        type="tel"
                         value={formData.phone}
-                        onChange={handleInputChange}
+                        onChange={(e) => {
+                            const phone = formatPhoneInput(e.target)
+
+                            setFormData((prev) => ({ ...prev, phone }))
+                        }}
                     />
                     <TextField
                         fullWidth
