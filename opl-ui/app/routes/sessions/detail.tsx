@@ -185,6 +185,9 @@ export const SessionDetailPage: React.FC = () => {
                             edits={edits}
                             session={session}
                             onEdit={(changes) => setEdits((prev) => ({ ...prev, ...changes }))}
+                            // The API can write them differently, so they'd still look unsaved.
+                            // Anything typed since is kept.
+                            onSaved={(saved) => setEdits((prev) => (prev === saved ? {} : prev))}
                         />
                     </Card>
                     {standings}

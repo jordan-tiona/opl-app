@@ -1,4 +1,4 @@
-import { Box, CircularProgress, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -32,7 +32,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
     const { showSnackbar } = useSnackbar()
     const submitScore = useSubmitMatchScore()
     const acceptScore = useAcceptScore()
-    const { data: submission, isLoading } = useMatchScoreSubmission(match.match_id)
+    const { data: submission, isLoading, refetch } = useMatchScoreSubmission(match.match_id)
     const [changing, setChanging] = useState(false)
     /** Whether the opponent's score is shown, to accept it. Not known until it's loaded. */
     const [checking, setChecking] = useState<boolean>()
@@ -86,7 +86,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         match.score_status === 'confirmed' ||
         match.score_status === 'disputed'
 
-    if (submission && (isSettled || (mine && !changing))) {
+    if (isSettled || (mine && !changing)) {
         return (
             <Box sx={{ maxWidth: 640 }}>
                 <Typography component="h1" sx={{ mb: 2, overflowWrap: 'anywhere' }} variant="h4">
@@ -101,6 +101,23 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
                     onChange={() => setChanging(true)}
                 />
             </Box>
+        )
+    }
+
+    // Someone sent a score, so an empty scoreboard would have the player enter the match again.
+    // When nobody has, it can still be kept without a connection.
+    if (!submission && match.score_status) {
+        return (
+            <Alert
+                action={
+                    <Button color="inherit" onClick={() => refetch()}>
+                        Try Again
+                    </Button>
+                }
+                severity="error"
+            >
+                Couldn't load the score that was sent for this match.
+            </Alert>
         )
     }
 

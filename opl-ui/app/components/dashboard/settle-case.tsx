@@ -3,13 +3,21 @@ import { useState } from 'react'
 
 import {
     DisputeDialog,
+    EnteredGame,
     GameRecorder,
     getEntries,
     MatchChatButton,
     PaymentStatus,
     ScoreComparison,
 } from '~/components/matches'
-import { describeDifference, formatWeekRange, isVoidedByRule, type Match, type Player } from '~/lib'
+import {
+    describeDifference,
+    formatWeekRange,
+    type GameInput,
+    isVoidedByRule,
+    type Match,
+    type Player,
+} from '~/lib'
 import { useMatchSubmissions } from '~/lib/react-query'
 
 interface SettleCaseProps {
@@ -37,6 +45,12 @@ export const SettleCase: React.FC<SettleCaseProps> = ({
     const isDisputed = match.score_status === 'disputed'
     const entries = getEntries(submissions ?? [], [player1.player_id, player2.player_id])
     const entered = players.filter((_, i) => entries[i])
+    // What's left is the dues, or entering it as played
+    const isAgreed = match.score_status === 'confirmed'
+    // The other one, if it was different, doesn't count anymore
+    const confirmed = submissions?.find((s) => s.status === 'confirmed')
+    const confirmedGames: GameInput[] =
+        isAgreed && confirmed ? JSON.parse(confirmed.games_json) : []
     const difference = entries[0] && entries[1] && describeDifference(entries[0], entries[1])
 
     const describe = () => {
@@ -44,19 +58,16 @@ export const SettleCase: React.FC<SettleCaseProps> = ({
             return `They disagreed on ${difference ?? 'the score'}, so each got a strike. You can still use one player's score.`
         }
 
+        if (isAgreed) {
+            return `The score is confirmed, but ${removed.join(' and ')} left before the dues were.`
+        }
+
         if (difference) {
             return `They disagree on ${difference}.`
         }
 
-        if (match.score_status === 'confirmed') {
-            return `The score is confirmed, but ${removed.join(' and ')} left before the dues were.`
-        }
-
         return `Only ${entered[0]?.first_name ?? 'one player'} entered a score, and ${removed.join(' and ')} left the league.`
     }
-
-    // The players agreed, so what's left is the dues, or entering it as played
-    const isAgreed = match.score_status === 'confirmed'
 
     return (
         <Box
@@ -100,8 +111,17 @@ export const SettleCase: React.FC<SettleCaseProps> = ({
                 </Typography>
             </div>
             {submissions && <Typography>{describe()}</Typography>}
-            {difference && (
+            {difference && !isAgreed && (
                 <ScoreComparison onlyDifferent entries={entries} players={players} weights={weights} />
+            )}
+            {confirmedGames.length > 0 && (
+                <Box aria-label="Confirmed score" component="ol" sx={{ m: 0, pl: 3, fontWeight: 700 }}>
+                    {confirmedGames.map((game, i) => (
+                        <Box component="li" key={i} sx={{ py: 0.25 }}>
+                            <EnteredGame game={game} players={players} weights={weights} />
+                        </Box>
+                    ))}
+                </Box>
             )}
             {isAgreed ? (
                 <>

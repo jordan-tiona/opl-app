@@ -607,6 +607,28 @@ test.describe('admin', () => {
         await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
     })
 
+    test('has nothing left to save after the divisions are ticked in another order', async ({
+        page,
+        request,
+    }) => {
+        const [sessions, divisions] = await Promise.all([
+            apiGet<Session[]>(request, admin(), '/sessions/'),
+            apiGet<Division[]>(request, admin(), '/divisions/'),
+        ])
+        const session = sessions.find((s) => s.active && s.division_ids.length > 1)!
+        const first = divisions.find((d) => d.division_id === session.division_ids[0])!
+        const save = page.getByRole('button', { name: 'Save Changes' })
+
+        await page.goto(`/sessions/${session.session_id}`)
+        // Ends up last, and the API sends them back in order
+        await page.getByRole('checkbox', { name: first.name }).uncheck()
+        await page.getByRole('checkbox', { name: first.name }).check()
+        await save.click()
+        await expect(page.getByText('Session updated')).toBeVisible()
+        await expect(save).toBeDisabled()
+        await expect(page.getByRole('button', { name: 'Schedule Round Robin' })).toBeEnabled()
+    })
+
     test("shows a division's recent matches and links to the rest", async ({ page, request }) => {
         const [divisions, players] = await Promise.all([
             apiGet<Division[]>(request, admin(), '/divisions/'),
