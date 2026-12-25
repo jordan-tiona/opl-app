@@ -36,5 +36,12 @@ export const queryKeys = {
     pendingPayments: ['payments', 'pending'] as const,
     payments: (matchId: number) => ['payments', matchId] as const,
     playerPayments: (playerId: number) => ['payments', 'player', playerId] as const,
+    buyIns: ['buy-ins'] as const,
+    myBuyIn: ['buy-ins', 'mine'] as const,
+    pendingBuyIns: ['buy-ins', 'pending'] as const,
+    sessionBuyIns: (sessionId: number) => ['buy-ins', 'session', sessionId] as const,
+    noShows: ['no-shows'] as const,
+    myNoShows: ['no-shows', 'mine'] as const,
+    noShowCases: ['no-shows', 'open'] as const,
     emailPreference: (token: string) => ['email-preference', token] as const,
 }

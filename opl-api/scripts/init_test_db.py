@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _db_guard import require_local_db
 
 from models import (
+    BuyIn,
     Division,
     DivisionPlayer,
     Game,
@@ -29,6 +30,7 @@ from models import (
 )
 from models import Session as OPLSession
 from services.auth import DEMO_PLAYER_EMAIL
+from services.buy_ins import buy_in_amount
 from services.database import engine
 from services.conduct import Outbox
 from services.disputes import settle_mismatch
@@ -125,6 +127,24 @@ def init_players_table(num_players: int, player_emails: list[str]):
             session.add(DivisionPlayer(division_id=division_id, player_id=test_player.player_id))
             progress_bar(len(players) + j + 1, total)
 
+        session.commit()
+
+
+def init_buy_ins(start_date: datetime):
+    """Everyone paid to join, a few days before the session started."""
+    paid_at = start_date - timedelta(days=5)
+    with Session(engine) as session:
+        opl_session = session.exec(select(OPLSession)).first()
+        for player in session.exec(select(Player)):
+            session.add(BuyIn(
+                session_id=opl_session.session_id,
+                player_id=player.player_id,
+                amount=buy_in_amount(opl_session),
+                payment_method=random.choice(("cashapp", "venmo", "zelle")),
+                player_confirmed_at=paid_at,
+                admin_confirmed_at=paid_at + timedelta(hours=3),
+                status="confirmed",
+            ))
         session.commit()
 
 
@@ -509,6 +529,10 @@ if __name__ == "__main__":
     print()
 
     print()
+
+    print("Adding buy-ins...", flush=True)
+    init_buy_ins(start_date)
+    print("  Done.\n", flush=True)
 
     print("Scheduling matches...", flush=True)
     init_matches_table(start_date)

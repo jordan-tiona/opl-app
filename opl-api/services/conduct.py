@@ -196,6 +196,9 @@ def forfeit_session(
         if match.completed:
             continue
         if match.is_bye:
+            # They tried to play this one, so it stays theirs
+            if match.no_show_strike_id is not None:
+                continue
             # No more byes for them either
             this_match = strike is not None and strike.match_id == match.match_id
             if not (this_match or remaining_week(match, now)):
@@ -330,6 +333,21 @@ def unmake_bye(match: Match) -> None:
     match.forfeited_by_player_id = None
 
 
+def give_no_show(
+    session: Session, match: Match, absent_id: int, reason: str, outbox: Outbox, by_user_id: int
+) -> None:
+    """Give the player who missed the match a strike, and the other one a bye."""
+    # A bye first, so that a third strike doesn't count it among the matches they forfeit
+    _make_bye(match, absent_id)
+    session.add(match)
+    session.flush()
+    strike = give_strike(
+        session, absent_id, reason, outbox, match_id=match.match_id, by_user_id=by_user_id
+    )
+    match.no_show_strike_id = strike.strike_id
+    session.add(match)
+
+
 def bye_if_out(session: Session, match: Match) -> Player | None:
     """Turn a match voided in a dispute into a bye if one of its players has forfeited the session
     or left the league. Returns the player with the bye."""
@@ -356,6 +374,8 @@ def reverse_forfeit(session: Session, forfeit: Forfeit) -> None:
         select(Match).where(
             Match.session_id == forfeit.session_id,
             Match.forfeited_by_player_id == player_id,
+            # One they missed only comes back with the strike for it
+            Match.no_show_strike_id.is_(None),
             or_(Match.division_id.is_(None), Match.division_id.not_in(deleted_divisions)),
         )
     ).all()
@@ -393,7 +413,8 @@ def _still_stands(session: Session, forfeit: Forfeit) -> bool:
 
 
 def remove_strike(session: Session, strike: Strike) -> None:
-    """Take a strike back, and any forfeit that no longer has three strikes behind it.
+    """Take a strike back, with any forfeit that no longer has three strikes behind it, and bring
+    back the match if it was for missing one.
 
     A player who still has three active strikes stays out. Sessions that have ended stay as they
     are: their matches can't be played, so the opponents would only lose their byes.
@@ -401,6 +422,45 @@ def remove_strike(session: Session, strike: Strike) -> None:
     strike.removed_at = datetime.utcnow()
     session.add(strike)
     session.flush()
+    _reverse_fallen_forfeits(session, strike)
+    session.flush()
+    _bring_back_missed_matches(session, Match.no_show_strike_id == strike.strike_id)
+
+
+def _bring_back_missed_matches(session: Session, which) -> None:
+    """Undo the byes for matches a player missed, where the strike for it has been removed."""
+    deleted_divisions = select(Division.division_id).where(Division.deleted)
+    matches = session.exec(
+        select(Match)
+        .join(Strike, Strike.strike_id == Match.no_show_strike_id)
+        .where(
+            which,
+            Strike.removed_at.is_not(None),
+            Match.deleted == False,  # noqa: E712
+            or_(Match.division_id.is_(None), Match.division_id.not_in(deleted_divisions)),
+            or_(
+                Match.session_id.is_(None),
+                Match.session_id.in_(
+                    select(LeagueSession.session_id).where(
+                        LeagueSession.active,
+                        LeagueSession.deleted == False,  # noqa: E712
+                    )
+                ),
+            ),
+        )
+    ).all()
+    for match in matches:
+        match.no_show_strike_id = None
+        # Someone who's out can't play it, so then it stays a bye, like the rest of theirs
+        if not is_out(session, match.forfeited_by_player_id, match.session_id):
+            opponent_id = match.player1_id
+            unmake_bye(match)
+            if is_out(session, opponent_id, match.session_id):
+                _make_bye(match, opponent_id)
+        session.add(match)
+
+
+def _reverse_fallen_forfeits(session: Session, strike: Strike) -> None:
     if len(active_strikes(session, strike.player_id)) >= FORFEIT_STRIKES:
         return
     if session.get(Player, strike.player_id).deleted:
@@ -421,8 +481,8 @@ def remove_strike(session: Session, strike: Strike) -> None:
 
 
 def resume_session(session: Session, session_id: int) -> None:
-    """Catch up on what happened while the session was inactive: undo forfeits whose strikes were
-    removed, and give byes to the opponents of players who left."""
+    """Catch up on what happened while the session was inactive: undo forfeits and byes for missed
+    matches whose strikes were removed, and give byes to the opponents of players who left."""
     forfeits = session.exec(
         select(Forfeit).where(Forfeit.session_id == session_id, Forfeit.reversed_at == None)  # noqa: E711
     ).all()
@@ -432,6 +492,9 @@ def resume_session(session: Session, session_id: int) -> None:
         strikes = active_strikes(session, forfeit.player_id)
         if len(strikes) < FORFEIT_STRIKES and not _still_stands(session, forfeit):
             reverse_forfeit(session, forfeit)
+
+    session.flush()
+    _bring_back_missed_matches(session, Match.session_id == session_id)
 
     players = select(Match.player1_id).where(Match.session_id == session_id)
     opponents = select(Match.player2_id).where(

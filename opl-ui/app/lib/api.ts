@@ -1,12 +1,17 @@
 import { env } from './env'
 import type {
     Player,
+    PlayerBuyIn,
     PlayerInput,
     Match,
     MatchScoreSubmission,
     ScoreSubmissionResponse,
     Payment,
+    MyBuyIn,
+    NoShowCase,
+    NoShowDecision,
     PaymentMethods,
+    PendingBuyIn,
     PendingPayment,
     Game,
     GameInput,
@@ -206,7 +211,10 @@ export const api = {
             }),
 
         previewRoundRobin: (data: ScheduleInput): Promise<SchedulePreview> => {
-            const params = Object.entries(data).map(([key, value]) => [key, String(value)])
+            // One for each item of a list
+            const params = Object.entries(data).flatMap(([key, value]) =>
+                [value].flat().map((item) => [key, String(item)]),
+            )
 
             return fetchJson(
                 `${API_BASE}/matches/schedule-round-robin/preview/?${new URLSearchParams(params)}`,
@@ -387,6 +395,47 @@ export const api = {
 
         confirm: (matchId: number, playerId: number): Promise<Payment> =>
             fetchJson(`${API_BASE}/payments/${matchId}/${playerId}/confirm/`, { method: 'PATCH' }),
+    },
+
+    buyIns: {
+        /** The signed-in player's own, or null if there's none to pay */
+        mine: (): Promise<MyBuyIn | null> => fetchJson(`${API_BASE}/buy-ins/mine/`),
+
+        listForSession: (sessionId: number): Promise<PlayerBuyIn[]> =>
+            fetchJson(`${API_BASE}/buy-ins/?session_id=${sessionId}`),
+
+        listPending: (): Promise<PendingBuyIn[]> => fetchJson(`${API_BASE}/buy-ins/pending/`),
+
+        report: (sessionId: number, paymentMethod: string): Promise<unknown> =>
+            fetchJson(`${API_BASE}/buy-ins/${sessionId}/`, {
+                method: 'POST',
+                body: JSON.stringify({ payment_method: paymentMethod }),
+            }),
+
+        confirm: (sessionId: number, playerId: number): Promise<unknown> =>
+            fetchJson(`${API_BASE}/buy-ins/${sessionId}/${playerId}/confirm/`, {
+                method: 'PATCH',
+            }),
+    },
+
+    noShows: {
+        /** Matches with a report that's waiting for the admin */
+        list: (): Promise<NoShowCase[]> => fetchJson(`${API_BASE}/no-shows/`),
+
+        /** The ids of the matches the signed-in player has reported */
+        mine: (): Promise<number[]> => fetchJson(`${API_BASE}/no-shows/mine/`),
+
+        report: (matchId: number, note: string): Promise<unknown> =>
+            fetchJson(`${API_BASE}/no-shows/${matchId}/`, {
+                method: 'POST',
+                body: JSON.stringify({ note }),
+            }),
+
+        settle: (matchId: number, decision: NoShowDecision): Promise<Match> =>
+            fetchJson(`${API_BASE}/no-shows/${matchId}/settle/`, {
+                method: 'POST',
+                body: JSON.stringify(decision),
+            }),
     },
 
     contact: {

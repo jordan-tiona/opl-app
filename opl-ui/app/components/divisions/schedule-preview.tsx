@@ -13,6 +13,8 @@ import { useMemo, useState } from 'react'
 
 import { formatWeekRange, type PreviewMatch, type SchedulePreview as Preview } from '~/lib'
 
+import { UnpaidPlayers } from './unpaid-players'
+
 interface Week {
     number: number
     /** The first of its matches' dates */
@@ -50,6 +52,9 @@ interface SchedulePreviewProps {
     /** Whether to email the players when it's saved */
     sendEmail: boolean
     onSendEmailChange: (sendEmail: boolean) => void
+    /** The players left out because they haven't paid to join */
+    leftOut: number[]
+    onLeftOutChange: (playerIds: number[]) => void
     onBack: () => void
     onShuffle: () => void
     onSave: () => void
@@ -57,11 +62,13 @@ interface SchedulePreviewProps {
 
 /** Every match a new schedule would have, to look over before it's saved. */
 export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
-    preview: { divisions, matches, replaced, emails },
+    preview: { divisions, matches, replaced, emails, unpaid },
     isBusy,
     isSaving,
     sendEmail,
     onSendEmailChange,
+    leftOut,
+    onLeftOutChange,
     onBack,
     onShuffle,
     onSave,
@@ -90,6 +97,14 @@ export const SchedulePreview: React.FC<SchedulePreviewProps> = ({
                 <Alert severity="warning">
                     Not enough players to schedule: {empty.map((d) => d.name).join(', ')}
                 </Alert>
+            )}
+            {unpaid.length > 0 && (
+                <UnpaidPlayers
+                    disabled={isBusy}
+                    leftOut={leftOut}
+                    players={unpaid}
+                    onChange={onLeftOutChange}
+                />
             )}
             {scheduled.length > 1 && (
                 <TextField

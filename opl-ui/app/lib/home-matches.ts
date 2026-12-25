@@ -1,8 +1,11 @@
 import type { Match, Payment } from './types'
-import { getMatchWeek, isAwaitingAccept, isAwaitingDues } from './utils'
+import { canReportNoShow, getMatchWeek, isAwaitingAccept, isAwaitingDues } from './utils'
 
 export interface HomeMatches {
-    /** From earlier weeks, with dues to pay or a score that isn't agreed on yet. Oldest first. */
+    /**
+     * From earlier weeks, with dues to pay, a score that isn't agreed on yet, or a no-show that can
+     * still be reported. Oldest first.
+     */
     needsYou: Match[]
     /** Usually one, but a session can have more, or a bye */
     thisWeek: Match[]
@@ -27,7 +30,8 @@ export const groupHomeMatches = (
     const isUnfinished = (m: Match) =>
         !m.incompleted &&
         !m.completed &&
-        (m.score_status === 'needs_review' ||
+        (canReportNoShow(m, now) ||
+            m.score_status === 'needs_review' ||
             isAwaitingAccept(m) ||
             (isAwaitingDues(m) &&
                 !myPayments.some((p) => p.match_id === m.match_id && p.status !== 'unpaid')))

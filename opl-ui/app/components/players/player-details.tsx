@@ -1,7 +1,14 @@
 import { Box, Chip, Link, Stack, Typography } from '@mui/material'
 import { useNavigate } from 'react-router'
 
-import { backTo, type Division, formatPhone, type Player } from '~/lib'
+import {
+    backTo,
+    type Division,
+    formatPaymentMethod,
+    formatPhone,
+    paymentNameOf,
+    type Player,
+} from '~/lib'
 
 const Row: React.FC<React.PropsWithChildren<{ label: string }>> = ({ label, children }) => (
     <Box sx={{ display: 'flex', gap: 2 }}>
@@ -24,6 +31,11 @@ export const PlayerDetails: React.FC<{ player: Player; divisions: Division[] }> 
         player.email_notifications && 'notifications',
         player.match_reminders && 'match reminders',
     ].filter(Boolean)
+    // e.g. "$samk (Cash App)"
+    const payments = ['cashapp', 'venmo', 'zelle']
+        .map((method) => [paymentNameOf(player, method), formatPaymentMethod(method)])
+        .filter(([name]) => name)
+        .map(([name, method]) => `${name} (${method})`)
 
     return (
         <Stack component="dl" spacing={1.5} sx={{ m: 0 }}>
@@ -36,6 +48,9 @@ export const PlayerDetails: React.FC<{ player: Player; divisions: Division[] }> 
                         {formatPhone(player.phone)}
                     </Link>
                 ) : 'None'}
+            </Row>
+            <Row label="Pays from">
+                {payments.length > 0 ? payments.join(', ') : 'Not filled in'}
             </Row>
             <Row label="Emails on">
                 {emails.length > 0 ? emails.join(' and ').replace(/^./, (c) => c.toUpperCase()) : 'None'}

@@ -18,8 +18,10 @@ export const meta: Route.MetaFunction = () => pageMeta('Help')
 
 const SECTIONS = [
     { id: 'signing-in', title: 'Signing In' },
+    { id: 'buy-in', title: 'Paying Your Buy-In' },
     { id: 'home', title: 'Your Home Page' },
     { id: 'setting-up', title: 'Setting Up Your Match' },
+    { id: 'no-shows', title: "If They Don't Show Up" },
     { id: 'scores', title: 'Entering Your Score' },
     { id: 'dues', title: 'Paying Dues' },
     { id: 'emails', title: 'Emails' },
@@ -96,6 +98,30 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
             </Section>
 
+            <Section id="buy-in">
+                <ReadingText>
+                    New players pay a $20 buy-in to join. Your home page says when it's due. Tap{' '}
+                    <strong>Pay $20</strong>, pay by Cash App, Venmo or Zelle, then tap{' '}
+                    <strong>I've Paid</strong> so the admin knows to look for it.
+                </ReadingText>
+                <ReadingText>
+                    The first time you use Cash App, Venmo or Zelle, the app asks for your name
+                    there, so the admin knows the payment is yours. Other players can't see it. You
+                    can change it in <strong>Your Account</strong>.
+                </ReadingText>
+                <Screenshot
+                    alt="A new player's home page, asking for their buy-in"
+                    height={808}
+                    src="buy-in"
+                    width={780}
+                />
+                <ReadingText>
+                    The buy-in covers your dues for your final two matches of the session. If you
+                    quit or are removed before then, or one of those matches isn't played, what's
+                    left goes into the prize pool.
+                </ReadingText>
+            </Section>
+
             <Section id="home">
                 <ReadingText>
                     <strong>Home</strong> opens on this week's match, with a button for the next
@@ -121,7 +147,7 @@ export const HelpPage: React.FC = () => {
                 </ReadingText>
                 <Screenshot
                     alt="A player's home page, with this week's match at the top"
-                    height={2464}
+                    height={2576}
                     src="home"
                     width={780}
                 />
@@ -130,6 +156,7 @@ export const HelpPage: React.FC = () => {
             <Section id="setting-up">
                 <ReadingText>
                     Weeks run from Monday through Sunday. Decide when and where to play this week's match with your opponent.
+                    Message them by <strong>Wednesday</strong> to set it up.
                 </ReadingText>
                 <ReadingText>
                     Tap <strong>Message</strong> to chat with your opponent, no phone numbers
@@ -141,12 +168,34 @@ export const HelpPage: React.FC = () => {
                         Note: League admins can read these chats.
                     </Box>
                 </ReadingText>
+                <ReadingText>
+                    If you agree on a time by text, post it in the chat too.
+                </ReadingText>
                 <Screenshot
                     alt="A chat between two players setting up their match"
                     height={1240}
                     src="chat"
                     width={780}
                 />
+            </Section>
+
+            <Section id="no-shows">
+                <ReadingText>
+                    If your opponent doesn't answer or doesn't show up, tap{' '}
+                    <strong>Report a No-Show</strong> on your home page. You have until the end of
+                    the <strong>Monday</strong> after your match week.
+                </ReadingText>
+                <Screenshot
+                    alt="Reporting that an opponent didn't answer or show up"
+                    height={1688}
+                    src="no-show"
+                    width={780}
+                />
+                <ReadingText>
+                    The admin reads your chat and decides, and you'll get a message either way. If
+                    it shows you tried, you'll get a bye and they'll get a strike. If neither of
+                    you tried, the match doesn't count for either of you.
+                </ReadingText>
             </Section>
 
             <Section id="scores">
@@ -187,7 +236,9 @@ export const HelpPage: React.FC = () => {
                 <ReadingText>
                     Once the score is confirmed, tap <strong>Pay Dues</strong> and pick Cash
                     App, Venmo or Zelle. Pay with the button or the QR code, then tap{' '}
-                    <strong>I've Paid</strong> so the admin knows to look for it.
+                    <strong>I've Paid</strong> so the admin knows to look for it. If you paid a
+                    buy-in, it covers your final two matches of the session, so there's nothing to
+                    pay after those.
                 </ReadingText>
                 <Screenshot
                     alt="Paying dues by Cash App, Venmo or Zelle"

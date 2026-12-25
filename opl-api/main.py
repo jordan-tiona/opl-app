@@ -15,6 +15,8 @@ from routers.join import router as join_router
 from routers.match import router as match_router
 from routers.match_message import router as match_message_router
 from routers.message import router as message_router
+from routers.buy_in import router as buy_in_router
+from routers.no_show import router as no_show_router
 from routers.payment import router as payment_router
 from routers.player import router as player_router
 from routers.session import router as session_router
@@ -87,7 +89,9 @@ app.include_router(game_router)
 app.include_router(division_router)
 app.include_router(message_router)
 app.include_router(match_message_router)
+app.include_router(no_show_router)
 app.include_router(payment_router)
+app.include_router(buy_in_router)
 app.include_router(contact_router)
 app.include_router(join_router)
 app.include_router(session_router)

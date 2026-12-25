@@ -53,6 +53,13 @@ it('saves only what changed', async () => {
     expect(await screen.findByText('Changes saved')).toBeInTheDocument()
 })
 
+it('saves the names a player pays from', async () => {
+    renderPage()
+    await userEvent.type(screen.getByLabelText('Venmo'), '@sam-k')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    expect(update).toHaveBeenCalledWith({ id: 1, data: { venmo_name: '@sam-k' } })
+})
+
 it("says so when there's no player for the account", () => {
     user = createMockUser({ player_id: null })
     renderPage()

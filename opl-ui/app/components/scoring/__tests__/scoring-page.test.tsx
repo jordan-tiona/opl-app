@@ -350,7 +350,7 @@ describe('ScoringPage', () => {
 
     it.each([
         ['complete', { completed: true }, 'This match is complete.'],
-        ['confirmed', { score_status: 'confirmed' }, /You can now pay your dues/],
+        ['confirmed', { score_status: 'confirmed' }, /shows if you still owe dues/],
         ['disputed', { score_status: 'disputed' }, /an admin has been notified/],
         ['not played', { incompleted: true }, 'This match was marked as not played.'],
     ] as [string, Partial<Match>, string | RegExp][])(
@@ -417,7 +417,7 @@ describe('ScoringPage', () => {
     })
 
     it.each([
-        ['confirmed', /You can now pay your dues/],
+        ['confirmed', /shows if you still owe dues/],
         ['disputed', /an admin has been notified/],
     ] as const)('stops changing a score that was %s since', (status, message) => {
         submission!.my_submission = sent({ status: 'pending' })
@@ -445,6 +445,6 @@ describe('ScoringPage', () => {
             </MemoryRouter>,
         )
 
-        expect(screen.getByText(/You can now pay your dues/)).toBeInTheDocument()
+        expect(screen.getByText(/shows if you still owe dues/)).toBeInTheDocument()
     })
 })

@@ -1,9 +1,20 @@
 import { Card, Stack, Typography } from '@mui/material'
 
 import { WeightBoard } from '~/components/common'
-import { formatMatchDate, formatWeekRange, getRatings, getWeights, isChatOpen, type Match } from '~/lib'
+import {
+    canReportNoShow,
+    formatMatchDate,
+    formatWeekRange,
+    getRatings,
+    getWeights,
+    isChatOpen,
+    isMatchWeek,
+    isUnplayed,
+    type Match,
+} from '~/lib'
 
 import { MatchActionButton, MatchStatus, MessageButton } from './match-status'
+import { NoShowReport } from './no-show-report'
 import { useMatchState } from './use-match-state'
 import type { PlayerMatchData } from './use-player-matches'
 
@@ -32,7 +43,7 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
     isOwn,
 }) => {
     const opponent = data.opponentOf(match)
-    const { result, status, action } = useMatchState(match, {
+    const state = useMatchState(match, {
         playerId,
         opponent: opponent.first_name,
         games: data.gamesOf(match),
@@ -40,6 +51,15 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
         dues: data.duesFor(match),
         isOwn,
     })
+    // Scores close when the week does, so all that's left is reporting a no-show
+    const isTooLate = isUnplayed(match) && !isMatchWeek(match.scheduled_date)
+    const { result, status, action } = isTooLate
+        ? {
+              result: null,
+              status: { text: 'No score was sent for this match.', tone: 'warning' as const },
+              action: undefined,
+          }
+        : state
     const isSmall = kind === 'small'
     const headingId = `match-${match.match_id}`
 
@@ -94,6 +114,9 @@ export const HomeMatchCard: React.FC<HomeMatchCardProps> = ({
                         unread={data.unreadOf(match)}
                         onClick={() => data.openChat(match)}
                     />
+                )}
+                {isOwn && canReportNoShow(match) && (
+                    <NoShowReport match={match} opponent={opponent.first_name} />
                 )}
             </Stack>
         </Card>

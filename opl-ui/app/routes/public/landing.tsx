@@ -62,6 +62,7 @@ const FACTS: { label: string; value: string; text: React.ReactNode[] }[] = [
         value: '$10 a match',
         text: [
             'Weekly dues are $10 for each match, paid via Cash App, Venmo, or Zelle. Nearly all dues go into the prize pool. A small portion is used to pay for hosting.',
+            'New players pay $20 up front to join, which covers dues for their final two matches of the session.',
             'Table time is separate and covered by the players.',
         ],
     },
@@ -94,7 +95,7 @@ const STEPS = [
     },
     {
         title: 'Pick a day and a table',
-        text: 'Message your opponent in the app. No phone numbers needed.',
+        text: "Message your opponent in the app by Wednesday, no phone numbers needed. If they don't answer or show up, you can get a bye.",
     },
     {
         title: 'Play, then enter the score',

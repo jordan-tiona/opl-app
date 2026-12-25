@@ -39,7 +39,7 @@ export const PlayerRecordCard: React.FC<{ playerId: number }> = ({ playerId }) =
                 ) : (
                     <>
                         <Typography color="text.secondary">
-                            {describeRecord(record)}. Strikes last six months.
+                            {describeRecord(record)}
                         </Typography>
                         <Stack spacing={1.5} sx={{ mt: record.strikes.length ? 2 : 0 }}>
                             {record.strikes.map((strike) => {

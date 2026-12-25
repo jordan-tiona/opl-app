@@ -25,6 +25,7 @@ export function createMatch(overrides: Partial<Match> = {}): Match {
         disputed_at: null,
         dispute_outcome: null,
         forfeited_by_player_id: null,
+        no_show_strike_id: null,
         ...overrides,
     }
 }
@@ -40,6 +41,9 @@ export function createPlayer(overrides: Partial<Player> = {}): Player {
         email: 'sam@example.com',
         email_notifications: true,
         match_reminders: true,
+        cashapp_name: '',
+        venmo_name: '',
+        zelle_name: '',
         deleted: false,
         ...overrides,
     }

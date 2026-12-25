@@ -121,7 +121,7 @@ export const SentScore: React.FC<SentScoreProps> = ({
                 <Alert icon={<CheckCircleIcon />} severity="success">
                     {match.completed
                         ? 'This match is complete.'
-                        : 'Score confirmed. You can now pay your dues.'}
+                        : 'Score confirmed. Your home page shows if you still owe dues for it.'}
                 </Alert>
                 {home}
             </Stack>

@@ -38,3 +38,6 @@ class Match(SQLModel, table=True):
     # The player who forfeited the session or left the league, making this a bye for the other
     # player
     forfeited_by_player_id: int | None = Field(default=None, foreign_key="players.player_id")
+    # The strike they got, when it's a bye only because they missed this one match. Removing the
+    # strike brings the match back. Not a foreign key, because strikes already have one to matches.
+    no_show_strike_id: int | None = Field(default=None)

@@ -101,6 +101,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
     },
     { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, nearly all of it into the prize pool' },
+    { label: 'Buy-in', value: '$20 to join, which covers your final two matches of the session' },
     { label: 'Tournament', value: 'Top four in each division, double elimination' },
 ]
 
@@ -160,11 +161,31 @@ export const AboutPage: React.FC = () => {
                     are confirmed.
                 </ReadingText>
                 <ReadingText>
-                    You set up each match with your opponent in the app.{' '}
-                    <Link component={RouterLink} to="/help">
-                        Help
+                    To join, you pay $20 up front in the app. It covers your dues for your final
+                    two matches of the session. If you quit or are removed before then, or one of
+                    those matches isn't played, what's left goes into the prize pool.
+                </ReadingText>
+                <ReadingText>
+                    You set up each match with your opponent in the app's chat. Message them by
+                    Wednesday. If they don't answer or don't show up, tell the admin by the end of
+                    the following Monday: if the chat shows you tried, you'll get a bye and they'll
+                    get a strike. If neither of you tried, the match doesn't count for either of
+                    you.
+                </ReadingText>
+                <ReadingText>
+                    Help shows how to{' '}
+                    <Link component={RouterLink} to="/help#buy-in">
+                        pay your buy-in
+                    </Link>
+                    ,{' '}
+                    <Link component={RouterLink} to="/help#setting-up">
+                        set up a match
                     </Link>{' '}
-                    shows how it all works.
+                    and{' '}
+                    <Link component={RouterLink} to="/help#no-shows">
+                        report a no-show
+                    </Link>
+                    .
                 </ReadingText>
             </Section>
 
@@ -175,6 +196,7 @@ export const AboutPage: React.FC = () => {
                 </ReadingText>
                 <ReadingList items={DISPUTE_RULES} />
                 <ReadingText>
+                    You also get a strike for a match you didn't answer about or show up for.
                     Strikes last six months. A second strike brings a written warning. A third
                     forfeits the rest of the session: your remaining matches become byes for
                     your opponents, and so do any matches voided in disputes with you, and you

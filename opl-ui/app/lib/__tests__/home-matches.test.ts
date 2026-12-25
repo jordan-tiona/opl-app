@@ -44,6 +44,16 @@ describe('groupHomeMatches', () => {
         })
     })
 
+    it('keeps an unplayed match through the Monday after, to report a no-show', () => {
+        const unplayed = match(1, 16)
+        const on = (day: number, hour: number) =>
+            groupHomeMatches([unplayed], [], new Date(2026, 11, day, hour))
+
+        expect(on(20, 23).thisWeek).toEqual([unplayed])
+        expect(on(21, 23)).toMatchObject({ needsYou: [unplayed], played: [] })
+        expect(on(22, 0)).toMatchObject({ needsYou: [], played: [unplayed] })
+    })
+
     it("leaves a match alone once this player's part is done", () => {
         const waiting = match(1, 7, { score_status: 'confirmed' })
 

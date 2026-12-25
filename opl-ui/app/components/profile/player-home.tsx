@@ -13,6 +13,7 @@ import {
     useHelpHint,
 } from '~/lib'
 
+import { BuyInCard } from './buy-in-card'
 import { HomeMatchCard } from './home-match-card'
 import { HomeMatchList, type HomeMatchRow } from './home-match-list'
 import { SeasonStrip } from './season-strip'
@@ -118,6 +119,8 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
                     {player.first_name} {player.last_name}
                 </Typography>
             </Box>
+
+            {isOwn && <BuyInCard player={player} />}
 
             {helpHint.show && isOwn && (
                 <Alert severity="info" sx={{ mb: 2.5 }} onClose={helpHint.dismiss}>

@@ -8,6 +8,10 @@ export interface Player {
     email: string
     email_notifications: boolean
     match_reminders: boolean
+    /** The names on their own payment accounts. Blank for other players, who can't see them. */
+    cashapp_name: string
+    venmo_name: string
+    zelle_name: string
     deleted: boolean
 }
 
@@ -39,7 +43,20 @@ export interface Match {
     dispute_outcome: 'adjusted' | 'voided' | 'admin' | null
     /** The player who forfeited the session or left the league, making this a bye for the other player */
     forfeited_by_player_id: number | null
+    /** The strike they got, when it's a bye only because they missed this match */
+    no_show_strike_id: number | null
 }
+
+/** A match a player says the other one didn't answer about or show up for */
+export interface NoShowCase {
+    match: Match
+    /** Two when they each blame the other */
+    reports: { reporter_id: number; note: string; created_at: string }[]
+}
+
+export type NoShowDecision =
+    | { outcome: 'no_show'; absent_player_id: number }
+    | { outcome: 'not_played' | 'dismissed' }
 
 export interface MatchScoreSubmission {
     submission_id: number
@@ -81,6 +98,35 @@ export interface PendingPayment {
     player_confirmed_at: string | null
 }
 
+/** "player_pending" is waiting for an admin to confirm it */
+export type BuyInStatus = 'unpaid' | 'player_pending' | 'confirmed'
+
+/** What a new player pays to join, for their dues for their last two matches. */
+export interface MyBuyIn {
+    session_id: number
+    session_name: string
+    amount: number
+    status: BuyInStatus
+    payment_method: string | null
+    /** Null once it's past */
+    due_date: string | null
+}
+
+/** Where a session's new player stands with their buy-in, for admins. */
+export interface PlayerBuyIn {
+    session_id: number
+    player_id: number
+    player_name: string
+    amount: number
+    status: BuyInStatus
+    payment_method: string | null
+    player_confirmed_at: string | null
+}
+
+export interface PendingBuyIn extends PlayerBuyIn {
+    session_name: string
+}
+
 /** Accounts to send dues to; null means the method is not offered. */
 export interface PaymentMethods {
     cashapp: string | null
@@ -119,6 +165,8 @@ export interface ScheduleInput {
     fingerprint?: string
     /** Email each player their matches */
     send_email?: boolean
+    /** Players to leave out, because they haven't paid their buy-in */
+    excluded_player_ids?: number[]
 }
 
 export type PreviewMatch = Pick<
@@ -140,11 +188,16 @@ export interface SchedulePreview {
     replaced: number
     /** How many players could be emailed their matches */
     emails: number
+    /** New players whose buy-in isn't confirmed, the ones left out too */
+    unpaid: { player_id: number; name: string; status: BuyInStatus }[]
     seed: number
     fingerprint: string
 }
 
-export type PlayerInput = Omit<Player, 'player_id' | 'deleted'>
+export type PlayerInput = Omit<
+    Player,
+    'player_id' | 'deleted' | 'cashapp_name' | 'venmo_name' | 'zelle_name'
+>
 
 export interface Division {
     division_id: number

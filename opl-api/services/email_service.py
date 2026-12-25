@@ -29,6 +29,8 @@ SUPPORT_EMAIL = 'support@csopl.com'
 
 # Welcome emails say when the next session starts, until it has.
 NEXT_SESSION_START = date(2027, 2, 15)
+# When new players should have paid their buy-in by. Change it together with the one above.
+BUY_IN_DUE = date(2027, 2, 8)
 
 
 def player_emails_enabled() -> bool:
@@ -85,6 +87,8 @@ async def send_welcome(player_email: str, player_name: str) -> None:
         if datetime.now(LEAGUE_TZ).date() < start
         else ''
     )
+    due = BUY_IN_DUE
+    by = f' by {due:%A, %B} {due.day}' if datetime.now(LEAGUE_TZ).date() <= due else ''
     body = f"""Hi {plain(player_name)},
 
 Thanks for joining the Colorado Springs One-Pocket League! Your account is ready.
@@ -94,6 +98,8 @@ Thanks for joining the Colorado Springs One-Pocket League! Your account is ready
 1. Go to [csopl.com]({UI_URL}) and tap **Player Sign In**.
 2. Choose the Google account you signed up with.
 3. Read and agree to the league rules.
+4. Pay your $20 buy-in from your home page{by}. It covers your dues for your \
+final two matches of the session.
 
 [Go to CSOPL]({UI_URL})
 
@@ -101,10 +107,13 @@ Thanks for joining the Colorado Springs One-Pocket League! Your account is ready
 
 - You'll have one match a week, a race to three. Weeks run Monday through Sunday, and you and your \
 opponent pick the day, time and place.
-- Message your opponent in the app to set it up. The chat opens the week before your match.
+- Message your opponent in the app by Wednesday to set it up. The chat opens the week before \
+your match. If you agree on a time by text, post it in the chat too.
+- If they don't answer or don't show up, tap **Report a No-Show** on your home page by the end \
+of the following Monday. If the chat shows you tried, you'll get a bye and they'll get a strike.
 - Keep score in the app while you play. One of you sends the score, and the other accepts it.
-- Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Nearly all of it goes \
-into the prize pool.
+- Dues are $10 a match, paid by Cash App, Venmo or Zelle after you play. Nearly all of \
+it goes into the prize pool. Your buy-in covers your final two matches of the session.
 
 {starts}Your matches will show up in the app once the schedule is set.
 

@@ -12,10 +12,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import and_, func, or_
 from sqlmodel import Field, Session, SQLModel, select
 
-from models import Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
+from models import BuyIn, Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
+from services.buy_ins import bought_in_before, use_buy_ins
 from services.conduct import Outbox, bye_if_out, give_strike, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.plain_text import plain
@@ -62,6 +63,8 @@ class ScheduleInput(SQLModel):
     fingerprint: str | None = None
     # Email each player their matches. A preview ignores it.
     send_email: bool = False
+    # Left out of the schedule, because they haven't paid their buy-in
+    excluded_player_ids: list[int] = []
 
 
 class PreviewDivision(SQLModel):
@@ -82,6 +85,13 @@ class PreviewMatch(SQLModel):
     scheduled_date: datetime
 
 
+class UnpaidPlayer(SQLModel):
+    player_id: int
+    name: str
+    # "unpaid", or "player_pending" if they say they've paid
+    status: str
+
+
 class SchedulePreview(SQLModel):
     # Every division that gets scheduled. One without enough players has no matches.
     divisions: list[PreviewDivision]
@@ -90,6 +100,8 @@ class SchedulePreview(SQLModel):
     replaced: int
     # How many players could be emailed their matches
     emails: int
+    # New players whose buy-in isn't confirmed, the ones left out too
+    unpaid: list[UnpaidPlayer]
     seed: int
     fingerprint: str
 
@@ -205,6 +217,8 @@ class SchedulePlan(NamedTuple):
     voided_byes: list[Match]
     # Byes deleted earlier, when their player forfeited
     forfeited_byes: list[Match]
+    # Players whose buy-in isn't confirmed, scheduled or not, and how far along it is
+    unpaid: list[tuple[Player, str]]
 
     def fingerprint(self) -> str:
         """Tells whether a schedule is still the one that was previewed. Ratings can change in
@@ -304,6 +318,13 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
         Forfeit.reversed_at == None,  # noqa: E711
     )
 
+    buy_ins = {
+        b.player_id: b.status
+        for b in session.exec(select(BuyIn).where(BuyIn.session_id == body.session_id))
+    }
+    bought_in = bought_in_before(session, body.session_id)
+    unpaid: dict[int, tuple[Player, str]] = {}
+
     rng = random.Random(seed)
     all_matches = []
     for division in divisions:
@@ -315,6 +336,12 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
             .where(Player.player_id.not_in(forfeited))
             .order_by(Player.player_id)  # the seed only repeats a schedule in the same order
         ).all()
+        if opl_session.dues > 0:
+            for player in players:
+                status = buy_ins.get(player.player_id, "unpaid")
+                if status != "confirmed" and player.player_id not in bought_in:
+                    unpaid[player.player_id] = (player, status)
+        players = [p for p in players if p.player_id not in body.excluded_player_ids]
         if not players:
             continue
         is_weekly = division.day_of_week is None
@@ -331,7 +358,7 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
     if not all_matches:
         raise HTTPException(status_code=404, detail="No players found in this session's divisions")
 
-    return SchedulePlan(divisions, all_matches, old_matches, voided_byes, forfeited_byes)
+    return SchedulePlan(divisions, all_matches, old_matches, voided_byes, forfeited_byes, list(unpaid.values()))
 
 
 @router.get("/schedule-round-robin/preview/", response_model=SchedulePreview)
@@ -371,6 +398,10 @@ def preview_round_robin(
         ],
         replaced=len(plan.replaced),
         emails=len(get_recipients(session, plan.new)),
+        unpaid=[
+            {"player_id": p.player_id, "name": f"{p.first_name} {p.last_name}", "status": status}
+            for p, status in plan.unpaid
+        ],
         seed=seed,
         fingerprint=plan.fingerprint(),
     )
@@ -402,6 +433,7 @@ def schedule_round_robin(
     # Undoing a forfeit must not bring back byes from the old schedule
     for m in [*plan.replaced, *plan.forfeited_byes]:
         m.forfeited_by_player_id = None
+        m.no_show_strike_id = None
 
     session.add_all([*plan.voided_byes, *plan.replaced, *plan.forfeited_byes, *plan.new])
     session.commit()
@@ -815,6 +847,12 @@ def _lock_unsettled_match(session: Session, match_id: int) -> Match:
     ).first()
     if not db_match or db_match.deleted:
         raise HTTPException(status_code=404, detail="Match not found")
+    if db_match.is_bye and db_match.no_show_strike_id is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="This match is now a bye because a player missed it. "
+            "Remove the strike they got for it first to bring it back.",
+        )
     if db_match.is_bye:
         opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
         ended = opl_session is not None and not opl_session.active
@@ -835,6 +873,8 @@ def _complete_if_dues_settled(db_match: Match, session: Session) -> None:
 
     opl_session = session.get(Session, db_match.session_id) if db_match.session_id else None
     no_dues = opl_session is not None and opl_session.dues == 0
+    if not no_dues:
+        use_buy_ins(session, db_match)
     if no_dues or _both_players_paid(db_match, session):
         _complete_match_from_submission(db_match.match_id, db_match, session)
 
