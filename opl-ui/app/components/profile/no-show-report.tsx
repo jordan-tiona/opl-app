@@ -2,7 +2,7 @@ import { Button, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { SheetDialog } from '~/components/common'
-import { type Match, useSnackbar } from '~/lib'
+import { isChatOpen, type Match, useSnackbar } from '~/lib'
 import { useMyNoShows, useReportNoShow } from '~/lib/react-query'
 
 import { MatchStatus } from './match-status'
@@ -61,7 +61,9 @@ export const NoShowReport: React.FC<{
                         strike.
                     </Typography>
                     <Typography>
-                        If you agreed on a time by text, post it in the chat first.
+                        {isChatOpen(match)
+                            ? 'If you agreed on a time by text, post it in the chat first.'
+                            : 'If you agreed on a time by text, say so below.'}
                     </Typography>
                     <TextField
                         multiline

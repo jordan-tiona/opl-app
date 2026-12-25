@@ -95,7 +95,7 @@ const STEPS = [
     },
     {
         title: 'Pick a day and a table',
-        text: 'Message your opponent in the app. No phone numbers needed.',
+        text: "Message your opponent in the app by Wednesday, no phone numbers needed. If they don't answer or show up, you can get a bye.",
     },
     {
         title: 'Play, then enter the score',

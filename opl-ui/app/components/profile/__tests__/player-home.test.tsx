@@ -234,6 +234,23 @@ it('links to every match even when both lists are empty', () => {
 })
 
 describe('reporting a no-show', () => {
+    it("is still offered on the Monday after, when it's too late to score", () => {
+        jest.useFakeTimers({ now: new Date(2026, 11, 21, NOON) })
+
+        try {
+            matches = [createMatch({ match_id: 1, scheduled_date: inWeeks(-1) })]
+            renderHome()
+
+            const lastWeek = card('vs Dana Ruiz')
+
+            expect(lastWeek.getByText('No score was sent for this match.')).toBeInTheDocument()
+            expect(lastWeek.getByRole('button', { name: 'Report a No-Show' })).toBeInTheDocument()
+            expect(lastWeek.queryByRole('link', { name: 'Start Scoring' })).toBeNull()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     it('tells the admin what happened', async () => {
         renderHome()
         await userEvent.click(card('vs Dana Ruiz').getByRole('button', { name: 'Report a No-Show' }))

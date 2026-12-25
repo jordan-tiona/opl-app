@@ -1,6 +1,6 @@
 """A match one player didn't answer about or show up for: reported, decided and undone."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from sqlmodel import select
@@ -92,6 +92,23 @@ def test_reports_are_for_the_week_of_the_match(setup, weeks):
     assert report(league, match, alice).status_code == 400
     # The admin can still decide a past one, for a player who texted them
     assert settle(league, match, 'no_show', bob).status_code == (200 if weeks < 0 else 400)
+
+
+@pytest.mark.parametrize(
+    ('now', 'allowed'),
+    [
+        (datetime(2027, 2, 14, 23, 59), False),  # The Sunday before
+        (datetime(2027, 2, 15), True),
+        (datetime(2027, 2, 21, 23, 0), True),  # The Sunday it ends
+        (datetime(2027, 2, 22, 23, 59), True),
+        (datetime(2027, 2, 23), False),
+    ],
+)
+def test_reports_close_at_the_end_of_the_following_monday(setup, monkeypatch, now, allowed):
+    league, alice, bob, _ = setup
+    match = league.match(alice, bob, scheduled_date=datetime(2027, 2, 17))
+    monkeypatch.setattr('routers.no_show.league_now', lambda: now)
+    assert report(league, match, alice).status_code == (200 if allowed else 400)
 
 
 def test_a_match_with_a_score_was_played(setup):

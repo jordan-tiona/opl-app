@@ -1,7 +1,7 @@
 """Matches a player didn't answer about or show up for: the other one reports it, and the admin
 decides."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -14,7 +14,7 @@ from services.conduct import Outbox, full_name, give_no_show, post_message
 from services.database import get_session
 from services.email_service import UI_URL
 from services.plain_text import plain
-from services.scoring import is_match_week, match_week_bounds, week_has_started
+from services.scoring import league_now, match_week_bounds, week_has_started
 
 router = APIRouter(prefix='/no-shows')
 
@@ -67,6 +67,13 @@ def _lock_unplayed_match(session: Session, match_id: int) -> Match:
     return match
 
 
+def _can_report(match: Match) -> bool:
+    """From the start of the match's week until the end of the Monday after it, so there's still
+    time after a no-show on a Sunday night."""
+    start, end = match_week_bounds(match.scheduled_date)
+    return start <= league_now() <= end + timedelta(days=1)
+
+
 def _week(match: Match) -> str:
     start, _ = match_week_bounds(match.scheduled_date)
     return f'the week of {start:%B} {start.day}'
@@ -114,11 +121,11 @@ def report_no_show(
     match = _lock_unplayed_match(session, match_id)
     if user.player_id is None or user.player_id not in (match.player1_id, match.player2_id):
         raise HTTPException(status_code=403, detail='You are not a player in this match')
-    if not is_match_week(match.scheduled_date):
+    if not _can_report(match):
         raise HTTPException(
             status_code=400,
-            detail='You can only report this during the week of the match. '
-            'Message the league admin instead.',
+            detail='You can only report this from the week of the match until the end of the '
+            'following Monday. Message the league admin instead.',
         )
 
     report = session.exec(

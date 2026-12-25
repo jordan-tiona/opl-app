@@ -19,7 +19,7 @@ export const LEAGUE_RULES: { title: string; text: string }[] = [
     },
     {
         title: "Set up your match in the app's chat, and message your opponent by Wednesday.",
-        text: "If they don't answer or don't show up, tell the league admin before the week ends. If the chat shows you tried, you'll get a bye and your opponent will get a strike. If neither of you tried, the match doesn't count for either of you. If you agreed on a time by text, post it in the chat too.",
+        text: "If they don't answer or don't show up, tell the league admin by the end of the following Monday. If the chat shows you tried, you'll get a bye and your opponent will get a strike. If neither of you tried, the match doesn't count for either of you. If you agreed on a time by text, post it in the chat too.",
     },
     {
         title: 'To join, pay $20 up front.',

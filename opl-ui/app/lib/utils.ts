@@ -70,6 +70,15 @@ export const isUnplayed = (match: Match, now = new Date()): boolean =>
     !match.score_status &&
     now >= getMatchWeek(match.scheduled_date)[0]
 
+/** Players can report a no-show until the end of the Monday after the match's week, like the API. */
+export const canReportNoShow = (match: Match, now = new Date()): boolean => {
+    const [, deadline] = getMatchWeek(match.scheduled_date)
+
+    deadline.setDate(deadline.getDate() + 1)
+
+    return isUnplayed(match, now) && now <= deadline
+}
+
 const formatShortDay = (date: Date) =>
     date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 

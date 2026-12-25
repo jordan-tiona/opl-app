@@ -167,13 +167,25 @@ export const AboutPage: React.FC = () => {
                 </ReadingText>
                 <ReadingText>
                     You set up each match with your opponent in the app's chat. Message them by
-                    Wednesday. If they don't answer or don't show up, tell the admin before the week
-                    ends: if the chat shows you tried, you'll get a bye and they'll get a strike. If
-                    neither of you tried, the match doesn't count for either of you.{' '}
-                    <Link component={RouterLink} to="/help">
-                        Help
+                    Wednesday. If they don't answer or don't show up, tell the admin by the end of
+                    the following Monday: if the chat shows you tried, you'll get a bye and they'll
+                    get a strike. If neither of you tried, the match doesn't count for either of
+                    you.
+                </ReadingText>
+                <ReadingText>
+                    Help shows how to{' '}
+                    <Link component={RouterLink} to="/help#buy-in">
+                        pay your buy-in
+                    </Link>
+                    ,{' '}
+                    <Link component={RouterLink} to="/help#setting-up">
+                        set up a match
                     </Link>{' '}
-                    shows how it all works.
+                    and{' '}
+                    <Link component={RouterLink} to="/help#no-shows">
+                        report a no-show
+                    </Link>
+                    .
                 </ReadingText>
             </Section>
 
