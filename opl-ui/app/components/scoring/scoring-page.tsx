@@ -1,5 +1,5 @@
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import {
@@ -14,7 +14,12 @@ import {
     scoresToGameInputs,
     useSnackbar,
 } from '~/lib'
-import { useAcceptScore, useMatchScoreSubmission, useSubmitMatchScore } from '~/lib/react-query'
+import {
+    useAcceptScore,
+    useMatchScoreSubmission,
+    useRefreshScore,
+    useSubmitMatchScore,
+} from '~/lib/react-query'
 
 import { ReceivedScore } from './received-score'
 import { ScoreEntry } from './score-entry'
@@ -33,22 +38,51 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
     const submitScore = useSubmitMatchScore()
     const acceptScore = useAcceptScore()
     const { data: submission, isLoading, refetch } = useMatchScoreSubmission(match.match_id)
+    const refreshScore = useRefreshScore(match.match_id)
     const [changing, setChanging] = useState(false)
+    /** The first load has ended, even if it failed */
+    const [hasLoaded, setHasLoaded] = useState(false)
     /** Whether the opponent's score is shown, to accept it. Not known until it's loaded. */
     const [checking, setChecking] = useState<boolean>()
     const weights = getWeights(match, me.player_id)
     const mine = submission?.my_submission
     const theirs = mine ? null : submission?.opponent_submission
 
-    // Only decided once, so a score that arrives later doesn't replace one being kept at the table
-    if (submission && checking === undefined) {
-        setChecking(!!theirs)
+    // The submission is checked every 30 seconds, so it can know this before the match does
+    const isSettledSince =
+        mine?.status === 'confirmed' || mine?.status === 'disputed' || mine?.status === 'rejected'
+    const isSettled =
+        match.completed ||
+        match.incompleted ||
+        match.score_status === 'confirmed' ||
+        match.score_status === 'disputed'
+    const isOutdated = isSettledSince && !isSettled
+
+    useEffect(() => {
+        if (isOutdated) {
+            refreshScore()
+        }
+    }, [isOutdated, refreshScore])
+
+    // Later loads happen while a score is being kept
+    if (!isLoading && !hasLoaded) {
+        setHasLoaded(true)
+    }
+
+    // Only decided once, so a score that arrives later doesn't replace one being kept at the table.
+    // Without a connection, it can be kept if the match says nobody has sent one.
+    if (checking === undefined) {
+        if (submission) {
+            setChecking(!!theirs)
+        } else if (!isLoading && !match.score_status) {
+            setChecking(false)
+        }
     }
 
     const toScores = (gamesJson: string) =>
         gameInputsToScores(JSON.parse(gamesJson) as GameInput[], me.player_id, ...weights)
 
-    if (isLoading) {
+    if (isLoading && !hasLoaded) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
                 <CircularProgress />
@@ -80,13 +114,7 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         }
     }
 
-    const isSettled =
-        match.completed ||
-        match.incompleted ||
-        match.score_status === 'confirmed' ||
-        match.score_status === 'disputed'
-
-    if (isSettled || (mine && !changing)) {
+    if (isSettled || isOutdated || (mine && !changing)) {
         return (
             <Box sx={{ maxWidth: 640 }}>
                 <Typography component="h1" sx={{ mb: 2, overflowWrap: 'anywhere' }} variant="h4">
@@ -104,9 +132,8 @@ export const ScoringPage: React.FC<ScoringPageProps> = ({ match, me, opponent })
         )
     }
 
-    // Someone sent a score, so an empty scoreboard would have the player enter the match again.
-    // When nobody has, it can still be kept without a connection.
-    if (!submission && match.score_status) {
+    // Someone sent a score, so an empty scoreboard would have the player enter the match again
+    if (!submission && checking === undefined) {
         return (
             <Alert
                 action={

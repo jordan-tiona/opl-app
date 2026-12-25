@@ -1,7 +1,7 @@
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
-import { useSearchParams } from 'react-router'
+import { Link as RouterLink, useSearchParams } from 'react-router'
 
-import { type Player, useAuth, useBack } from '~/lib'
+import { backTo, type Player, useAuth } from '~/lib'
 import { usePlayer } from '~/lib/react-query'
 
 interface PlayerPageContext {
@@ -24,7 +24,6 @@ export const PlayerPage: React.FC<{
     const viewedId = user?.is_admin ? Number(searchParams.get('player_id')) || null : null
     const playerId = viewedId ?? user?.player_id ?? 0
     const { data: player, isLoading } = usePlayer(playerId)
-    const exit = useBack(`/players/${viewedId ?? ''}`)
 
     if (!playerId) {
         return (
@@ -69,7 +68,15 @@ export const PlayerPage: React.FC<{
             {viewedId && (
                 <Alert
                     action={
-                        <Button color="inherit" size="small" onClick={exit.go}>
+                        <Button
+                            replace
+                            color="inherit"
+                            component={RouterLink}
+                            size="small"
+                            to={`/players/${viewedId}`}
+                            // Going back from there would return to viewing as the player
+                            {...backTo('Players', '/players')}
+                        >
                             Exit
                         </Button>
                     }

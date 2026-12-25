@@ -84,6 +84,7 @@ export const useUpdateSession = (): UseMutationResult<
             // Changing the match time or the divisions changes the matches, and dropping the dues
             // completes the ones waiting for them
             queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: ['games'] })
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: ['scores'] })
         },

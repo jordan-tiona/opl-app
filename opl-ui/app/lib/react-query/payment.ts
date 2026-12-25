@@ -61,6 +61,7 @@ export const useConfirmPayment = (): UseMutationResult<Payment, Error, { matchId
             queryClient.invalidateQueries({ queryKey: ['payments', 'player'] })
             // The second confirmation completes the match
             queryClient.invalidateQueries({ queryKey: ['matches'] })
+            queryClient.invalidateQueries({ queryKey: ['games'] })
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
             queryClient.invalidateQueries({ queryKey: ['scores'] })
         },

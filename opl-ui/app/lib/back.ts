@@ -2,10 +2,16 @@ import { useLocation, useNavigate } from 'react-router'
 
 interface BackState {
     backLabel?: string
+    backPath?: string
 }
 
-/** Navigation options for opening a page, so its Back button can name the page it returns to. */
-export const backTo = (label: string): { state: BackState } => ({ state: { backLabel: label } })
+/**
+ * Navigation options for opening a page, so its Back button can name the page it returns to. With
+ * a path, it goes there instead of to the previous page.
+ */
+export const backTo = (label: string, path?: string): { state: BackState } => ({
+    state: { backLabel: label, backPath: path },
+})
 
 /**
  * A Back button that returns to wherever the user came from. If they opened the page from
@@ -15,10 +21,13 @@ export const useBack = (fallback: string): { label: string; go: () => void } => 
     const location = useLocation()
     const navigate = useNavigate()
     const cameFromApp = location.key !== 'default'
-    const backLabel = cameFromApp ? (location.state as BackState | null)?.backLabel : undefined
+    const state = cameFromApp ? (location.state as BackState | null) : null
 
     return {
-        label: backLabel ? `Back to ${backLabel}` : 'Back',
-        go: () => (cameFromApp ? navigate(-1) : navigate(fallback)),
+        label: state?.backLabel ? `Back to ${state.backLabel}` : 'Back',
+        go: () =>
+            cameFromApp && !state?.backPath
+                ? navigate(-1)
+                : navigate(state?.backPath ?? fallback),
     }
 }
