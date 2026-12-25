@@ -1,16 +1,10 @@
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useState } from 'react'
 
+import { CardGrid, PageHeader, WidePage } from '~/components/common'
 import { AddDivisionDialog, DivisionCard } from '~/components/divisions'
 import { AddIcon } from '~/components/icons'
 import { useDivisions } from '~/lib/react-query'
-
-/** As many next to each other as fit */
-const gridSx = {
-    display: 'grid',
-    gap: 2,
-    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
-} as const
 
 export const DivisionsPage: React.FC = () => {
     const { data: divisions, error } = useDivisions()
@@ -21,16 +15,8 @@ export const DivisionsPage: React.FC = () => {
     }
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 2.5,
-                }}
-            >
+        <WidePage>
+            <PageHeader>
                 <Typography component="h1" variant="h4">
                     Divisions
                 </Typography>
@@ -42,7 +28,7 @@ export const DivisionsPage: React.FC = () => {
                 >
                     New Division
                 </Button>
-            </Box>
+            </PageHeader>
 
             {!divisions ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
@@ -53,15 +39,15 @@ export const DivisionsPage: React.FC = () => {
                     No divisions. Create one to get started.
                 </Typography>
             ) : (
-                <Box sx={gridSx}>
+                <CardGrid>
                     {divisions.map((division) => (
                         <DivisionCard division={division} key={division.division_id} />
                     ))}
-                </Box>
+                </CardGrid>
             )}
 
             {adding && <AddDivisionDialog onClose={() => setAdding(false)} />}
-        </Box>
+        </WidePage>
     )
 }
 

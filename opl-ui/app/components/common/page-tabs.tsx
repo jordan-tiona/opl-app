@@ -1,4 +1,4 @@
-import { Tab, Tabs } from '@mui/material'
+import { PageTab, TabStrip } from './page-tabs.styles'
 
 interface PageTabsProps<T extends string> {
     value: T
@@ -18,36 +18,15 @@ export const PageTabs = <T extends string>({
     label,
     fullWidth = false,
 }: PageTabsProps<T>): React.ReactElement => (
-    <Tabs
+    <TabStrip
         aria-label={label}
-        slotProps={{ indicator: { sx: { display: 'none' } } }}
-        sx={{
-            width: fullWidth ? undefined : { md: 'fit-content' },
-            mb: 2.5,
-            p: 0.5,
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 4,
-            bgcolor: 'background.paper',
-        }}
+        fullWidth={fullWidth}
         value={value}
         variant="fullWidth"
         onChange={(_, next: T) => onChange(next)}
     >
         {tabs.map((t) => (
-            <Tab
-                key={t.value}
-                label={t.label}
-                sx={{
-                    minWidth: { xs: 0, md: 140 },
-                    px: 1,
-                    borderRadius: 3,
-                    fontWeight: 700,
-                    '&.Mui-selected': { bgcolor: 'text.primary', color: 'background.default' },
-                    '&.Mui-focusVisible': { outlineOffset: -3 },
-                }}
-                value={t.value}
-            />
+            <PageTab key={t.value} label={t.label} value={t.value} />
         ))}
-    </Tabs>
+    </TabStrip>
 )

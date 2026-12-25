@@ -1,8 +1,15 @@
-import { Alert, Box, Button, Card, Chip, CircularProgress, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
-import { DeleteConfirmDialog, detailGridSx, DetailHeader, PageTabs } from '~/components/common'
+import {
+    DeleteConfirmDialog,
+    DetailGrid,
+    DetailHeader,
+    PageTabs,
+    SectionCard,
+    WidePage,
+} from '~/components/common'
 import { DivisionMatches, ScheduleRoundRobinDialog } from '~/components/divisions'
 import { ClockIcon } from '~/components/icons'
 import { type SessionEdits, SessionForm } from '~/components/sessions'
@@ -155,7 +162,7 @@ export const SessionDetailPage: React.FC = () => {
     )
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
+        <WidePage>
             <DetailHeader
                 deleteLabel="Delete session"
                 fallback="/sessions"
@@ -176,8 +183,8 @@ export const SessionDetailPage: React.FC = () => {
             {tab === 'matches' ? (
                 matches
             ) : (
-                <Box sx={detailGridSx}>
-                    <Card component="section" sx={{ p: { xs: 2, md: 2.75 }, borderRadius: 5.5 }}>
+                <DetailGrid>
+                    <SectionCard component="section">
                         <Typography component="h2" sx={{ mb: 2 }} variant="h5">
                             Session Details
                         </Typography>
@@ -189,9 +196,9 @@ export const SessionDetailPage: React.FC = () => {
                             // Anything typed since is kept.
                             onSaved={(saved) => setEdits((prev) => (prev === saved ? {} : prev))}
                         />
-                    </Card>
+                    </SectionCard>
                     {standings}
-                </Box>
+                </DetailGrid>
             )}
 
             {open === 'schedule' && (
@@ -211,7 +218,7 @@ export const SessionDetailPage: React.FC = () => {
                 onClose={close}
                 onConfirm={handleDelete}
             />
-        </Box>
+        </WidePage>
     )
 }
 

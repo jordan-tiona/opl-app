@@ -1,7 +1,5 @@
 import {
-    alpha,
     Box,
-    Table,
     TableBody,
     TableCell,
     TableHead,
@@ -16,6 +14,8 @@ import {
     type MatchScoreSubmission,
     type Player,
 } from '~/lib'
+
+import { Comparison, Differs, GameRow, Winner } from './score-comparison.styles'
 
 /** The games each player entered, or null for one who hasn't. */
 export const getEntries = (
@@ -39,9 +39,9 @@ export const EnteredGame: React.FC<{
 
     return (
         <>
-            <Box component="span" sx={{ color: winner === 0 ? 'primary.main' : 'info.main' }}>
+            <Winner accent={winner === 0 ? 'primary' : 'info'}>
                 {players[winner].first_name}
-            </Box>{' '}
+            </Winner>{' '}
             <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
                 {describeGame(game, game.winner_id, theirWeights).score}
             </Box>
@@ -84,14 +84,7 @@ export const ScoreComparison: React.FC<ScoreComparisonProps> = ({
     }
 
     return (
-        <Table
-            sx={{
-                tableLayout: 'fixed',
-                '& th, & td': { px: 1, py: 1.1, overflowWrap: 'anywhere' },
-                '& td': { fontWeight: 700, fontSize: '1rem' },
-                '& tr:last-child td': { borderBottom: 0 },
-            }}
-        >
+        <Comparison>
             <TableHead>
                 <TableRow>
                     <TableCell sx={{ width: 64 }}>Game</TableCell>
@@ -105,32 +98,17 @@ export const ScoreComparison: React.FC<ScoreComparisonProps> = ({
                     const isDifferent = !onlyDifferent && different.includes(i)
 
                     return (
-                        <TableRow
-                            key={i}
-                            sx={{
-                                bgcolor: isDifferent
-                                    ? (t) => alpha(t.palette.warning.main, 0.2)
-                                    : undefined,
-                            }}
-                        >
+                        <GameRow different={isDifferent} key={i}>
                             <TableCell>
                                 {i + 1}
-                                {isDifferent && (
-                                    <Typography
-                                        component="span"
-                                        sx={{ display: 'block', lineHeight: 1.2 }}
-                                        variant="caption"
-                                    >
-                                        differs
-                                    </Typography>
-                                )}
+                                {isDifferent && <Differs>differs</Differs>}
                             </TableCell>
                             <TableCell>{renderGame(first, i)}</TableCell>
                             <TableCell>{renderGame(second, i)}</TableCell>
-                        </TableRow>
+                        </GameRow>
                     )
                 })}
             </TableBody>
-        </Table>
+        </Comparison>
     )
 }

@@ -1,13 +1,13 @@
 import {
     Box,
     Button,
-    Card,
     Chip,
     CircularProgress,
     Stack,
     Typography,
 } from '@mui/material'
 
+import { SectionCard } from '~/components/common'
 import { describeRecord, formatDay, strikeState, useSnackbar } from '~/lib'
 import { usePlayerRecord, useRemoveStrike } from '~/lib/react-query'
 
@@ -30,7 +30,7 @@ export const PlayerRecordCard: React.FC<{ playerId: number }> = ({ playerId }) =
     }
 
     return (
-        <Card component="section" sx={{ p: { xs: 2, md: 2.75 }, borderRadius: 5.5 }}>
+        <SectionCard component="section">
                 <Typography gutterBottom component="h2" variant="h5">
                     Disputes and Strikes
                 </Typography>
@@ -82,6 +82,6 @@ export const PlayerRecordCard: React.FC<{ playerId: number }> = ({ playerId }) =
                         </Stack>
                     </>
                 )}
-        </Card>
+        </SectionCard>
     )
 }

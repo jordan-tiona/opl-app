@@ -1,8 +1,15 @@
-import { Alert, Box, Button, Card, CircularProgress, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
 import { useMemo, useState } from 'react'
 import { Link as RouterLink, useNavigate, useParams } from 'react-router'
 
-import { BackButton, DeleteConfirmDialog } from '~/components/common'
+import {
+    Actions,
+    BackButton,
+    DeleteConfirmDialog,
+    PageHeader,
+    SectionCard,
+    WidePage,
+} from '~/components/common'
 import { DeleteIcon, EditIcon, SendIcon, ViewIcon } from '~/components/icons'
 import { MatchList } from '~/components/matches'
 import { PlayerDetails, PlayerForm, PlayerRecordCard } from '~/components/players'
@@ -18,6 +25,8 @@ import {
     useSessions,
     useWelcomePlayer,
 } from '~/lib/react-query'
+
+import { Panels } from './detail.styles'
 
 export const PlayerDetailPage: React.FC = () => {
     const playerId = Number(useParams().id)
@@ -99,18 +108,9 @@ export const PlayerDetailPage: React.FC = () => {
     }
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
+        <WidePage>
             <BackButton fallback="/players" />
-            <Box
-                sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                    mb: 2.5,
-                }}
-            >
+            <PageHeader sx={{ flexWrap: 'wrap' }}>
                 <div>
                     <Typography component="h1" variant="h4">
                         {name}
@@ -119,7 +119,7 @@ export const PlayerDetailPage: React.FC = () => {
                         Rating {player.rating} · {player.games_played} games played
                     </Typography>
                 </div>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, '& > *': { minHeight: 44 } }}>
+                <Actions>
                     <Button
                         component={RouterLink}
                         startIcon={<ViewIcon />}
@@ -149,19 +149,11 @@ export const PlayerDetailPage: React.FC = () => {
                             Delete
                         </Button>
                     )}
-                </Box>
-            </Box>
+                </Actions>
+            </PageHeader>
 
-            <Box
-                sx={{
-                    display: 'grid',
-                    alignItems: 'start',
-                    gap: 2.5,
-                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
-                    mb: 3.5,
-                }}
-            >
-                <Card component="section" sx={{ p: { xs: 2, md: 2.75 }, borderRadius: 5.5 }}>
+            <Panels>
+                <SectionCard component="section">
                     <Typography component="h2" sx={{ mb: 2 }} variant="h5">
                         {isEditing ? 'Edit Player' : 'Contact'}
                     </Typography>
@@ -192,9 +184,9 @@ export const PlayerDetailPage: React.FC = () => {
                             )}
                         </>
                     )}
-                </Card>
+                </SectionCard>
                 {user?.is_admin && <PlayerRecordCard playerId={playerId} />}
-            </Box>
+            </Panels>
 
             <Typography component="h2" sx={{ mb: 1.5 }} variant="h5">
                 Matches
@@ -234,7 +226,7 @@ export const PlayerDetailPage: React.FC = () => {
                 onClose={() => setDeleteMatchId(null)}
                 onConfirm={handleDeleteMatch}
             />
-        </Box>
+        </WidePage>
     )
 }
 

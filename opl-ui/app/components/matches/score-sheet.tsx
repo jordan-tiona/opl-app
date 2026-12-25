@@ -1,6 +1,23 @@
-import { Box, Typography } from '@mui/material'
-
 import type { Match, Player } from '~/lib'
+
+import {
+    BlankCell,
+    ChoiceCell,
+    Heading,
+    Logo,
+    Sheet,
+    SheetDate,
+    SheetHeader,
+    SheetTable,
+    SheetTitle,
+    Signature,
+    SignatureLabel,
+    SignatureLine,
+    SignatureName,
+    Signatures,
+} from './score-sheet.styles'
+
+const GAMES = [1, 2, 3, 4, 5]
 
 interface ScoreSheetProps {
     match: Match
@@ -16,26 +33,6 @@ function formatDate(dateString: string): string {
     })
 }
 
-const tableStyle = {
-    width: '100%',
-    borderCollapse: 'collapse' as const,
-    border: '2px solid #888',
-}
-
-const cellStyle = {
-    border: '1px solid #aaa',
-    padding: '8px 12px',
-    textAlign: 'center' as const,
-}
-
-const headerCellStyle = {
-    ...cellStyle,
-    fontWeight: 'bold',
-    backgroundColor: '#d0d0d0',
-    WebkitPrintColorAdjust: 'exact' as const,
-    printColorAdjust: 'exact' as const,
-}
-
 export const ScoreSheet: React.FC<ScoreSheetProps> = ({ match, players }) => {
     const player1 = players.find((p) => p.player_id === match.player1_id)
     const player2 = players.find((p) => p.player_id === match.player2_id)
@@ -45,159 +42,89 @@ export const ScoreSheet: React.FC<ScoreSheetProps> = ({ match, players }) => {
     const p2Rating = player2?.rating ?? match.player2_rating
 
     return (
-        <Box
-            sx={{
-                pageBreakAfter: 'always',
-                padding: '20px',
-                fontFamily: 'serif',
-                color: '#000',
-                maxWidth: '700px',
-                margin: '0 auto',
-                WebkitPrintColorAdjust: 'exact',
-                printColorAdjust: 'exact',
-                '@media print': {
-                    padding: '0',
-                    maxWidth: 'none',
-                },
-            }}
-        >
-            {/* Header */}
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 2,
-                    mb: 3,
-                    backgroundColor: '#adadad',
-                    padding: '12px 16px',
-                    borderRadius: '4px',
-                    WebkitPrintColorAdjust: 'exact',
-                    printColorAdjust: 'exact',
-                }}
-            >
-                <img
-                    alt="CSOPL Logo"
-                    src="/img/csopl-logo-print.svg"
-                    style={{ width: 60, height: 60 }}
-                />
-                <Box sx={{ flex: 1 }}>
-                    <Typography sx={{ fontWeight: 'bold', fontSize: '1.5rem', color: '#000' }}>
-                        CSOPL Score Sheet
-                    </Typography>
-                    <Typography sx={{ color: '#000' }}>
-                        {formatDate(match.scheduled_date)}
-                    </Typography>
-                </Box>
-            </Box>
+        <Sheet>
+            <SheetHeader>
+                <Logo alt="CSOPL Logo" src="/img/csopl-logo-print.svg" />
+                <div>
+                    <SheetTitle>CSOPL Score Sheet</SheetTitle>
+                    <SheetDate>{formatDate(match.scheduled_date)}</SheetDate>
+                </div>
+            </SheetHeader>
 
-            {/* Player Info */}
-            <table style={{ ...tableStyle, marginBottom: 20 }}>
+            <SheetTable>
                 <thead>
                     <tr>
-                        <th style={headerCellStyle}>Player</th>
-                        <th style={headerCellStyle}>Rating</th>
-                        <th style={headerCellStyle}>Weight (Race To)</th>
+                        <th>Player</th>
+                        <th>Rating</th>
+                        <th>Weight (Race To)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td style={cellStyle}>{p1Name}</td>
-                        <td style={cellStyle}>{p1Rating}</td>
-                        <td style={cellStyle}>{match.player1_weight}</td>
+                        <td>{p1Name}</td>
+                        <td>{p1Rating}</td>
+                        <td>{match.player1_weight}</td>
                     </tr>
                     <tr>
-                        <td style={cellStyle}>{p2Name}</td>
-                        <td style={cellStyle}>{p2Rating}</td>
-                        <td style={cellStyle}>{match.player2_weight}</td>
+                        <td>{p2Name}</td>
+                        <td>{p2Rating}</td>
+                        <td>{match.player2_weight}</td>
                     </tr>
                 </tbody>
-            </table>
+            </SheetTable>
 
-            {/* Game Score Table */}
-            <Typography sx={{ fontWeight: 'bold', mb: 1, color: '#000' }}>Game Scores</Typography>
-            <table style={{ ...tableStyle, marginBottom: 20 }}>
+            <Heading>Game Scores</Heading>
+            <SheetTable>
                 <thead>
                     <tr>
-                        <th style={headerCellStyle}>Player</th>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                            <th key={n} style={headerCellStyle}>
-                                Game {n}
-                            </th>
+                        <th>Player</th>
+                        {GAMES.map((n) => (
+                            <th key={n}>Game {n}</th>
                         ))}
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td style={cellStyle}>{p1Name}</td>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                            <td key={n} style={{
-                                        ...cellStyle,
-                                        height: 40,
-                                        border: '1px solid #555',
-                                    }}>
-                                &nbsp;
-                            </td>
-                        ))}
-                    </tr>
-                    <tr>
-                        <td style={cellStyle}>{p2Name}</td>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                            <td key={n} style={{
-                                        ...cellStyle,
-                                        height: 40,
-                                        border: '1px solid #555',
-                                    }}>
-                                &nbsp;
-                            </td>
-                        ))}
-                    </tr>
+                    {[p1Name, p2Name].map((name, i) => (
+                        <tr key={i}>
+                            <td>{name}</td>
+                            {GAMES.map((n) => (
+                                <BlankCell key={n}>&nbsp;</BlankCell>
+                            ))}
+                        </tr>
+                    ))}
                 </tbody>
-            </table>
+            </SheetTable>
 
-            {/* Lag/Flip Winner */}
-            <Typography sx={{ fontWeight: 'bold', mb: 1, color: '#000' }}>
-                Lag / Flip Winner
-            </Typography>
-            <table style={{ ...tableStyle, marginBottom: 20 }}>
+            <Heading>Lag / Flip Winner</Heading>
+            <SheetTable>
                 <tbody>
                     <tr>
-                        <td style={{ ...cellStyle, width: '50%' }}>☐ {p1Name}</td>
-                        <td style={{ ...cellStyle, width: '50%' }}>☐ {p2Name}</td>
+                        <ChoiceCell>☐ {p1Name}</ChoiceCell>
+                        <ChoiceCell>☐ {p2Name}</ChoiceCell>
                     </tr>
                 </tbody>
-            </table>
+            </SheetTable>
 
-            {/* Match Winner */}
-            <Typography sx={{ fontWeight: 'bold', mb: 1, color: '#000' }}>
-                Match Winner (circle one)
-            </Typography>
-            <table style={{ ...tableStyle, marginBottom: 30 }}>
+            <Heading>Match Winner (circle one)</Heading>
+            <SheetTable sx={{ mb: '30px' }}>
                 <tbody>
                     <tr>
-                        <td style={{ ...cellStyle, width: '50%', height: 40 }}>{p1Name}</td>
-                        <td style={{ ...cellStyle, width: '50%', height: 40 }}>{p2Name}</td>
+                        <ChoiceCell sx={{ height: 40 }}>{p1Name}</ChoiceCell>
+                        <ChoiceCell sx={{ height: 40 }}>{p2Name}</ChoiceCell>
                     </tr>
                 </tbody>
-            </table>
+            </SheetTable>
 
-            {/* Signatures */}
-            <Typography sx={{ fontWeight: 'bold', mb: 2, color: '#000' }}>Signatures</Typography>
-            <Box sx={{ display: 'flex', gap: 4 }}>
-                <Box sx={{ flex: 1 }}>
-                    <Typography sx={{ mb: 0.5, color: '#000', fontSize: '0.85rem' }}>
-                        {p1Name}
-                    </Typography>
-                    <Box sx={{ borderBottom: '2px solid #888', mb: 0.5, mt: 4 }} />
-                    <Typography sx={{ color: '#666', fontSize: '0.75rem' }}>Signature</Typography>
-                </Box>
-                <Box sx={{ flex: 1 }}>
-                    <Typography sx={{ mb: 0.5, color: '#000', fontSize: '0.85rem' }}>
-                        {p2Name}
-                    </Typography>
-                    <Box sx={{ borderBottom: '2px solid #888', mb: 0.5, mt: 4 }} />
-                    <Typography sx={{ color: '#666', fontSize: '0.75rem' }}>Signature</Typography>
-                </Box>
-            </Box>
-        </Box>
+            <Heading sx={{ mb: 2 }}>Signatures</Heading>
+            <Signatures>
+                {[p1Name, p2Name].map((name, i) => (
+                    <Signature key={i}>
+                        <SignatureName>{name}</SignatureName>
+                        <SignatureLine />
+                        <SignatureLabel>Signature</SignatureLabel>
+                    </Signature>
+                ))}
+            </Signatures>
+        </Sheet>
     )
 }

@@ -12,7 +12,15 @@ import {
 import { useState } from 'react'
 import { Link as RouterLink, useNavigate, useParams } from 'react-router'
 
-import { DeleteConfirmDialog, detailGridSx, DetailHeader, PageTabs } from '~/components/common'
+import {
+    DeleteConfirmDialog,
+    DetailGrid,
+    DetailHeader,
+    PageHeader,
+    PageTabs,
+    SectionCard,
+    WidePage,
+} from '~/components/common'
 import {
     AddExistingPlayerDialog,
     type DivisionEdits,
@@ -39,8 +47,9 @@ import {
     useSessions,
 } from '~/lib/react-query'
 
+import { SessionLine } from './detail.styles'
+
 const TABS = ['details', 'matches'] as const
-const cardSx = { p: { xs: 2, md: 2.75 }, borderRadius: 5.5 } as const
 
 export const DivisionDetailPage: React.FC = () => {
     const divisionId = Number(useParams().id)
@@ -105,7 +114,7 @@ export const DivisionDetailPage: React.FC = () => {
     }
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
+        <WidePage>
             <DetailHeader
                 deleteLabel="Delete division"
                 fallback="/divisions"
@@ -134,9 +143,9 @@ export const DivisionDetailPage: React.FC = () => {
                     subtitle={matchSession?.name}
                 />
             ) : (
-                <Box sx={detailGridSx}>
+                <DetailGrid>
                     <Stack spacing={2.5}>
-                        <Card component="section" sx={cardSx}>
+                        <SectionCard component="section">
                             <Typography component="h2" sx={{ mb: 2 }} variant="h5">
                                 Division Details
                             </Typography>
@@ -145,8 +154,8 @@ export const DivisionDetailPage: React.FC = () => {
                                 edits={edits}
                                 onEdit={(changes) => setEdits((prev) => ({ ...prev, ...changes }))}
                             />
-                        </Card>
-                        <Card component="section" sx={cardSx}>
+                        </SectionCard>
+                        <SectionCard component="section">
                             <Typography component="h2" sx={{ mb: 1 }} variant="h5">
                                 Sessions
                             </Typography>
@@ -154,16 +163,7 @@ export const DivisionDetailPage: React.FC = () => {
                                 <Typography color="text.secondary">No sessions yet.</Typography>
                             )}
                             {sessions?.map((s) => (
-                                <Box
-                                    key={s.session_id}
-                                    sx={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'space-between',
-                                        gap: 1.5,
-                                        py: 1,
-                                    }}
-                                >
+                                <SessionLine key={s.session_id}>
                                     <div>
                                         <Link
                                             {...backTo(division.name)}
@@ -178,21 +178,13 @@ export const DivisionDetailPage: React.FC = () => {
                                         </Typography>
                                     </div>
                                     {s.active && <Chip color="success" label="Active" size="small" />}
-                                </Box>
+                                </SessionLine>
                             ))}
-                        </Card>
+                        </SectionCard>
                     </Stack>
 
                     <section>
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 2,
-                                mb: 1.5,
-                            }}
-                        >
+                        <PageHeader sx={{ mb: 1.5 }}>
                             <Typography component="h2" variant="h5">
                                 Players{divisionPlayers && ` (${players.length})`}
                             </Typography>
@@ -204,7 +196,7 @@ export const DivisionDetailPage: React.FC = () => {
                             >
                                 Add Player
                             </Button>
-                        </Box>
+                        </PageHeader>
                         {!divisionPlayers ? (
                             <CircularProgress size={24} />
                         ) : players.length === 0 ? (
@@ -221,7 +213,7 @@ export const DivisionDetailPage: React.FC = () => {
                             />
                         )}
                     </section>
-                </Box>
+                </DetailGrid>
             )}
 
             {open === 'add' && (
@@ -252,7 +244,7 @@ export const DivisionDetailPage: React.FC = () => {
                     onConfirm={handleRemovePlayer}
                 />
             )}
-        </Box>
+        </WidePage>
     )
 }
 

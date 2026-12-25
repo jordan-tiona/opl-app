@@ -1,7 +1,9 @@
-import { Box, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material'
+import { TableBody, TableCell, TableHead, TableRow } from '@mui/material'
 
 import { RatingChange } from '~/components/common'
 import type { Game, Match, Player } from '~/lib'
+
+import { Balls, NewRating, Results } from './game-results.styles'
 
 interface GameResultsProps {
     games: Game[]
@@ -17,15 +19,7 @@ export const GameResults: React.FC<GameResultsProps> = ({ games, match, players 
     ].map((side) => ({ ...side, player: players.find((p) => p.player_id === side.id) }))
 
     return (
-        <Table
-            sx={{
-                tableLayout: 'fixed',
-                '& th, & td': { px: 1, py: 1.1 },
-                '& th:first-of-type, & td:first-of-type': { width: 64, pl: 0 },
-                '& td': { fontSize: '1rem', fontVariantNumeric: 'tabular-nums' },
-                '& tr:last-child td': { borderBottom: 0 },
-            }}
-        >
+        <Results>
             <TableHead>
                 <TableRow>
                     <TableCell>Game</TableCell>
@@ -49,31 +43,17 @@ export const GameResults: React.FC<GameResultsProps> = ({ games, match, players 
 
                             return (
                                 <TableCell key={id}>
-                                    <Box
-                                        component="span"
-                                        sx={{
-                                            display: 'inline-block',
-                                            minWidth: 28,
-                                            mr: 1,
-                                            color: won ? 'text.primary' : 'text.secondary',
-                                            fontWeight: won ? 700 : 500,
-                                        }}
-                                    >
-                                        {String(balls).replace('-', '−')}
-                                    </Box>
-                                    <Box
-                                        component="span"
-                                        sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}
-                                    >
+                                    <Balls won={won}>{String(balls).replace('-', '−')}</Balls>
+                                    <NewRating>
                                         {before + change}{' '}
                                         <RatingChange change={change} variant="body2" />
-                                    </Box>
+                                    </NewRating>
                                 </TableCell>
                             )
                         })}
                     </TableRow>
                 ))}
             </TableBody>
-        </Table>
+        </Results>
     )
 }

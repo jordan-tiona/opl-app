@@ -1,5 +1,6 @@
-import { Box, ButtonBase, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
+import { WidePage } from '~/components/common'
 import {
     DivisionLeaders,
     LeagueTotals,
@@ -17,29 +18,24 @@ import {
     useSessions,
 } from '~/lib/react-query'
 
+import {
+    LeadersArea,
+    Panels,
+    PaymentsArea,
+    ScoresArea,
+    TotalsArea,
+    WaitingCard,
+    WaitingCount,
+    WaitingLabel,
+    WaitingNav,
+} from './dashboard.styles'
+
 /** On a phone, how much is waiting, before scrolling to it. */
 const Waiting: React.FC<{ to: string; count?: number; label: string }> = ({ to, count, label }) => (
-    <ButtonBase
-        href={to}
-        sx={{
-            flexDirection: 'column',
-            alignItems: 'flex-start',
-            justifyContent: 'flex-start',
-            px: 1.75,
-            py: 1.5,
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 4.5,
-            bgcolor: 'background.paper',
-        }}
-    >
-        <Typography component="span" sx={{ fontSize: '3.4rem', lineHeight: 0.95 }} variant="h1">
-            {count ?? '–'}
-        </Typography>
-        <Typography color="text.secondary" component="span" fontWeight={600}>
-            {label}
-        </Typography>
-    </ButtonBase>
+    <WaitingCard href={to}>
+        <WaitingCount>{count ?? '–'}</WaitingCount>
+        <WaitingLabel>{label}</WaitingLabel>
+    </WaitingCard>
 )
 
 export const Dashboard: React.FC = () => {
@@ -52,7 +48,7 @@ export const Dashboard: React.FC = () => {
     const week = getCurrentWeek(getCurrentSession(sessions ?? []))
 
     return (
-        <Box sx={{ maxWidth: 1360 }}>
+        <WidePage>
             <Typography component="h1" variant="h4">
                 Dashboard
             </Typography>
@@ -61,52 +57,19 @@ export const Dashboard: React.FC = () => {
                 {formatWeekRange(new Date().toISOString())}
             </Typography>
 
-            <Box
-                aria-label="Waiting on you"
-                component="nav"
-                sx={{
-                    display: { xs: 'grid', md: 'none' },
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: 1,
-                    mb: 2.5,
-                }}
-            >
+            <WaitingNav aria-label="Waiting on you">
                 <Waiting count={matches?.length} label="scores to settle" to="#scores" />
                 <Waiting count={payments?.length} label="payments to confirm" to="#payments" />
-            </Box>
+            </WaitingNav>
 
-            <Box
-                sx={{
-                    display: 'grid',
-                    alignItems: 'start',
-                    gap: 2.5,
-                    gridTemplateAreas: {
-                        xs: '"scores" "payments" "leaders" "totals"',
-                        lg: '"scores payments" "scores totals" "leaders leaders"',
-                    },
-                    gridTemplateColumns: {
-                        xs: 'minmax(0, 1fr)',
-                        lg: 'minmax(0, 1.15fr) minmax(0, 1fr)',
-                    },
-                    // The totals stay right under the payments, however long the scores are
-                    gridTemplateRows: { lg: 'auto 1fr auto' },
-                }}
-            >
-                <Box sx={{ gridArea: 'scores' }}>
+            <Panels>
+                <ScoresArea>
                     <ScoresToSettle divisions={divisions} matches={matches} players={allPlayers} />
-                </Box>
-                <Box sx={{ gridArea: 'payments' }}>
+                </ScoresArea>
+                <PaymentsArea>
                     <PaymentsToConfirm payments={payments} players={allPlayers} />
-                </Box>
-                <Box
-                    sx={{
-                        gridArea: 'leaders',
-                        display: 'grid',
-                        alignItems: 'start',
-                        gap: 2.5,
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
-                    }}
-                >
+                </PaymentsArea>
+                <LeadersArea>
                     {sessions?.flatMap((session) =>
                         divisions
                             ?.filter((d) => session.division_ids.includes(d.division_id))
@@ -119,12 +82,12 @@ export const Dashboard: React.FC = () => {
                             )),
                     )}
                     {!!players?.length && <TopRated players={players} />}
-                </Box>
-                <Box sx={{ gridArea: 'totals' }}>
+                </LeadersArea>
+                <TotalsArea>
                     {players && <LeagueTotals players={players} />}
-                </Box>
-            </Box>
-        </Box>
+                </TotalsArea>
+            </Panels>
+        </WidePage>
     )
 }
 

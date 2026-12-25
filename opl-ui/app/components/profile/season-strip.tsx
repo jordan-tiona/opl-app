@@ -1,8 +1,9 @@
-import { Box, ButtonBase, Typography } from '@mui/material'
 import { Link as RouterLink } from 'react-router'
 
 import { ChevronRightIcon } from '~/components/icons'
 import { ordinal } from '~/lib'
+
+import { Label, Part, PartButton, Strip, Value } from './season-strip.styles'
 
 export interface Season {
     /** Null until they've played */
@@ -13,30 +14,10 @@ export interface Season {
     losses: number
 }
 
-const cellSx = {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    minWidth: 0,
-    px: 1,
-    py: 1.5,
-} as const
-
 const Stat: React.FC<{ value: React.ReactNode; label: React.ReactNode }> = ({ value, label }) => (
     <>
-        <Typography component="span" sx={{ lineHeight: 1, textTransform: 'none' }} variant="h3">
-            {value}
-        </Typography>
-        <Typography
-            color="text.secondary"
-            component="span"
-            sx={{ display: 'inline-flex', alignItems: 'center' }}
-            variant="body2"
-        >
-            {label}
-        </Typography>
+        <Value>{value}</Value>
+        <Label>{label}</Label>
     </>
 )
 
@@ -46,42 +27,21 @@ export const SeasonStrip: React.FC<{
     rating: number
     ratingPath: string
 }> = ({ season, rating, ratingPath }) => (
-    <Box
-        aria-label="Your season"
-        component="section"
-        sx={{
-            display: 'flex',
-            overflow: 'hidden',
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 4,
-            bgcolor: 'background.paper',
-            '& > * + *': { borderLeft: 1, borderColor: 'divider' },
-        }}
-    >
+    <Strip aria-label="Your season">
         {season && (
             <>
-                <Box sx={cellSx}>
+                <Part>
                     <Stat
                         label={`of ${season.players}`}
                         value={season.rank ? ordinal(season.rank) : '–'}
                     />
-                </Box>
-                <Box sx={cellSx}>
+                </Part>
+                <Part>
                     <Stat label="matches" value={`${season.wins}–${season.losses}`} />
-                </Box>
+                </Part>
             </>
         )}
-        <ButtonBase
-            component={RouterLink}
-            sx={{
-                ...cellSx,
-                '&:hover': { bgcolor: 'background.raised' },
-                // The strip would cut off an outline around it
-                '&.Mui-focusVisible': { outlineOffset: -3 },
-            }}
-            to={ratingPath}
-        >
+        <PartButton component={RouterLink} to={ratingPath}>
             <Stat
                 label={
                     <>
@@ -91,6 +51,6 @@ export const SeasonStrip: React.FC<{
                 }
                 value={rating}
             />
-        </ButtonBase>
-    </Box>
+        </PartButton>
+    </Strip>
 )
