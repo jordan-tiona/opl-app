@@ -156,3 +156,20 @@ def test_names_cannot_become_links(weekly, outbox):
     schedule(weekly, weeks=1)
     assert 'evil.example' not in outbox[alice.email].body
     assert 'href="https://evil' not in outbox[alice.email].body
+
+
+@pytest.mark.parametrize('scored_by', [1, 2])
+def test_a_match_with_a_score_is_not_left_to_play(weekly, outbox, scored_by):
+    alice, bob = weekly.player('Alice'), weekly.player('Bob')
+    now, week = league_now(), timedelta(weeks=1)
+    match = weekly.match(alice, bob, weekly.paid, is_weekly=True)
+    for player in (alice, bob)[:scored_by]:
+        weekly.submit(match, player, games(*[(alice, bob, 1)] * 3))
+    weekly.session.refresh(match)
+    # Both agree, but the dues aren't paid yet
+    assert match.completed is False
+
+    schedule(weekly, session_id=weekly.paid.session_id, start=(now + week).isoformat(), weeks=2)
+    message = outbox[alice.email]
+    assert [r[0] for r in rows(message)] == ['Week 2', 'Week 3']
+    assert 'You have 2 matches.' in message.body

@@ -60,7 +60,7 @@ export const AccountForm: React.FC<{ player: Player }> = ({ player }) => {
                 label="Phone"
                 type="tel"
                 value={formatPhone(form.phone)}
-                onChange={(e) => change({ phone: formatPhoneInput(e.target) })}
+                onChange={(e) => change({ phone: formatPhoneInput(e) })}
             />
             <div>
                 <Typography fontWeight={600}>{player.email}</Typography>

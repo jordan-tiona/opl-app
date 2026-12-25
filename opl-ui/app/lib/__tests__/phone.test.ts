@@ -32,14 +32,20 @@ describe('formatPartialPhone', () => {
 })
 
 describe('formatPhoneInput', () => {
-    const type = (value: string, cursor: number) => {
+    const type = (value: string, cursor: number, inputType = 'insertText') => {
         const input = document.createElement('input')
 
         input.type = 'tel'
         input.value = value
         input.setSelectionRange(cursor, cursor)
 
-        return { value: formatPhoneInput(input), cursor: input.selectionStart, shown: input.value }
+        const nativeEvent = new InputEvent('input', { inputType })
+
+        return {
+            value: formatPhoneInput({ target: input, nativeEvent }),
+            cursor: input.selectionStart,
+            shown: input.value,
+        }
     }
 
     it('keeps the cursor after the digit that was typed', () => {
@@ -53,6 +59,19 @@ describe('formatPhoneInput', () => {
 
     it('goes back past a bracket that was deleted, so the next one deletes a digit', () => {
         expect(type('(719 555-0100', 4)).toMatchObject({ value: '(719) 555-0100', cursor: 4 })
+    })
+
+    // What's left after pressing Delete in front of each one, and where the next digit is
+    it.each([
+        ['719) 555-0100', 0, 1],
+        ['(719 555-0100', 4, 6],
+        ['(719)555-0100', 5, 6],
+        ['(719) 5550100', 9, 10],
+    ])('moves past punctuation that Delete removed: %s', (left, cursor, next) => {
+        expect(type(left, cursor, 'deleteContentForward')).toMatchObject({
+            value: '(719) 555-0100',
+            cursor: next,
+        })
     })
 
     it('stays at the end while typing', () => {

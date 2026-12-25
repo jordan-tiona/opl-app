@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from models import Division, Match, Player
 from models import Session as LeagueSession
 from services.email_service import player_emails_enabled, send_schedule
-from services.scoring import league_now, match_week_bounds
+from services.scoring import league_now, match_week_bounds, week_number
 
 logger = logging.getLogger(__name__)
 
@@ -45,17 +45,20 @@ def write_schedules(
     """What to send each player in a new schedule, as the arguments of send_schedule.
 
     A schedule made mid-session starts next week, so this week's match is included if it hasn't
-    been played.
+    been played. One with a score has been, even if its dues aren't confirmed yet.
     """
     matches = session.exec(
         select(Match)
         .where(Match.session_id == league_session.session_id, Match.deleted == False)  # noqa: E712
         .order_by(Match.scheduled_date, Match.match_id)
     ).all()
-    first_monday = match_week_bounds(matches[0].scheduled_date)[0]
     start = min(match_week_bounds(d)[0] for d in (new[0].scheduled_date, league_now()))
     upcoming = [
-        m for m in matches if m.scheduled_date >= start and not (m.completed or m.incompleted)
+        m
+        for m in matches
+        if m.scheduled_date >= start
+        and not (m.completed or m.incompleted)
+        and m.score_status is None
     ]
     ids = {p for m in upcoming for p in (m.player1_id, m.player2_id) if p}
     names = {
@@ -72,7 +75,7 @@ def write_schedules(
         rows = []
         for m in own:
             opponent = m.player2_id if m.player1_id == player.player_id else m.player1_id
-            week = (match_week_bounds(m.scheduled_date)[0] - first_monday).days // 7 + 1
+            week = week_number(m.scheduled_date, matches[0].scheduled_date)
             dates = _describe_dates(m, league_session)
             if len(division_ids) > 1:
                 dates += f', {escape(session.get(Division, m.division_id).name)}'

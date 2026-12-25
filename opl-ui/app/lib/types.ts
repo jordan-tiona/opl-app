@@ -124,10 +124,17 @@ export interface ScheduleInput {
 export type PreviewMatch = Pick<
     Match,
     'division_id' | 'player1_id' | 'player2_id' | 'is_bye' | 'is_weekly' | 'scheduled_date'
->
+> & {
+    player1_name: string
+    player2_name: string | null
+    /** Counted from the session's first match */
+    week: number
+}
 
 /** A schedule that isn't saved yet */
 export interface SchedulePreview {
+    /** One without enough players has no matches */
+    divisions: Pick<Division, 'division_id' | 'name'>[]
     matches: PreviewMatch[]
     /** How many unplayed matches it would replace */
     replaced: number

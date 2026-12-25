@@ -62,9 +62,9 @@ export const PlayerForm: React.FC<PlayerFormProps> = ({ player, divisions, onDon
     const isSaving =
         updatePlayer.isPending || addToDivision.isPending || removeFromDivision.isPending
 
-    const handleChange = ({ target }: React.ChangeEvent<HTMLInputElement>) => {
-        const { name } = target
-        const value = name === 'phone' ? formatPhoneInput(target) : target.value
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { name } = e.target
+        const value = name === 'phone' ? formatPhoneInput(e) : e.target.value
         const isNumber = name === 'rating' || name === 'games_played'
 
         setChanges((prev) => ({

@@ -22,6 +22,11 @@ def match_week_bounds(scheduled_date: datetime) -> tuple[datetime, datetime]:
     return week_start, week_end
 
 
+def week_number(date: datetime, session_start: datetime) -> int:
+    """Which week of the session the date is in, counting from the week of its first match."""
+    return (match_week_bounds(date)[0] - match_week_bounds(session_start)[0]).days // 7 + 1
+
+
 def league_now() -> datetime:
     """The local time here, without a time zone, to compare with match dates."""
     return datetime.now(LEAGUE_TZ).replace(tzinfo=None, microsecond=0)
