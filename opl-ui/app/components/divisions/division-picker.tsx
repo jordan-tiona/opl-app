@@ -1,12 +1,15 @@
-import { Checkbox, TextField } from '@mui/material'
+import { Checkbox, Chip, TextField } from '@mui/material'
 
+import { CloseIcon } from '~/components/icons'
 import { describeSchedule, type Division } from '~/lib'
 import { useDivisionPlayers } from '~/lib/react-query'
 
-import { DivisionLine, DivisionOption, OptionName, OptionText } from './division-picker.styles'
+import { Chips, DivisionLine, DivisionOption, OptionName, OptionText } from './division-picker.styles'
 
 // Division ids start at 1
 const ALL = 0
+/** More than this would fill the window */
+const MAX_CHIPS = 4
 
 interface PlanProps {
     division: Division
@@ -27,6 +30,23 @@ const DivisionPlan: React.FC<PlanProps> = ({ division, weeks, isUnderway, forfei
         ` (${players.length} players): ${describeSchedule(players.length, weeks, isUnderway)}`
     )
 }
+
+/** Something that's chosen, with an X to remove it. It isn't a tab stop, because the list does the
+ * same with a keyboard. */
+const ChosenChip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
+    <Chip
+        deleteIcon={
+            <CloseIcon
+                data-testid={`Remove ${label}`}
+                // Or the field opens its list
+                onMouseDown={(e) => e.stopPropagation()}
+            />
+        }
+        label={label}
+        tabIndex={-1}
+        onDelete={onRemove}
+    />
+)
 
 interface DivisionPickerProps extends Omit<PlanProps, 'division'> {
     divisions: Division[]
@@ -89,8 +109,28 @@ export const DivisionPicker: React.FC<DivisionPickerProps> = ({
             slotProps={{
                 select: {
                     multiple: true,
-                    renderValue: () =>
-                        isAll ? 'All divisions' : picked.map((d) => d.name).join(', '),
+                    renderValue: () => (
+                        <Chips>
+                            {isAll ? (
+                                <ChosenChip label="All divisions" onRemove={() => onChange([])} />
+                            ) : (
+                                picked
+                                    .slice(0, MAX_CHIPS)
+                                    .map((d) => (
+                                        <ChosenChip
+                                            key={d.division_id}
+                                            label={d.name}
+                                            onRemove={() =>
+                                                onChange(chosen.filter((id) => id !== d.division_id))
+                                            }
+                                        />
+                                    ))
+                            )}
+                            {!isAll && picked.length > MAX_CHIPS && (
+                                <span>+{picked.length - MAX_CHIPS} more</span>
+                            )}
+                        </Chips>
+                    ),
                     // As wide as the field, which is its minimum, so long lines wrap
                     MenuProps: { slotProps: { paper: { sx: { width: 0 } } } },
                 },

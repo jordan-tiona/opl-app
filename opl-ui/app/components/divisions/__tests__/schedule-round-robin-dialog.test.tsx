@@ -170,6 +170,28 @@ describe('ScheduleRoundRobinDialog', () => {
         expect(previewRoundRobin.mock.calls[0][0]).not.toHaveProperty('division_ids')
     })
 
+    it('removes a division with the X on its chip, without opening the list', async () => {
+        const button = await open(
+            ['Tuesday', 'Friday', 'Sunday'].map((name, i) => division(i + 1, name)),
+        )
+        const field = screen.getByRole('combobox', { name: 'Divisions' })
+
+        await userEvent.click(screen.getByTestId('Remove All divisions'))
+        expect(screen.getByText('Choose at least one division.')).toBeInTheDocument()
+        await openDivisions()
+        await userEvent.click(option(/^Tuesday/))
+        await userEvent.click(option(/^Sunday/))
+        await userEvent.keyboard('{Escape}')
+        await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+
+        await userEvent.click(screen.getByTestId('Remove Tuesday'))
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+        expect(field).toHaveTextContent(/^Sunday$/)
+        await userEvent.click(button)
+        await waitFor(() => expect(previewRoundRobin).toHaveBeenCalled())
+        expect(previewRoundRobin.mock.calls[0][0].division_ids).toEqual([3])
+    })
+
     it('shows every week before scheduling exactly that', async () => {
         await userEvent.click(await open())
 

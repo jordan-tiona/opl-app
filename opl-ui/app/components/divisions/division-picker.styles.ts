@@ -8,6 +8,16 @@ export const DivisionLine = styled('p')(({ theme }) => ({
     color: theme.palette.text.secondary,
 }))
 
+/** What's chosen, on as many lines as it takes */
+export const Chips = styled('div')(({ theme }) => ({
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: theme.spacing(0.75),
+    // The usual gray is hard to see on the chip
+    '& .MuiChip-root .MuiChip-deleteIcon': { color: theme.palette.text.primary },
+}))
+
 export const DivisionOption = styled(MenuItem)(({ theme }) => ({
     gap: theme.spacing(0.5),
     paddingLeft: theme.spacing(0.5),
