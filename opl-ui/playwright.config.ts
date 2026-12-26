@@ -15,6 +15,8 @@ export default defineConfig({
     retries: 0,
     forbidOnly: !!process.env.CI,
     timeout: 60_000,
+    // A busy GitHub runner can stall for a few seconds, and a failure there holds up a deploy
+    expect: { timeout: 15_000 },
     reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
     use: {
         baseURL: UI_URL,

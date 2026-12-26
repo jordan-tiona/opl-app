@@ -298,6 +298,26 @@ describe('ScheduleRoundRobinDialog', () => {
         })
     })
 
+    it("can't change the settings while the preview for them loads", async () => {
+        let fail = (_: Error) => {}
+
+        previewRoundRobin.mockReturnValue(new Promise((_, reject) => { fail = reject }))
+        await userEvent.click(await open([division(1, 'Tuesday'), division(2, 'Friday')]))
+
+        const fields = [/Start Date/, /Race to/, /Weeks/].map((name) => screen.getByLabelText(name))
+        const divisions = screen.getByRole('combobox', { name: 'Divisions' })
+
+        fields.forEach((field) => expect(field).toBeDisabled())
+        expect(divisions).toHaveAttribute('aria-disabled', 'true')
+        // The X is on the chip, which the field doesn't turn off by itself
+        expect(screen.getByText('All divisions').parentElement).toHaveClass('Mui-disabled')
+
+        fail(new Error('Try again'))
+        expect(await screen.findByText('Try again')).toBeInTheDocument()
+        fields.forEach((field) => expect(field).toBeEnabled())
+        expect(divisions).not.toHaveAttribute('aria-disabled')
+    })
+
     it('goes back to the settings as they were', async () => {
         const button = await open()
 

@@ -33,7 +33,11 @@ const DivisionPlan: React.FC<PlanProps> = ({ division, weeks, isUnderway, forfei
 
 /** Something that's chosen, with an X to remove it. It isn't a tab stop, because the list does the
  * same with a keyboard. */
-const ChosenChip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
+const ChosenChip: React.FC<{ label: string; disabled?: boolean; onRemove: () => void }> = ({
+    label,
+    disabled,
+    onRemove,
+}) => (
     <Chip
         deleteIcon={
             <CloseIcon
@@ -42,6 +46,7 @@ const ChosenChip: React.FC<{ label: string; onRemove: () => void }> = ({ label, 
                 onMouseDown={(e) => e.stopPropagation()}
             />
         }
+        disabled={disabled}
         label={label}
         tabIndex={-1}
         onDelete={onRemove}
@@ -52,6 +57,7 @@ interface DivisionPickerProps extends Omit<PlanProps, 'division'> {
     divisions: Division[]
     /** The ids of the divisions to schedule */
     chosen: number[]
+    disabled?: boolean
     onChange: (divisionIds: number[]) => void
 }
 
@@ -59,6 +65,7 @@ interface DivisionPickerProps extends Omit<PlanProps, 'division'> {
 export const DivisionPicker: React.FC<DivisionPickerProps> = ({
     divisions,
     chosen,
+    disabled,
     onChange,
     ...plan
 }) => {
@@ -103,6 +110,7 @@ export const DivisionPicker: React.FC<DivisionPickerProps> = ({
         <TextField
             fullWidth
             select
+            disabled={disabled}
             error={picked.length === 0}
             helperText={describe()}
             label="Divisions"
@@ -112,12 +120,17 @@ export const DivisionPicker: React.FC<DivisionPickerProps> = ({
                     renderValue: () => (
                         <Chips>
                             {isAll ? (
-                                <ChosenChip label="All divisions" onRemove={() => onChange([])} />
+                                <ChosenChip
+                                    disabled={disabled}
+                                    label="All divisions"
+                                    onRemove={() => onChange([])}
+                                />
                             ) : (
                                 picked
                                     .slice(0, MAX_CHIPS)
                                     .map((d) => (
                                         <ChosenChip
+                                            disabled={disabled}
                                             key={d.division_id}
                                             label={d.name}
                                             onRemove={() =>

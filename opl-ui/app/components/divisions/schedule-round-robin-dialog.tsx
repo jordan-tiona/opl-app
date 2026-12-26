@@ -84,6 +84,8 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
     // The divisions that keep the schedule they have
     const [unticked, setUnticked] = useState<number[]>([])
     const ticked = active.map((d) => d.division_id).filter((id) => !unticked.includes(id))
+    // The preview has to be for the settings that get saved
+    const isLoading = previewRoundRobin.isPending
     const settings: ScheduleInput = {
         session_id: sessionId,
         start_date: `${startDate}T00:00:00`,
@@ -139,7 +141,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                 onClose={onClose}
             >
                 <SchedulePreview
-                    isBusy={previewRoundRobin.isPending || scheduleRoundRobin.isPending}
+                    isBusy={isLoading || scheduleRoundRobin.isPending}
                     isSaving={scheduleRoundRobin.isPending}
                     leftOut={leftOut}
                     preview={preview}
@@ -159,6 +161,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
             <TextField
                 fullWidth
                 required
+                disabled={isLoading}
                 helperText={isUnderway && startDate ? describeStart(startDate) : undefined}
                 label="Start Date"
                 slotProps={{ inputLabel: { shrink: true } }}
@@ -169,6 +172,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
             <TextField
                 fullWidth
                 required
+                disabled={isLoading}
                 label="Race to"
                 slotProps={{ htmlInput: { min: 1 } }}
                 type="number"
@@ -178,6 +182,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
             <TextField
                 fullWidth
                 required
+                disabled={isLoading}
                 helperText="One match a week. Byes count as weeks."
                 label="Weeks"
                 slotProps={{ htmlInput: { min: 1, max: MAX_SESSION_WEEKS } }}
@@ -191,6 +196,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
             />
             <DivisionPicker
                 chosen={ticked}
+                disabled={isLoading}
                 divisions={active}
                 forfeited={forfeited}
                 isUnderway={isUnderway}
@@ -201,7 +207,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
             />
             <Button
                 disabled={
-                    previewRoundRobin.isPending ||
+                    isLoading ||
                     !startDate ||
                     (active.length > 0 && ticked.length === 0)
                 }
@@ -209,7 +215,7 @@ export const ScheduleRoundRobinDialog: React.FC<ScheduleRoundRobinDialogProps> =
                 variant="contained"
                 onClick={() => handlePreview()}
             >
-                {previewRoundRobin.isPending ? 'Loading...' : 'Preview Schedule'}
+                {isLoading ? 'Loading...' : 'Preview Schedule'}
             </Button>
             <Button onClick={onClose}>Cancel</Button>
         </SheetDialog>
