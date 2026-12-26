@@ -64,6 +64,12 @@ const enterScore = async (page: Page, winner: string) => {
     const next = page.getByRole('button', { name: /^(Start Game \d|Check and Send)$/ })
     const send = page.getByRole('button', { name: 'Send Score' })
 
+    await page
+        .getByRole('dialog', { name: 'Who won the lag?' })
+        .getByRole('button', { name: 'You' })
+        .click()
+    await expect(page.getByRole('img', { name: 'You break this game' })).toBeVisible()
+
     for (let game = 0; game < 10 && !(await send.isVisible()); game++) {
         while (!(await next.isVisible())) {
             await more.click()

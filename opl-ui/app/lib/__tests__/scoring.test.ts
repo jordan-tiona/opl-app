@@ -1,5 +1,8 @@
 import {
     clearScoreDraft,
+    gameBreaker,
+    loadFirstBreak,
+    saveFirstBreak,
     describeGame,
     gameInputsToScores,
     gameWinner,
@@ -143,6 +146,25 @@ describe('score drafts', () => {
         expect(loadScoreDraft(1)).toEqual([])
         localStorage.setItem('scoring-draft-1', '{"player1Score": 1}')
         expect(loadScoreDraft(1)).toEqual([])
+    })
+})
+
+describe('who breaks', () => {
+    beforeEach(() => localStorage.clear())
+
+    it('takes turns after the first game', () => {
+        expect([0, 1, 2, 3, 4].map((game) => gameBreaker(1, game))).toEqual([1, 2, 1, 2, 1])
+        expect([0, 1, 2].map((game) => gameBreaker(2, game))).toEqual([2, 1, 2])
+        expect(gameBreaker(null, 1)).toBeNull()
+    })
+
+    it('is kept for each match until its score is submitted', () => {
+        expect(loadFirstBreak(1)).toBeNull()
+        saveFirstBreak(1, 2)
+        expect(loadFirstBreak(1)).toBe(2)
+        expect(loadFirstBreak(2)).toBeNull()
+        clearScoreDraft(1)
+        expect(loadFirstBreak(1)).toBeNull()
     })
 })
 

@@ -60,6 +60,15 @@ const page = (overrides: Partial<Match> = {}) => (
 )
 const renderPage = (overrides?: Partial<Match>) => renderWithProviders(page(overrides))
 
+/** Past the question of who won the lag */
+const startScoring = () => {
+    const rendered = renderPage()
+
+    click('Skip')
+
+    return rendered
+}
+
 /** Dana won 2–1 */
 const receive = () => {
     submission = {
@@ -85,6 +94,15 @@ const addBalls = (who: 'you' | 'Dana', count: number) => {
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
+/** Whose card has the cue ball */
+const breakMark = () => {
+    const marks = screen.queryAllByRole('img', { name: /breaks? this game$/ })
+
+    expect(marks.length).toBeLessThan(2)
+
+    return marks[0]?.getAttribute('aria-label') ?? undefined
+}
+
 /** Wins every game for the player, and stops at the page to check them */
 const winMatch = (theirBalls: number[]) =>
     theirBalls.forEach((balls, i) => {
@@ -105,8 +123,48 @@ describe('ScoringPage', () => {
         submission = { my_submission: null, opponent_submitted: false, opponent_submission: null }
     })
 
-    it('sends the winner and balls left for each game', async () => {
+    it('asks who won the lag, then marks whose break it is', () => {
         renderPage()
+        expect(screen.getByRole('dialog', { name: 'Who won the lag?' })).toBeInTheDocument()
+        click('Dana')
+        expect(breakMark()).toBe('Dana breaks this game')
+        addBalls('Dana', 7)
+        expect(screen.getByText('You break next')).toBeInTheDocument()
+        click('Start Game 2')
+        expect(breakMark()).toBe('You break this game')
+        addBalls('Dana', 7)
+        // Nobody breaks after the match
+        expect(screen.queryByText(/next$/)).not.toBeInTheDocument()
+    })
+
+    it('remembers who won the lag, which can be changed', () => {
+        const { unmount } = renderPage()
+
+        click('You')
+        unmount()
+        renderPage()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(breakMark()).toBe('You break this game')
+        click('Games')
+        click('Change Who Broke First')
+        click('Dana')
+        expect(breakMark()).toBe('Dana breaks this game')
+    })
+
+    it("doesn't have to know who won the lag", () => {
+        startScoring()
+        expect(breakMark()).toBeUndefined()
+        addBalls('you', 8)
+        expect(screen.queryByText(/next$/)).not.toBeInTheDocument()
+        click('Start Game 2')
+        click('Games')
+        click('Set Who Broke First')
+        click('You')
+        expect(breakMark()).toBe('Dana breaks this game')
+    })
+
+    it('sends the winner and balls left for each game', async () => {
+        startScoring()
         winMatch([2, 0])
         expect(screen.getByRole('heading', { name: 'Check the games' })).toBeInTheDocument()
         click('Send Score')
@@ -122,7 +180,7 @@ describe('ScoringPage', () => {
     })
 
     it("ends the game at each player's own weight", () => {
-        renderPage()
+        startScoring()
         addBalls('Dana', 7)
 
         expect(screen.getByRole('dialog', { name: 'Dana wins game 1' })).toBeInTheDocument()
@@ -132,7 +190,7 @@ describe('ScoringPage', () => {
     })
 
     it('undoes a ball, also the one that won the game', async () => {
-        renderPage()
+        startScoring()
         expect(screen.getByRole('button', { name: 'Undo last ball' })).toBeDisabled()
         addBalls('you', 8)
         click('Undo Last Ball')
@@ -144,7 +202,7 @@ describe('ScoringPage', () => {
     })
 
     it('takes fouls below zero, down to fifteen', () => {
-        renderPage()
+        startScoring()
         for (let i = 0; i < 15; i++) {
             click('One ball less for Dana')
         }
@@ -154,7 +212,7 @@ describe('ScoringPage', () => {
     })
 
     it('says a score below −3 is sent as −3, and sends it that way', () => {
-        renderPage()
+        startScoring()
         for (let i = 0; i < 5; i++) {
             click('One ball less for Dana')
         }
@@ -169,7 +227,7 @@ describe('ScoringPage', () => {
     })
 
     it("doesn't mention the lowest score when nobody went below it", () => {
-        renderPage()
+        startScoring()
         for (let i = 0; i < 3; i++) {
             click('One ball less for Dana')
         }
@@ -180,7 +238,7 @@ describe('ScoringPage', () => {
     })
 
     it('fixes a game before sending', () => {
-        renderPage()
+        startScoring()
         winMatch([2, 0])
         click('Fix game 1')
         click('One ball more for Dana')
@@ -194,7 +252,7 @@ describe('ScoringPage', () => {
     })
 
     it("won't save a fixed game that nobody won", () => {
-        renderPage()
+        startScoring()
         winMatch([2, 0])
         click('Fix game 1')
         click('One ball less for you')
@@ -205,7 +263,7 @@ describe('ScoringPage', () => {
     })
 
     it('goes back to scoring when a game is removed', () => {
-        renderPage()
+        startScoring()
         winMatch([2, 0])
         click('Fix game 2')
         click('Remove game 2')
@@ -218,7 +276,7 @@ describe('ScoringPage', () => {
     })
 
     it('keeps a score being entered if the page is left', () => {
-        const { unmount } = renderPage()
+        const { unmount } = startScoring()
 
         addBalls('you', 8)
         click('Start Game 2')
@@ -292,7 +350,7 @@ describe('ScoringPage', () => {
     })
 
     it("doesn't replace a score being kept when the opponent's arrives", () => {
-        const { rerender } = renderPage()
+        const { rerender } = startScoring()
 
         addBalls('you', 3)
         receive()
@@ -398,7 +456,7 @@ describe('ScoringPage', () => {
 
     it('keeps the scoreboard up without a connection, and once it is back', () => {
         submission = undefined
-        const { rerender } = renderPage()
+        const { rerender } = startScoring()
 
         addBalls('you', 3)
         // Each check for a score counts as a first load until one works

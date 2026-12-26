@@ -99,6 +99,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
             </>
         ),
     },
+    { label: 'Break', value: 'Lag or flip for the break. Alternating breaks. Rack your own.' },
     { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, nearly all of it into the prize pool' },
     { label: 'Buy-in', value: '$20 to join, which covers your final two matches of the session' },

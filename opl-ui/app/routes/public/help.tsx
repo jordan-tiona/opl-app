@@ -202,6 +202,10 @@ export const HelpPage: React.FC = () => {
             <Section id="scores">
                 <ReadingText>
                     When you play your match, tap <strong>Start Scoring</strong> to keep the score while you play.
+                    Lag or flip for the break, and tap who won. Alternating breaks, and rack your own. A cue ball
+                    next to a player's name shows whose break it is in each game.
+                </ReadingText>
+                <ReadingText>
                     Tap <strong>+ Ball</strong> for each ball made, and <strong>−1</strong> for a foul. The game
                     ends when someone reaches their number. Tap <strong>Undo</strong> if you made a mistake.
                     Tap <strong>Flip</strong> to turn your opponent's side around and let them keep their own score.
