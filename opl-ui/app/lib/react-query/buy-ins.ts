@@ -67,3 +67,23 @@ export const useConfirmBuyIn = (): UseMutationResult<
         },
     })
 }
+
+/** Lets a new player join without a buy-in, or takes that back. */
+export const useWaiveBuyIn = (): UseMutationResult<
+    unknown,
+    Error,
+    { sessionId: number | null; playerId: number; waived: boolean }
+> => {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: ({ sessionId, playerId, waived }) =>
+            api.buyIns.waive(sessionId, playerId, waived),
+        onSuccess: () => {
+            // A player who joined late now needs a schedule
+            queryClient.invalidateQueries({ queryKey: ['sessions'] })
+
+            return queryClient.invalidateQueries({ queryKey: queryKeys.buyIns })
+        },
+    })
+}

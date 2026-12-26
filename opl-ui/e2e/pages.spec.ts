@@ -1212,6 +1212,23 @@ test.describe('buying in before there is a session', () => {
     test.use(PHONE)
 
     test('a player without a division pays, and the admin sees who is in', async ({ page }) => {
+        // The admin can let them in without paying, and take that back
+        await signIn(page, admin())
+        await page.goto('/players?tab=buy-ins')
+        await page.getByRole('button', { name: "Waive Early Bird's buy-in" }).click()
+        await page.getByRole('dialog').getByRole('button', { name: 'Waive' }).click()
+        await expect(page.getByText('1 waived')).toBeVisible()
+
+        await signIn(page, playerWithoutDivision())
+        await page.goto('/profile')
+        await expect(page.getByText(/Your buy-in is waived/)).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Pay $20' })).toHaveCount(0)
+
+        await signIn(page, admin())
+        await page.goto('/players?tab=buy-ins')
+        await page.getByRole('button', { name: "Undo waiving Early Bird's buy-in" }).click()
+        await expect(page.getByText('0 of 1 new player has paid')).toBeVisible()
+
         await signIn(page, playerWithoutDivision())
         await page.goto('/profile')
         await page

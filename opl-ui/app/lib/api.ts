@@ -418,6 +418,12 @@ export const api = {
             fetchJson(`${API_BASE}/buy-ins/${sessionId ?? 'players'}/${playerId}/confirm/`, {
                 method: 'PATCH',
             }),
+
+        /** Lets a player join without paying, or takes that back */
+        waive: (sessionId: number | null, playerId: number, waived: boolean): Promise<unknown> =>
+            fetchJson(`${API_BASE}/buy-ins/${sessionId ?? 'players'}/${playerId}/waive/`, {
+                method: waived ? 'PATCH' : 'DELETE',
+            }),
     },
 
     noShows: {

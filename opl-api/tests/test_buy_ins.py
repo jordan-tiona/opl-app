@@ -378,6 +378,154 @@ def test_the_due_date_shows_until_it_is_past(pair, monkeypatch, days, shown):
     assert mine(league, alice)['due_date'] == (due.isoformat() if shown else None)
 
 
+def test_a_player_added_after_the_schedule_still_sees_they_paid(pair):
+    league, alice, bob = pair
+    league.match(alice, bob, league.paid)
+    cara = league.player('Cara')
+    confirm(league, cara)
+    assert mine(league, cara)['status'] == 'confirmed'
+    league.match(cara, bob, league.paid, scheduled_date=in_weeks(1))
+    assert mine(league, cara) is None
+
+
+def test_a_report_for_a_later_session_goes_once_an_earlier_one_is_confirmed(pair):
+    league, alice, bob = pair
+    report(league, alice)
+    for week in range(3):
+        league.match(alice, bob, league.paid, scheduled_date=in_weeks(week))
+    following = next_session(league)
+    league._save(BuyIn(session_id=following.session_id, player_id=alice.player_id, amount=20))
+    confirm(league, alice)
+    assert mine(league, alice) is None
+    assert 'Alice Test' not in statuses(league, following)
+    league.paid.active = False
+    league._save(league.paid)
+    assert mine(league, alice) is None
+
+
+@pytest.mark.parametrize('dues', ['paid', 'free'])
+def test_players_who_have_not_bought_in_can_after_their_session_ends(pair, dues):
+    league, alice, bob = pair
+    played = getattr(league, dues)
+    if dues == 'paid':
+        confirm(league, bob)
+    league.match(alice, bob, played)
+    for player in (alice, bob):
+        leave_division(league, player)
+    assert statuses(league) == {}
+    assert mine(league, alice) is None
+
+    played.active = False
+    league._save(played)
+    expected = {'Alice Test': 'unpaid'} | ({'Bob Test': 'unpaid'} if dues == 'free' else {})
+    assert statuses(league) == expected
+    assert (mine(league, bob) is None) == (dues == 'paid')
+    assert report_early(league, alice).status_code == 200
+    assert confirm_early(league, alice).status_code == 200
+    assert statuses(league)['Alice Test'] == 'confirmed'
+
+
+def update_dues(league, league_session, dues):
+    body = {
+        'name': league_session.name,
+        'match_time': None,
+        'dues': dues,
+        'active': True,
+        'update_existing_matches': False,
+    }
+    return league.call('PUT', f'/sessions/{league_session.session_id}/', league.admin, body)
+
+
+def test_adding_dues_to_a_session_ties_the_buy_ins_to_it(signed_up):
+    league, alice, bob = signed_up
+    confirm_early(league, alice)
+    confirm_early(league, bob)
+    casual = next_session(league, dues=0)
+    league.match(alice, bob, casual)
+    # Quitting while there are no dues doesn't use it up
+    forfeit_session(league.session, bob, casual.session_id, None, Outbox())
+    league.session.commit()
+    league.match(alice, None, casual)
+    assert update_dues(league, casual, 10).status_code == 200
+    tied = {b.player_id: b.session_id for b in league.session.exec(select(BuyIn))}
+    assert tied == {alice.player_id: casual.session_id, bob.player_id: None}
+
+
+# --- Waiving it ---
+
+
+def waive(league, player, league_session=None, who=None, method='PATCH'):
+    where = league_session.session_id if league_session else 'players'
+    url = f'/buy-ins/{where}/{player.player_id}/waive/'
+    return league.call(method, url, who or league.admin)
+
+
+def test_a_waived_player_joins_without_paying_and_pays_for_every_match(signed_up):
+    league, alice, bob = signed_up
+    assert waive(league, alice, who=alice).status_code == 403
+    assert waive(league, alice, who=alice, method='DELETE').status_code == 403
+    assert waive(league, alice).json()['amount'] == 0
+    assert waive(league, alice).status_code == 400
+    assert mine(league, alice)['status'] == 'waived'
+    assert report_early(league, alice).status_code == 400
+    assert confirm_early(league, alice).status_code == 400
+    assert statuses(league) == {'Alice Test': 'waived', 'Bob Test': 'unpaid'}
+
+    join_division(league, alice)
+    join_division(league, bob)
+    first = next_session(league)
+    assert mine(league, alice)['status'] == 'waived'
+    assert statuses(league, first) == {'Alice Test': 'waived', 'Bob Test': 'unpaid'}
+    shown = preview(league, session_id=first.session_id).json()
+    assert [p['name'] for p in shown['unpaid']] == ['Bob Test']
+
+    body = {'session_id': first.session_id, 'start_date': league_now().isoformat(), 'weeks': 1}
+    league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    assert mine(league, alice) is None
+    [match] = league.session.exec(select(Match).where(Match.session_id == first.session_id))
+    agree(league, match, alice, bob)
+    assert paid_with(league, match, alice) is None
+    assert match.completed is False
+    assert league.pay(match, alice).status_code == 200
+
+    # Not asked for the next session either, like everyone who joined with an earlier one
+    first.active = False
+    league._save(first)
+    following = next_session(league)
+    assert mine(league, alice) is None
+    assert statuses(league, following) == {'Bob Test': 'unpaid'}
+
+
+def test_waiving_can_be_undone(pair):
+    league, alice, _ = pair
+    assert waive(league, alice, league.paid, method='DELETE').status_code == 400
+    assert waive(league, alice, league.paid).status_code == 200
+    assert statuses(league, league.paid)['Alice Test'] == 'waived'
+    assert waive(league, alice, league.paid, method='DELETE').status_code == 200
+    assert mine(league, alice)['status'] == 'unpaid'
+    assert mine(league, alice)['amount'] == 20
+    assert confirm(league, alice).status_code == 200
+    # A payment can't be
+    assert waive(league, alice, league.paid, method='DELETE').status_code == 400
+
+
+def test_waiving_from_a_page_opened_before_the_session_was_made(signed_up):
+    league, alice, _ = signed_up
+    join_division(league, alice)
+    first = next_session(league)
+    assert waive(league, alice).json()['session_id'] == first.session_id
+    assert waive(league, alice, method='DELETE').status_code == 200
+    assert statuses(league, first) == {'Alice Test': 'unpaid'}
+
+
+def test_money_already_sent_is_not_waived(pair):
+    league, alice, bob = pair
+    report(league, alice)
+    confirm(league, bob)
+    for player in pair[1:]:
+        assert waive(league, player, league.paid).status_code == 400
+
+
 # --- What it covers ---
 
 
