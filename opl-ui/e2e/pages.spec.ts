@@ -1142,6 +1142,8 @@ test.describe('buying in', () => {
 
         const list = page.getByRole('region', { name: 'Matches by week' })
 
+        // Until then, this name also matches the "Divisions" picker
+        await expect(list).toBeVisible()
         await page.getByRole('combobox', { name: 'Division' }).click()
         await page.getByRole('option').last().click()
         await expect(list.getByText(player_name).first()).toBeVisible()
