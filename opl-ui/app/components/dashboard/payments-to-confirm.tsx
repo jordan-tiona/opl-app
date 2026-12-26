@@ -71,7 +71,7 @@ export const PaymentsToConfirm: React.FC<PaymentsToConfirmProps> = ({
             name: buyIn.player_name,
             from: paymentNameOf(findPlayer(buyIn.player_id), buyIn.payment_method),
             payment: buyIn,
-            detail: <>Buy-in for {buyIn.session_name}</>,
+            detail: <>Buy-in for {buyIn.session_name ?? 'their first session'}</>,
             confirm: () =>
                 confirmBuyIn.mutateAsync({
                     sessionId: buyIn.session_id,

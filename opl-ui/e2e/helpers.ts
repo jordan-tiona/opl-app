@@ -31,6 +31,9 @@ export const demoPlayer = (): E2EUser => find((u) => u.email === PLAYER_EMAIL, P
 /** The one seeded player who hasn't agreed to the league rules yet */
 export const newPlayer = (): E2EUser =>
     find((u) => u.player_id !== null && !u.rules_accepted_at, 'a player new to the rules')
+/** The one seeded player who isn't in a division yet */
+export const playerWithoutDivision = (): E2EUser =>
+    find((u) => u.name === 'Early Bird', 'a player without a division')
 export const userForPlayer = (playerId: number): E2EUser =>
     find((u) => u.player_id === playerId, `player ${playerId}`)
 

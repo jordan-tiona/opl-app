@@ -112,8 +112,9 @@ export type BuyInStatus = 'unpaid' | 'player_pending' | 'confirmed'
 
 /** What a new player pays to join, for their dues for their last two matches. */
 export interface MyBuyIn {
-    session_id: number
-    session_name: string
+    /** Null if they aren't in a session yet. It's for the first one they play in. */
+    session_id: number | null
+    session_name: string | null
     amount: number
     status: BuyInStatus
     payment_method: string | null
@@ -121,9 +122,10 @@ export interface MyBuyIn {
     due_date: string | null
 }
 
-/** Where a session's new player stands with their buy-in, for admins. */
+/** Where a new player stands with their buy-in, for admins. */
 export interface PlayerBuyIn {
-    session_id: number
+    /** Null if they aren't in a session yet */
+    session_id: number | null
     player_id: number
     player_name: string
     amount: number
@@ -133,7 +135,7 @@ export interface PlayerBuyIn {
 }
 
 export interface PendingBuyIn extends PlayerBuyIn {
-    session_name: string
+    session_name: string | null
 }
 
 /** Accounts to send dues to; null means the method is not offered. */

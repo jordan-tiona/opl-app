@@ -76,6 +76,8 @@ export const useCreatePlayer = (): UseMutationResult<
         mutationFn: (data: PlayerInput) => api.players.create(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: queryKeys.players })
+            // They're on the list of who still has to pay
+            queryClient.invalidateQueries({ queryKey: queryKeys.buyIns })
         },
     })
 }

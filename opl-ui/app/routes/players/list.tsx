@@ -11,13 +11,16 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 
-import { DeleteConfirmDialog, PageHeader, WidePage } from '~/components/common'
+import { DeleteConfirmDialog, PageHeader, PageTabs, WidePage } from '~/components/common'
 import { AddIcon, SearchIcon } from '~/components/icons'
 import { AddPlayerDialog, PlayersTable } from '~/components/players'
-import { type Player, useAuth, useSnackbar } from '~/lib'
+import { BuyInList } from '~/components/sessions'
+import { type Player, useAuth, useSnackbar, useUrlTab } from '~/lib'
 import { useDeletePlayer, useDivisionPlayers, useDivisions, usePlayers } from '~/lib/react-query'
 
 import { Filters } from './list.styles'
+
+const TABS = ['all', 'buy-ins'] as const
 
 const nameOf = (player: Player) => `${player.first_name} ${player.last_name}`
 
@@ -27,6 +30,7 @@ export const PlayersPage: React.FC = () => {
     const { data: players, error } = usePlayers()
     const { data: divisions } = useDivisions()
     const deletePlayer = useDeletePlayer()
+    const [tab, setTab] = useUrlTab(TABS)
     const [search, setSearch] = useState('')
     const [divisionId, setDivisionId] = useState<number | null>(null)
     const [adding, setAdding] = useState(false)
@@ -57,22 +61,8 @@ export const PlayersPage: React.FC = () => {
         return <Alert severity="error">Failed to load players: {error.message}</Alert>
     }
 
-    return (
-        <WidePage>
-            <PageHeader>
-                <Typography component="h1" variant="h4">
-                    Players
-                </Typography>
-                <Button
-                    startIcon={<AddIcon />}
-                    sx={{ minHeight: 44 }}
-                    variant="contained"
-                    onClick={() => setAdding(true)}
-                >
-                    Add Player
-                </Button>
-            </PageHeader>
-
+    const everyone = (
+        <>
             <Filters>
                 <TextField
                     label="Search players"
@@ -124,6 +114,36 @@ export const PlayersPage: React.FC = () => {
                     onRemove={user?.is_admin ? setDeleting : undefined}
                 />
             )}
+        </>
+    )
+
+    return (
+        <WidePage>
+            <PageHeader>
+                <Typography component="h1" variant="h4">
+                    Players
+                </Typography>
+                <Button
+                    startIcon={<AddIcon />}
+                    sx={{ minHeight: 44 }}
+                    variant="contained"
+                    onClick={() => setAdding(true)}
+                >
+                    Add Player
+                </Button>
+            </PageHeader>
+
+            <PageTabs
+                label="Players"
+                tabs={[
+                    { value: 'all', label: 'All Players' },
+                    { value: 'buy-ins', label: 'Buy-Ins' },
+                ]}
+                value={tab}
+                onChange={setTab}
+            />
+
+            {tab === 'buy-ins' ? <BuyInList sessionId={null} /> : everyone}
 
             {adding && <AddPlayerDialog onClose={() => setAdding(false)} />}
 

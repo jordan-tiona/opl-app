@@ -98,6 +98,25 @@ db.commit()`,
     E2E_PLAYER_EMAIL,
 ])
 
+// Someone who has signed up but isn't in a division yet, to test paying before there's a session
+run([
+    '-c',
+    `import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.row_factory = sqlite3.Row
+player = dict(db.execute("select * from players where not deleted limit 1").fetchone())
+player.update(player_id=None, first_name='Early', last_name='Bird', email='early@example.com',
+    phone='', venmo_name='@early-bird', games_played=0)
+user = dict(db.execute("select * from users where player_id is not null and rules_accepted_at is not null limit 1").fetchone())
+def insert(table, row):
+    marks = ','.join('?' * len(row))
+    return db.execute(f"insert into {table} ({','.join(row)}) values ({marks})", tuple(row.values())).lastrowid
+user.update(user_id=None, email=player['email'], name='Early Bird', player_id=insert('players', player))
+insert('users', user)
+db.commit()`,
+    E2E_DB_PATH,
+])
+
 // The tests sign in by making their own tokens, so they need each user's id
 run([
     '-c',

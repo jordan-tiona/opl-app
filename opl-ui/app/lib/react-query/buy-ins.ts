@@ -14,12 +14,14 @@ import { queryKeys } from './query-keys'
 export const useMyBuyIn = (enabled = true): UseQueryResult<MyBuyIn | null> =>
     useQuery({ queryKey: queryKeys.myBuyIn, queryFn: () => api.buyIns.mine(), enabled })
 
-/** Every new player of a session, paid or not. Admins only. */
-export const useSessionBuyIns = (sessionId: number): UseQueryResult<PlayerBuyIn[]> =>
+/**
+ * Every new player of a session, paid or not. With null, the players who aren't in a session yet.
+ * Admins only.
+ */
+export const useSessionBuyIns = (sessionId: number | null): UseQueryResult<PlayerBuyIn[]> =>
     useQuery({
         queryKey: queryKeys.sessionBuyIns(sessionId),
-        queryFn: () => api.buyIns.listForSession(sessionId),
-        enabled: !!sessionId,
+        queryFn: () => api.buyIns.list(sessionId),
         staleTime: 0,
     })
 
@@ -34,7 +36,7 @@ export const usePendingBuyIns = (): UseQueryResult<PendingBuyIn[]> =>
 export const useReportBuyIn = (): UseMutationResult<
     unknown,
     Error,
-    { sessionId: number; paymentMethod: string }
+    { sessionId: number | null; paymentMethod: string }
 > => {
     const queryClient = useQueryClient()
 
@@ -48,7 +50,7 @@ export const useReportBuyIn = (): UseMutationResult<
 export const useConfirmBuyIn = (): UseMutationResult<
     unknown,
     Error,
-    { sessionId: number; playerId: number }
+    { sessionId: number | null; playerId: number }
 > => {
     const queryClient = useQueryClient()
 

@@ -41,7 +41,7 @@ export const queryKeys = {
     buyIns: ['buy-ins'] as const,
     myBuyIn: ['buy-ins', 'mine'] as const,
     pendingBuyIns: ['buy-ins', 'pending'] as const,
-    sessionBuyIns: (sessionId: number) => ['buy-ins', 'session', sessionId] as const,
+    sessionBuyIns: (sessionId: number | null) => ['buy-ins', 'session', sessionId] as const,
     noShows: ['no-shows'] as const,
     myNoShows: ['no-shows', 'mine'] as const,
     noShowCases: ['no-shows', 'open'] as const,

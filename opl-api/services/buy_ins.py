@@ -4,6 +4,9 @@ A player pays two matches' dues with their first session, and not again for late
 covers their last two matches of the session that need dues, so byes don't use it up. What's left
 when they quit, or when one of those matches isn't played, goes into the prize pool.
 
+They can pay before there's a session or a division for them, so the admin knows who's playing
+before making those. The buy-in then has no session until they're scheduled in one.
+
 Someone who pays for one session and ends up playing their first in another doesn't pay again. The
 buy-in moves there with them.
 """
@@ -17,8 +20,10 @@ from models import (
     BuyIn,
     Division,
     DivisionPlayer,
+    Forfeit,
     Match,
     Payment,
+    Player,
     SessionDivision,
 )
 from models import Session as LeagueSession
@@ -28,10 +33,13 @@ from services.scoring import league_now, match_week_bounds
 MATCHES_COVERED = 2
 # The payment method of dues that a buy-in covered
 BUY_IN_METHOD = 'buy_in'
+# What a match costs when there's no session yet to say
+USUAL_DUES = 10
 
 
-def buy_in_amount(league_session: LeagueSession) -> int:
-    return league_session.dues * MATCHES_COVERED
+def buy_in_amount(league_session: LeagueSession | None) -> int:
+    dues = league_session.dues if league_session else USUAL_DUES
+    return dues * MATCHES_COVERED
 
 
 def _player_matches(session: Session, session_id: int, player_id: int) -> list[Match]:
@@ -64,36 +72,71 @@ def _matches_needing_dues(session: Session, session_id: int, player_id: int) -> 
 
 
 def _buy_in_to_use(session: Session, session_id: int, player_id: int) -> BuyIn | None:
-    """The player's confirmed buy-in for the session, or one they never got to use in another
-    session, which moves to this one."""
+    """The player's confirmed buy-in for the session, or one they haven't got to use yet, which
+    moves to this one."""
     # Locked, so that two matches at once can't both use the last of it
-    buy_ins = session.exec(
-        select(BuyIn)
-        .where(BuyIn.player_id == player_id)
-        .order_by(BuyIn.buy_in_id)
-        .with_for_update()
-    ).all()
-    here = next((b for b in buy_ins if b.session_id == session_id), None)
-    if here and here.status == 'confirmed':
-        return here
-    unused = next(
-        (b for b in buy_ins if b.status == 'confirmed' and _never_played_for(session, b)), None
+    buy_in = find_buy_in(session, player_id, session_id, lock=True)
+    if not buy_in or buy_in.status != 'confirmed':
+        return None
+    _move_to_session(session, buy_in, session_id)
+    return buy_in
+
+
+def find_buy_in(
+    session: Session, player_id: int, session_id: int | None, lock: bool = False
+) -> BuyIn | None:
+    """The player's buy-in for the session, or one they haven't got to use yet, because it counts
+    for the first session they play in. Without a session, only the second kind."""
+    query = select(BuyIn).where(BuyIn.player_id == player_id).order_by(BuyIn.buy_in_id)
+    buy_ins = session.exec(query.with_for_update() if lock else query).all()
+    paid_first = sorted(
+        buy_ins, key=lambda b: (b.status != 'confirmed', b.session_id != session_id)
     )
-    if unused:
-        # A player has one for each session. They don't owe a second one, so a report of it goes.
-        if here:
-            session.delete(here)
-            session.flush()
-        unused.session_id = session_id
-        session.add(unused)
+    return next(
+        (
+            b
+            for b in paid_first
+            if (session_id is not None and b.session_id == session_id)
+            or never_played_for(session, b)
+        ),
+        None,
+    )
+
+
+def _move_to_session(session: Session, buy_in: BuyIn, session_id: int) -> None:
+    if buy_in.session_id == session_id:
+        return
+    # A player has one for each session. They don't owe a second one, so a report of it goes.
+    reported = session.exec(
+        select(BuyIn).where(BuyIn.session_id == session_id, BuyIn.player_id == buy_in.player_id)
+    ).first()
+    if reported:
+        session.delete(reported)
         session.flush()
-    return unused
+    buy_in.session_id = session_id
+    session.add(buy_in)
+    session.flush()
 
 
-def _never_played_for(session: Session, buy_in: BuyIn) -> bool:
-    """Whether the player had no matches in the session they paid for, or it was deleted, before
-    any of the buy-in was used. If they quit it, the buy-in went into the prize pool."""
+def tie_to_session(session: Session, session_id: int, player_ids: set[int]) -> None:
+    """Players who now have matches in the session have joined with it, so that's what their
+    buy-in is for, even if they quit before using any."""
+    league_session = session.get(LeagueSession, session_id)
+    if not league_session or league_session.dues == 0:
+        return
+    for player_id in sorted(player_ids):
+        buy_in = find_buy_in(session, player_id, session_id, lock=True)
+        if buy_in:
+            _move_to_session(session, buy_in, session_id)
+
+
+def never_played_for(session: Session, buy_in: BuyIn) -> bool:
+    """Whether the buy-in is still for the first session the player gets matches in. It is if they
+    had none in the session they paid for, or it was deleted, before any of it was used. If they
+    quit it, the buy-in went into the prize pool."""
     session_id, player_id = buy_in.session_id, buy_in.player_id
+    if session_id is None:
+        return True
     if has_forfeited(session, player_id, session_id) or _times_used(session, session_id, player_id):
         return False
     if session.get(LeagueSession, session_id).deleted:
@@ -164,67 +207,100 @@ def bought_in(session: Session, session_id: int) -> set[int]:
     return set(session.exec(here)) | bought_in_before(session, session_id)
 
 
-def bought_in_before(session: Session, session_id: int) -> set[int]:
-    """The players who joined with another session, so they don't pay for this one."""
+def bought_in_before(session: Session, session_id: int | None) -> set[int]:
+    """The players who paid with another session, or before there was one, so they don't pay for
+    this one."""
     return set(
         session.exec(
             select(BuyIn.player_id).where(
-                BuyIn.session_id != session_id, BuyIn.status == 'confirmed'
+                or_(BuyIn.session_id.is_(None), BuyIn.session_id != session_id),
+                BuyIn.status == 'confirmed',
             )
         )
     )
 
 
+def players_without_session(session: Session, player_id: int | None = None) -> list[Player]:
+    """The new players who aren't in a session yet: they have no matches, and no active session has
+    their division. They can already pay. Can be narrowed down to one player."""
+    in_session = (
+        select(DivisionPlayer.player_id)
+        .join(Division, Division.division_id == DivisionPlayer.division_id)
+        .join(SessionDivision, SessionDivision.division_id == Division.division_id)
+        .join(LeagueSession, LeagueSession.session_id == SessionDivision.session_id)
+        .where(
+            Division.active,
+            Division.deleted == False,  # noqa: E712
+            LeagueSession.active,
+            LeagueSession.deleted == False,  # noqa: E712
+        )
+    )
+    has_match = (
+        select(Match.match_id)
+        .where(
+            Match.deleted == False,  # noqa: E712
+            or_(
+                Match.player1_id == Player.player_id,
+                Match.player2_id == Player.player_id,
+                Match.forfeited_by_player_id == Player.player_id,
+            ),
+        )
+        .exists()
+    )
+    has_quit = (
+        select(Forfeit.player_id)
+        .where(Forfeit.player_id == Player.player_id, Forfeit.reversed_at.is_(None))
+        .exists()
+    )
+    query = select(Player).where(
+        Player.deleted == False,  # noqa: E712
+        Player.player_id.not_in(in_session),
+        ~has_match,
+        ~has_quit,
+    )
+    if player_id is not None:
+        query = query.where(Player.player_id == player_id)
+    return session.exec(
+        query.order_by(Player.first_name, Player.last_name, Player.player_id)
+    ).all()
+
+
 def session_to_buy_into(session: Session, player_id: int) -> LeagueSession | None:
     """The session a new player pays their buy-in for, whether or not they've paid it yet.
 
-    It's the one their division plays in. A player who isn't in a division yet can pay for the
-    next session to be scheduled. While one session ends and the next begins, it's the one they'll
-    have matches in.
+    It's the one their division plays in. While one session ends and the next begins, it's the one
+    they'll have matches in. None if they don't owe one, or for players_without_session.
     """
+    theirs = (
+        select(SessionDivision.session_id)
+        .join(Division, Division.division_id == SessionDivision.division_id)
+        .join(DivisionPlayer, DivisionPlayer.division_id == Division.division_id)
+        .where(
+            DivisionPlayer.player_id == player_id,
+            Division.active,
+            Division.deleted == False,  # noqa: E712
+        )
+    )
     sessions = session.exec(
         select(LeagueSession)
         .where(
             LeagueSession.active,
             LeagueSession.deleted == False,  # noqa: E712
             LeagueSession.dues > 0,
+            LeagueSession.session_id.in_(theirs),
         )
         .order_by(LeagueSession.session_id)
     ).all()
-    divisions = set(
-        session.exec(
-            select(DivisionPlayer.division_id)
-            .join(Division, Division.division_id == DivisionPlayer.division_id)
-            .where(
-                DivisionPlayer.player_id == player_id,
-                Division.active,
-                Division.deleted == False,  # noqa: E712
-            )
-        )
-    )
     scheduled_without_them = None
     for league_session in sessions:
         session_id = league_session.session_id
         if has_forfeited(session, player_id, session_id):
             continue
-        if player_id in bought_in_before(session, session_id):
-            continue
-        if divisions:
-            playing = session.exec(
-                select(SessionDivision).where(
-                    SessionDivision.session_id == session_id,
-                    SessionDivision.division_id.in_(divisions),
-                )
-            ).first()
-            if not playing:
-                continue
-        elif is_scheduled(session, session_id):
-            continue
-        reported = session.exec(
-            select(BuyIn).where(BuyIn.session_id == session_id, BuyIn.player_id == player_id)
-        ).first()
-        if reported:
+        buy_in = find_buy_in(session, player_id, session_id)
+        if buy_in and buy_in.session_id == session_id:
             return league_session
+        if not buy_in and player_id in bought_in_before(session, session_id):
+            continue
         if not can_still_buy_in(session, session_id, player_id):
             continue
         if is_scheduled(session, session_id) and not _player_matches(

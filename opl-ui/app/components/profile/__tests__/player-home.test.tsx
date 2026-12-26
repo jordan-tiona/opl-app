@@ -13,7 +13,7 @@ const useMatchScoreSubmission = jest.fn((_matchId: number) => ({ data: submissio
 
 let buyIn: MyBuyIn | null
 const useMyBuyIn = jest.fn(() => ({ data: buyIn }))
-const reportBuyIn = jest.fn(async (_payment: { sessionId: number; paymentMethod: string }) => {})
+const reportBuyIn = jest.fn(async (_payment: { sessionId: number | null; paymentMethod: string }) => {})
 
 let reported: number[]
 const reportNoShow = jest.fn(async (_report: { matchId: number; note: string }) => {})
@@ -306,6 +306,22 @@ describe('buying in', () => {
         await userEvent.click(screen.getByRole('button', { name: "I've Paid $20" }))
         expect(reportBuyIn).toHaveBeenCalledWith({ sessionId: 4, paymentMethod: 'venmo' })
         expect(await screen.findByText(/^Payment reported/)).toBeInTheDocument()
+    })
+
+    it('can be paid before there is a session', async () => {
+        buyIn = { ...buyIn!, session_id: null, session_name: null }
+
+        const { unmount } = renderHome()
+        const section = card('Pay $20 to join CSOPL')
+
+        expect(section.getByText(/the first session you play in/)).toBeInTheDocument()
+        await userEvent.click(section.getByRole('button', { name: 'Pay $20' }))
+        await userEvent.click(screen.getByRole('button', { name: "I've Paid $20" }))
+        expect(reportBuyIn).toHaveBeenCalledWith({ sessionId: null, paymentMethod: 'venmo' })
+        unmount()
+        buyIn = { ...buyIn, status: 'confirmed' }
+        renderHome()
+        expect(screen.getByText(/you're in for the first session you play in/)).toBeInTheDocument()
     })
 
     it("doesn't mention the due date once it's past", () => {
