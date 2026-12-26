@@ -402,19 +402,20 @@ export const api = {
         /** The signed-in player's own, or null if there's none to pay */
         mine: (): Promise<MyBuyIn | null> => fetchJson(`${API_BASE}/buy-ins/mine/`),
 
-        listForSession: (sessionId: number): Promise<PlayerBuyIn[]> =>
-            fetchJson(`${API_BASE}/buy-ins/?session_id=${sessionId}`),
+        /** A session's new players, or without one, the players who aren't in a session yet */
+        list: (sessionId: number | null): Promise<PlayerBuyIn[]> =>
+            fetchJson(`${API_BASE}/buy-ins/${sessionId === null ? '' : `?session_id=${sessionId}`}`),
 
         listPending: (): Promise<PendingBuyIn[]> => fetchJson(`${API_BASE}/buy-ins/pending/`),
 
-        report: (sessionId: number, paymentMethod: string): Promise<unknown> =>
-            fetchJson(`${API_BASE}/buy-ins/${sessionId}/`, {
+        report: (sessionId: number | null, paymentMethod: string): Promise<unknown> =>
+            fetchJson(`${API_BASE}/buy-ins/${sessionId === null ? '' : `${sessionId}/`}`, {
                 method: 'POST',
                 body: JSON.stringify({ payment_method: paymentMethod }),
             }),
 
-        confirm: (sessionId: number, playerId: number): Promise<unknown> =>
-            fetchJson(`${API_BASE}/buy-ins/${sessionId}/${playerId}/confirm/`, {
+        confirm: (sessionId: number | null, playerId: number): Promise<unknown> =>
+            fetchJson(`${API_BASE}/buy-ins/${sessionId ?? 'players'}/${playerId}/confirm/`, {
                 method: 'PATCH',
             }),
     },

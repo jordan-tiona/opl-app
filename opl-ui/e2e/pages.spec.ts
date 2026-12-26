@@ -6,7 +6,17 @@ import { recentMatches } from '../app/lib/division-matches'
 import { formatWeekRange, isMatchWeek, isUnplayed } from '../app/lib/utils'
 import routes from '../app/routes'
 
-import { admin, apiGet, demoPlayer, expect, newPlayer, signIn, test, userForPlayer } from './helpers'
+import {
+    admin,
+    apiGet,
+    demoPlayer,
+    expect,
+    newPlayer,
+    playerWithoutDivision,
+    signIn,
+    test,
+    userForPlayer,
+} from './helpers'
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 
@@ -1195,6 +1205,38 @@ test.describe('buying in', () => {
         await page.goto('/profile')
         await expect(page.getByRole('region', { name: 'Your season' })).toBeVisible()
         await expect(page.getByText(/buy-in/)).toHaveCount(0)
+    })
+})
+
+test.describe('buying in before there is a session', () => {
+    test.use(PHONE)
+
+    test('a player without a division pays, and the admin sees who is in', async ({ page }) => {
+        await signIn(page, playerWithoutDivision())
+        await page.goto('/profile')
+        await page
+            .getByRole('region', { name: 'Pay $20 to join CSOPL' })
+            .getByRole('button', { name: 'Pay $20' })
+            .click()
+        await page.getByRole('tab', { name: 'Venmo' }).click()
+        await page.getByRole('button', { name: "I've Paid via Venmo" }).click()
+        await expect(page.getByText(/You sent your \$20 buy-in by Venmo/)).toBeVisible()
+
+        await signIn(page, admin())
+        await page.goto('/dashboard')
+        await expect(
+            page.getByRole('listitem').filter({ hasText: 'Buy-in for their first session' }),
+        ).toContainText('Early Bird sent $20 by Venmo')
+        await page.goto('/players')
+        await page.getByRole('tab', { name: 'Buy-Ins' }).click()
+        await expect(page.getByText('0 of 1 new player has paid')).toBeVisible()
+        await expect(page.getByText('Sent $20 by Venmo from @early-bird')).toBeVisible()
+        await page.getByRole('button', { name: 'Confirm $20 from Early Bird' }).click()
+        await expect(page.getByText('1 of 1 new player has paid')).toBeVisible()
+
+        await signIn(page, playerWithoutDivision())
+        await page.goto('/profile')
+        await expect(page.getByText(/Your \$20 buy-in is paid/)).toBeVisible()
     })
 })
 

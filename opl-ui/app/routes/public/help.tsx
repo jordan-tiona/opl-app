@@ -100,7 +100,8 @@ export const HelpPage: React.FC = () => {
 
             <Section id="buy-in">
                 <ReadingText>
-                    New players pay a $20 buy-in to join. Your home page says when it's due. Tap{' '}
+                    New players pay a $20 buy-in to join. You can pay as soon as you've signed up, and it
+                    counts for the first session you play in. Your home page says when it's due. Tap{' '}
                     <strong>Pay $20</strong>, pay by Cash App, Venmo or Zelle, then tap{' '}
                     <strong>I've Paid</strong> so the admin knows to look for it.
                 </ReadingText>
@@ -116,7 +117,7 @@ export const HelpPage: React.FC = () => {
                     width={780}
                 />
                 <ReadingText>
-                    The buy-in covers your dues for your final two matches of the session. If you
+                    The buy-in covers your dues for your final two matches of that session. If you
                     quit or are removed before then, or one of those matches isn't played, what's
                     left goes into the prize pool.
                 </ReadingText>

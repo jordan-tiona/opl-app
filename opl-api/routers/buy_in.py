@@ -11,7 +11,10 @@ from services.auth import get_current_user, require_admin
 from services.buy_ins import (
     bought_in_before,
     buy_in_amount,
+    find_buy_in,
     is_scheduled,
+    never_played_for,
+    players_without_session,
     session_to_buy_into,
 )
 from services.conduct import has_forfeited
@@ -29,8 +32,9 @@ class BuyInReport(BaseModel):
 
 
 class MyBuyIn(BaseModel):
-    session_id: int
-    session_name: str
+    # None if they aren't in a session yet
+    session_id: int | None
+    session_name: str | None
     amount: int
     status: BuyInStatus
     payment_method: str | None
@@ -39,7 +43,7 @@ class MyBuyIn(BaseModel):
 
 
 class PlayerBuyIn(BaseModel):
-    session_id: int
+    session_id: int | None
     player_id: int
     player_name: str
     amount: int
@@ -49,7 +53,7 @@ class PlayerBuyIn(BaseModel):
 
 
 class PendingBuyIn(PlayerBuyIn):
-    session_name: str
+    session_name: str | None
 
 
 def _get_session(session: Session, session_id: int) -> LeagueSession:
@@ -61,14 +65,11 @@ def _get_session(session: Session, session_id: int) -> LeagueSession:
     return league_session
 
 
-def _find(session: Session, session_id: int, player_id: int, lock: bool = False) -> BuyIn | None:
-    query = select(BuyIn).where(BuyIn.session_id == session_id, BuyIn.player_id == player_id)
-    return session.exec(query.with_for_update() if lock else query).first()
-
-
-def _player_buy_in(player: Player, league_session: LeagueSession, buy_in: BuyIn | None) -> dict:
+def _player_buy_in(
+    player: Player, league_session: LeagueSession | None, buy_in: BuyIn | None
+) -> dict:
     return {
-        'session_id': league_session.session_id,
+        'session_id': league_session.session_id if league_session else None,
         'player_id': player.player_id,
         'player_name': f'{player.first_name} {player.last_name}',
         'amount': buy_in.amount if buy_in else buy_in_amount(league_session),
@@ -79,17 +80,20 @@ def _player_buy_in(player: Player, league_session: LeagueSession, buy_in: BuyIn 
 
 
 @router.get('/', response_model=list[PlayerBuyIn])
-def get_session_buy_ins(
-    session_id: int,
+def get_buy_ins(
+    session_id: int | None = None,
     session: Session = Depends(get_session),
     _admin: User = Depends(require_admin),
 ):
-    """Where every new player of a session stands with their buy-in, including anyone who paid
-    before they were put in a division."""
+    """Where every new player of a session stands with their buy-in, or without one, the players
+    who aren't in a session yet."""
+    if session_id is None:
+        return [
+            _player_buy_in(p, None, find_buy_in(session, p.player_id, None))
+            for p in players_without_session(session)
+        ]
     league_session = _get_session(session, session_id)
-    buy_ins = {
-        b.player_id: b for b in session.exec(select(BuyIn).where(BuyIn.session_id == session_id))
-    }
+    own = select(BuyIn.player_id).where(BuyIn.session_id == session_id)
     before = bought_in_before(session, session_id)
     in_divisions = (
         select(DivisionPlayer.player_id)
@@ -105,14 +109,15 @@ def get_session_buy_ins(
         select(Player)
         .where(
             Player.deleted == False,  # noqa: E712
-            or_(Player.player_id.in_(in_divisions), Player.player_id.in_(buy_ins)),
+            or_(Player.player_id.in_(in_divisions), Player.player_id.in_(own)),
         )
         .order_by(Player.first_name, Player.last_name, Player.player_id)
     ).all()
+    buy_ins = {p.player_id: find_buy_in(session, p.player_id, session_id) for p in players}
     return [
-        _player_buy_in(p, league_session, buy_ins.get(p.player_id))
+        _player_buy_in(p, league_session, buy_ins[p.player_id])
         for p in players
-        if p.player_id in buy_ins
+        if buy_ins[p.player_id]
         or not (p.player_id in before or has_forfeited(session, p.player_id, session_id))
     ]
 
@@ -125,20 +130,30 @@ def get_pending_buy_ins(
     rows = session.exec(
         select(BuyIn, Player, LeagueSession)
         .join(Player, Player.player_id == BuyIn.player_id)
-        .join(LeagueSession, LeagueSession.session_id == BuyIn.session_id)
+        .join(LeagueSession, LeagueSession.session_id == BuyIn.session_id, isouter=True)
         .where(
             BuyIn.status == 'player_pending',
             Player.deleted == False,  # noqa: E712
-            LeagueSession.deleted == False,  # noqa: E712
-            LeagueSession.dues > 0,
+            or_(BuyIn.session_id.is_(None), LeagueSession.dues > 0),
         )
         .order_by(BuyIn.player_confirmed_at)
     ).all()
-    return [
-        PendingBuyIn(**_player_buy_in(player, league_session, buy_in), session_name=league_session.name)
-        for buy_in, player, league_session in rows
-        if player.player_id not in bought_in_before(session, league_session.session_id)
-    ]
+    pending = []
+    for buy_in, player, league_session in rows:
+        if player.player_id in bought_in_before(session, buy_in.session_id):
+            continue
+        if league_session and league_session.deleted:
+            # What they sent counts for their next session instead, unless they played in this one
+            if not never_played_for(session, buy_in):
+                continue
+            league_session = None
+        pending.append(
+            PendingBuyIn(
+                **_player_buy_in(player, league_session, buy_in),
+                session_name=league_session.name if league_session else None,
+            )
+        )
+    return pending
 
 
 @router.get('/mine/', response_model=MyBuyIn | None)
@@ -150,20 +165,38 @@ def get_my_buy_in(
     if not user.player_id:
         return None
     league_session = session_to_buy_into(session, user.player_id)
-    if not league_session:
+    if not league_session and not players_without_session(session, user.player_id):
         return None
-    session_id = league_session.session_id
-    buy_in = _find(session, session_id, user.player_id)
-    if buy_in and buy_in.status == 'confirmed' and is_scheduled(session, session_id):
+    session_id = league_session.session_id if league_session else None
+    buy_in = find_buy_in(session, user.player_id, session_id)
+    if (
+        league_session
+        and buy_in
+        and buy_in.status == 'confirmed'
+        and is_scheduled(session, session_id)
+    ):
         return None
     return MyBuyIn(
         session_id=session_id,
-        session_name=league_session.name,
+        session_name=league_session.name if league_session else None,
         amount=buy_in.amount if buy_in else buy_in_amount(league_session),
         status=buy_in.status if buy_in else 'unpaid',
         payment_method=buy_in.payment_method if buy_in else None,
         due_date=BUY_IN_DUE if league_now().date() <= BUY_IN_DUE else None,
     )
+
+
+@router.post('/', response_model=BuyIn)
+def report_buy_in_without_session(
+    body: BuyInReport,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """A player who wasn't in a session yet says they've paid. They may have been put in one since
+    they opened the page."""
+    if not user.player_id:
+        raise HTTPException(status_code=403, detail='No player linked to this account')
+    return _report(session, user.player_id, session_to_buy_into(session, user.player_id), body)
 
 
 @router.post('/{session_id}/', response_model=BuyIn)
@@ -176,17 +209,28 @@ def report_buy_in(
     """A player says they've paid their buy-in."""
     if not user.player_id:
         raise HTTPException(status_code=403, detail='No player linked to this account')
-    league_session = _get_session(session, session_id)
-    buy_in = _find(session, session_id, user.player_id, lock=True)
+    return _report(session, user.player_id, _get_session(session, session_id), body)
+
+
+def _report(
+    session: Session, player_id: int, league_session: LeagueSession | None, body: BuyInReport
+) -> BuyIn:
+    session_id = league_session.session_id if league_session else None
+    buy_in = find_buy_in(session, player_id, session_id, lock=True)
     if buy_in and buy_in.status == 'confirmed':
         raise HTTPException(status_code=400, detail='Your payment has already been confirmed')
     if not buy_in:
-        due = session_to_buy_into(session, user.player_id)
-        if not due or due.session_id != session_id:
-            raise HTTPException(status_code=400, detail="You don't have a buy-in for this session")
+        if league_session:
+            due = session_to_buy_into(session, player_id)
+            if not due or due.session_id != session_id:
+                raise HTTPException(
+                    status_code=400, detail="You don't have a buy-in for this session"
+                )
+        elif not players_without_session(session, player_id):
+            raise HTTPException(status_code=400, detail="You don't have a buy-in to pay")
         buy_in = BuyIn(
             session_id=session_id,
-            player_id=user.player_id,
+            player_id=player_id,
             amount=buy_in_amount(league_session),
         )
     buy_in.payment_method = body.payment_method
@@ -197,6 +241,25 @@ def report_buy_in(
     return buy_in
 
 
+@router.patch('/players/{player_id}/confirm/', response_model=BuyIn)
+def confirm_buy_in_without_session(
+    player_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """The admin has the money of a player who wasn't in a session yet. They may have been put in
+    one since the admin opened the page."""
+    _get_player(session, player_id)
+    league_session = session_to_buy_into(session, player_id)
+    if (
+        not league_session
+        and not find_buy_in(session, player_id, None)
+        and not players_without_session(session, player_id)
+    ):
+        raise HTTPException(status_code=400, detail="They don't have a buy-in to pay")
+    return _confirm(session, player_id, league_session)
+
+
 @router.patch('/{session_id}/{player_id}/confirm/', response_model=BuyIn)
 def confirm_buy_in(
     session_id: int,
@@ -205,12 +268,22 @@ def confirm_buy_in(
     _admin: User = Depends(require_admin),
 ):
     """The admin has the player's money. It works without a report too, for cash."""
-    from routers.match import _complete_if_dues_settled
-
     league_session = _get_session(session, session_id)
+    _get_player(session, player_id)
+    return _confirm(session, player_id, league_session)
+
+
+def _get_player(session: Session, player_id: int) -> Player:
     player = session.get(Player, player_id)
     if not player or player.deleted:
         raise HTTPException(status_code=404, detail='Player not found')
+    return player
+
+
+def _confirm(session: Session, player_id: int, league_session: LeagueSession | None) -> BuyIn:
+    from routers.match import _complete_if_dues_settled
+
+    session_id = league_session.session_id if league_session else None
 
     # Locked before the buy-in, in the same order as when a score is confirmed. Otherwise the two
     # could wait for each other.
@@ -226,7 +299,7 @@ def confirm_buy_in(
         .order_by(Match.scheduled_date, Match.match_id)
         .with_for_update()
     ).all()
-    buy_in = _find(session, session_id, player_id, lock=True)
+    buy_in = find_buy_in(session, player_id, session_id, lock=True)
     if buy_in and buy_in.status == 'confirmed':
         raise HTTPException(status_code=400, detail='Payment is already confirmed')
     if player_id in bought_in_before(session, session_id):

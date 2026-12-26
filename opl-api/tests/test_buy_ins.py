@@ -118,6 +118,7 @@ def test_a_session_without_dues_has_no_buy_in(pair):
 def test_players_who_joined_before_are_not_asked_again(pair):
     league, alice, bob = pair
     confirm(league, alice)
+    league.match(alice, bob, league.paid)
     league.paid.active = False
     following = league._save(LeagueSession(name='Next', dues=10))
     league._save(
@@ -133,32 +134,177 @@ def test_players_who_joined_before_are_not_asked_again(pair):
     assert [b['player_name'] for b in listed.json()] == ['Bob Test']
 
 
-def test_someone_without_a_division_can_pay_before_the_schedule_is_made(pair):
-    league, alice, bob = pair
-    cara = league.player('Cara')
-    link = league.session.exec(
-        select(DivisionPlayer).where(DivisionPlayer.player_id == cara.player_id)
-    ).one()
-    league.session.delete(link)
+def leave_division(league, player):
+    links = select(DivisionPlayer).where(DivisionPlayer.player_id == player.player_id)
+    for link in league.session.exec(links):
+        league.session.delete(link)
     league.session.commit()
-    assert mine(league, cara)['session_id'] == league.paid.session_id
-    report(league, cara)
-    listed = league.call('GET', f'/buy-ins/?session_id={league.paid.session_id}', league.admin)
-    assert {b['player_name']: b['status'] for b in listed.json()} == {
-        'Alice Test': 'unpaid',
-        'Bob Test': 'unpaid',
-        'Cara Test': 'player_pending',
-    }
 
-    league.match(alice, bob, league.paid)
-    dan = league.player('Dan')
-    league.session.delete(
-        league.session.exec(
-            select(DivisionPlayer).where(DivisionPlayer.player_id == dan.player_id)
-        ).one()
-    )
+
+def join_division(league, player):
+    link = DivisionPlayer(division_id=league.division.division_id, player_id=player.player_id)
+    league._save(link)
+
+
+@pytest.fixture
+def signed_up(league):
+    """Players who signed up before the first session or division was made."""
+    league.free.deleted = league.paid.deleted = True
+    league._save(league.free)
+    league._save(league.paid)
+    players = [league.player(name) for name in ('Alice', 'Bob')]
+    for player in players:
+        leave_division(league, player)
+    return league, *players
+
+
+def report_early(league, who, method='venmo'):
+    return league.call('POST', '/buy-ins/', who, {'payment_method': method})
+
+
+def confirm_early(league, player, who=None):
+    url = f'/buy-ins/players/{player.player_id}/confirm/'
+    return league.call('PATCH', url, who or league.admin)
+
+
+def statuses(league, league_session=None):
+    query = f'?session_id={league_session.session_id}' if league_session else ''
+    listed = league.call('GET', f'/buy-ins/{query}', league.admin).json()
+    return {b['player_name']: b['status'] for b in listed}
+
+
+def test_players_can_pay_before_there_is_a_session_or_division(signed_up):
+    league, alice, bob = signed_up
+    shown = mine(league, alice)
+    assert (shown['session_id'], shown['session_name']) == (None, None)
+    assert (shown['amount'], shown['status']) == (20, 'unpaid')
+
+    assert report_early(league, alice).status_code == 200
+    assert report_early(league, alice, 'zelle').status_code == 200
+    assert mine(league, alice)['status'] == 'player_pending'
+    [pending] = league.call('GET', '/buy-ins/pending/', league.admin).json()
+    assert (pending['player_name'], pending['payment_method']) == ('Alice Test', 'zelle')
+    assert (pending['session_id'], pending['session_name']) == (None, None)
+    assert statuses(league) == {'Alice Test': 'player_pending', 'Bob Test': 'unpaid'}
+
+    assert confirm_early(league, alice, who=alice).status_code == 403
+    assert confirm_early(league, alice).json()['status'] == 'confirmed'
+    assert confirm_early(league, alice).status_code == 400
+    assert report_early(league, alice).status_code == 400
+    assert mine(league, alice)['status'] == 'confirmed'
+    # In cash, without a report
+    assert confirm_early(league, bob).json()['amount'] == 20
+    assert statuses(league) == {'Alice Test': 'confirmed', 'Bob Test': 'confirmed'}
+    assert league.call('GET', '/buy-ins/pending/', league.admin).json() == []
+
+
+def test_paying_early_counts_for_the_first_session_they_play_in(signed_up):
+    league, alice, bob = signed_up
+    confirm_early(league, alice)
+    report_early(league, bob)
+    # Once they're in a division, and it's in a session, they're on that session's list instead
+    join_division(league, alice)
+    join_division(league, bob)
+    assert statuses(league) == {'Alice Test': 'confirmed', 'Bob Test': 'player_pending'}
+    first = next_session(league)
+    assert statuses(league) == {}
+    assert statuses(league, first) == {'Alice Test': 'confirmed', 'Bob Test': 'player_pending'}
+    assert mine(league, alice)['session_name'] == 'Next'
+    assert mine(league, alice)['status'] == 'confirmed'
+    assert mine(league, bob)['status'] == 'player_pending'
+    shown = preview(league, session_id=first.session_id).json()
+    assert [(p['name'], p['status']) for p in shown['unpaid']] == [('Bob Test', 'player_pending')]
+
+    body = {'session_id': first.session_id, 'start_date': league_now().isoformat(), 'weeks': 1}
+    scheduled = league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    assert scheduled.status_code == 200
+    buy_ins = league.session.exec(select(BuyIn)).all()
+    assert {b.session_id for b in buy_ins} == {first.session_id}
+    assert mine(league, alice) is None
+
+    # From a page opened before any of that
+    assert confirm_early(league, bob).status_code == 200
+    assert len(league.session.exec(select(BuyIn)).all()) == 2
+    [match] = league.session.exec(select(Match).where(Match.session_id == first.session_id))
+    agree(league, match, alice, bob)
+    assert paid_with(league, match, alice) == paid_with(league, match, bob) == 'buy_in'
+
+
+def test_paying_from_a_page_opened_before_the_session_was_made(signed_up):
+    league, alice, _ = signed_up
+    join_division(league, alice)
+    first = next_session(league)
+    assert report_early(league, alice).json()['session_id'] == first.session_id
+    assert report_early(league, alice, 'zelle').status_code == 200
+    assert len(league.session.exec(select(BuyIn)).all()) == 1
+
+
+def test_quitting_the_first_session_uses_up_an_early_buy_in(signed_up):
+    league, alice, bob = signed_up
+    confirm_early(league, alice)
+    join_division(league, alice)
+    join_division(league, bob)
+    first = next_session(league)
+    body = {'session_id': first.session_id, 'start_date': league_now().isoformat(), 'weeks': 2}
+    league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    forfeit_session(league.session, alice, first.session_id, None, Outbox())
     league.session.commit()
-    assert mine(league, dan) is None
+    other = league._save(LeagueSession(name='Other', dues=10))
+    match = league.match(alice, bob, other)
+    agree(league, match, alice, bob)
+    assert paid_with(league, match, alice) is None
+
+
+def test_an_early_buy_in_waits_through_a_session_without_dues(signed_up):
+    league, alice, bob = signed_up
+    confirm_early(league, alice)
+    join_division(league, alice)
+    join_division(league, bob)
+    casual = next_session(league, dues=0)
+    body = {'session_id': casual.session_id, 'start_date': league_now().isoformat(), 'weeks': 1}
+    scheduled = league.call('POST', '/matches/schedule-round-robin/', league.admin, body)
+    assert scheduled.status_code == 200
+    [buy_in] = league.session.exec(select(BuyIn)).all()
+    assert buy_in.session_id is None
+
+
+@pytest.mark.parametrize('status', ['confirmed', 'player_pending'])
+def test_deleting_a_session_nobody_played_in_keeps_the_buy_ins(signed_up, status):
+    league, alice, _ = signed_up
+    join_division(league, alice)
+    first = next_session(league)
+    report(league, alice, first)
+    if status == 'confirmed':
+        confirm(league, alice, first)
+    league.call('DELETE', f'/sessions/{first.session_id}/', league.admin)
+    assert mine(league, alice)['status'] == status
+    assert statuses(league)['Alice Test'] == status
+    pending = league.call('GET', '/buy-ins/pending/', league.admin).json()
+    assert [b['session_id'] for b in pending] == ([None] if status == 'player_pending' else [])
+    assert confirm_early(league, alice).status_code == (200 if status == 'player_pending' else 400)
+    assert len(league.session.exec(select(BuyIn)).all()) == 1
+
+
+def test_a_player_without_a_division_can_pay_while_a_session_is_on(pair):
+    league, alice, bob = pair
+    league.match(alice, bob, league.paid)
+    cara = league.player('Cara')
+    leave_division(league, cara)
+    assert mine(league, cara)['session_id'] is None
+    assert statuses(league) == {'Cara Test': 'unpaid'}
+    assert 'Cara Test' not in statuses(league, league.paid)
+
+
+def test_nobody_already_playing_can_pay_without_a_session(pair):
+    league, alice, bob = pair
+    confirm(league, alice)
+    league.match(alice, bob, league.paid)
+    leave_division(league, bob)
+    assert statuses(league) == {}
+    for player in (alice, bob):
+        assert mine(league, player) is None
+        assert report_early(league, player).status_code == 400
+        assert confirm_early(league, player).status_code == 400
 
 
 def test_it_is_not_asked_for_with_less_than_two_matches_left(pair):
@@ -170,8 +316,8 @@ def test_it_is_not_asked_for_with_less_than_two_matches_left(pair):
     assert mine(league, alice)['status'] == 'unpaid'
 
 
-def next_session(league):
-    following = league._save(LeagueSession(name='Next', dues=10))
+def next_session(league, dues=10):
+    following = league._save(LeagueSession(name='Next', dues=dues))
     league._save(
         SessionDivision(session_id=following.session_id, division_id=league.division.division_id)
     )

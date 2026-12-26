@@ -34,7 +34,7 @@ export const BuyInCard: React.FC<{ player: Player }> = ({ player }) => {
         return (
             <Alert severity={status === 'confirmed' ? 'success' : 'info'} sx={{ mb: 2.5 }}>
                 {status === 'confirmed'
-                    ? `Your $${amount} buy-in is paid, so you're in for ${session_name}. Your matches show here once they're scheduled.`
+                    ? `Your $${amount} buy-in is paid, so you're in for ${session_name ?? 'the first session you play in'}. Your matches show here once they're scheduled.`
                     : `You sent your $${amount} buy-in by ${formatPaymentMethod(payment_method)}. The admin will confirm it once it arrives.`}
             </Alert>
         )
@@ -54,7 +54,7 @@ export const BuyInCard: React.FC<{ player: Player }> = ({ player }) => {
         <>
             <BuyInSection aria-labelledby="buy-in-title" component="section">
                 <Typography component="h2" id="buy-in-title" variant="h4">
-                    Pay ${amount} to join {session_name}
+                    Pay ${amount} to join {session_name ?? 'CSOPL'}
                 </Typography>
                 <Typography>
                     {due_date && (
@@ -62,7 +62,8 @@ export const BuyInCard: React.FC<{ player: Player }> = ({ player }) => {
                             It's due by <strong>{formatDueDate(due_date)}</strong>.{' '}
                         </>
                     )}
-                    It covers your dues for your final two matches of the session.
+                    It covers your dues for your final two matches of{' '}
+                    {session_name ? 'the session' : 'the first session you play in'}.
                 </Typography>
                 <Button size="large" variant="contained" onClick={() => setOpen(true)}>
                     Pay ${amount}
@@ -71,7 +72,7 @@ export const BuyInCard: React.FC<{ player: Player }> = ({ player }) => {
             {open && (
                 <SheetDialog
                     maxWidth="sm"
-                    subtitle={session_name}
+                    subtitle={session_name ?? 'For the first session you play in'}
                     title="Pay Your Buy-In"
                     onClose={() => setOpen(false)}
                 >

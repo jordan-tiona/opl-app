@@ -11,8 +11,11 @@ import { Paid, Row, Rows, RowText } from './buy-in-list.styles'
 // What still needs doing comes first
 const ORDER: PlayerBuyIn['status'][] = ['player_pending', 'unpaid', 'confirmed']
 
-/** For an admin: which of a session's new players have paid to join. */
-export const BuyInList: React.FC<{ sessionId: number }> = ({ sessionId }) => {
+/**
+ * For an admin: which of a session's new players have paid to join. With null, the ones who aren't
+ * in a session yet, to see who's playing before making divisions.
+ */
+export const BuyInList: React.FC<{ sessionId: number | null }> = ({ sessionId }) => {
     const { data: buyIns, error } = useSessionBuyIns(sessionId)
     const { data: players } = useAllPlayers()
     const confirmBuyIn = useConfirmBuyIn()
@@ -40,6 +43,11 @@ export const BuyInList: React.FC<{ sessionId: number }> = ({ sessionId }) => {
 
     const sorted = [...buyIns].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status))
     const paid = buyIns.filter((b) => b.status === 'confirmed').length
+
+    const nobody =
+        sessionId === null
+            ? 'No players are waiting for a session. Once they are in one, their buy-ins are on its page.'
+            : "No new players yet. Players who joined with an earlier session don't pay again."
 
     // e.g. "Sent $20 by Venmo from @sam-k"
     const describeSent = ({ amount, payment_method, player_id }: PlayerBuyIn) => {
@@ -93,9 +101,14 @@ export const BuyInList: React.FC<{ sessionId: number }> = ({ sessionId }) => {
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 0.5 }}>
                 {buyIns.length === 0
-                    ? "No new players yet. Players who joined with an earlier session don't pay again."
+                    ? nobody
                     : `${paid} of ${buyIns.length} new ${buyIns.length === 1 ? 'player has' : 'players have'} paid`}
             </Typography>
+            {sessionId === null && buyIns.length > 0 && (
+                <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                    They aren't in a session yet. What they pay counts for the first one they play in.
+                </Typography>
+            )}
             <Rows>
                 {sorted.map((buyIn) => (
                     <Row key={buyIn.player_id}>

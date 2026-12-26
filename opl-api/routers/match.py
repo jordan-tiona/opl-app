@@ -12,11 +12,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import and_, func, or_
 from sqlmodel import Field, Session, SQLModel, select
 
-from models import BuyIn, Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
+from models import Division, DivisionPlayer, Forfeit, Game, Match, MatchScoreSubmission, Message, MessageRecipient, Payment, Player, ScoreSubmissionResponse, Session, SessionDivision, User
 from services.auth import get_current_user, require_admin
 from services.database import get_session
 from services.email_service import player_emails_enabled, send_score_mismatch
-from services.buy_ins import bought_in_before, use_buy_ins
+from services.buy_ins import bought_in, find_buy_in, tie_to_session, use_buy_ins
 from services.conduct import Outbox, bye_if_out, give_strike, post_message, unmake_bye
 from services.disputes import accept_submission, void_match, would_be_voided
 from services.plain_text import plain
@@ -357,11 +357,7 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
         Forfeit.reversed_at == None,  # noqa: E711
     )
 
-    buy_ins = {
-        b.player_id: b.status
-        for b in session.exec(select(BuyIn).where(BuyIn.session_id == body.session_id))
-    }
-    bought_in = bought_in_before(session, body.session_id)
+    paid = bought_in(session, body.session_id)
     unpaid: dict[int, tuple[Player, str]] = {}
 
     rng = random.Random(seed)
@@ -377,9 +373,9 @@ def _plan_schedule(session: Session, body: ScheduleInput, seed: int) -> Schedule
         ).all()
         if opl_session.dues > 0:
             for player in players:
-                status = buy_ins.get(player.player_id, "unpaid")
-                if status != "confirmed" and player.player_id not in bought_in:
-                    unpaid[player.player_id] = (player, status)
+                if player.player_id not in paid:
+                    buy_in = find_buy_in(session, player.player_id, body.session_id)
+                    unpaid[player.player_id] = (player, buy_in.status if buy_in else "unpaid")
         # Someone who has paid since they were left out is back in
         players = [
             p
@@ -501,6 +497,8 @@ def schedule_round_robin(
         m.no_show_strike_id = None
 
     session.add_all([*plan.voided_byes, *plan.replaced, *plan.forfeited_byes, *plan.new])
+    playing = {p for m in plan.new for p in (m.player1_id, m.player2_id)} - {None}
+    tie_to_session(session, body.session_id, playing)
     _announce_new_schedule(session, plan)
     session.commit()
     if body.send_email:
@@ -515,6 +513,8 @@ def schedule_round_robin(
 @router.post("/", response_model=Match)
 def create_match(match: Match, session: Session = Depends(get_session), _admin: User = Depends(require_admin)):
     set_match_weights(session, match)
+    if match.session_id is not None:
+        tie_to_session(session, match.session_id, {match.player1_id, match.player2_id} - {None})
     session.commit()
     session.refresh(match)
     return match
