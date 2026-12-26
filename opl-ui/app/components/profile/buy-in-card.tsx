@@ -30,6 +30,16 @@ export const BuyInCard: React.FC<{ player: Player }> = ({ player }) => {
 
     const { amount, due_date, payment_method, session_id, session_name, status } = buyIn
 
+    if (status === 'waived') {
+        return (
+            <Alert severity="success" sx={{ mb: 2.5 }}>
+                Your buy-in is waived, so you&apos;re in for{' '}
+                {session_name ?? 'the first session you play in'}. You pay dues for each match,
+                including your final two. Your matches show here once they&apos;re scheduled.
+            </Alert>
+        )
+    }
+
     if (status !== 'unpaid') {
         return (
             <Alert severity={status === 'confirmed' ? 'success' : 'info'} sx={{ mb: 2.5 }}>

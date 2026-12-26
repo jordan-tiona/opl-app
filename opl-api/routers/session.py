@@ -12,7 +12,7 @@ from sqlmodel import select
 from models import Division, DivisionPlayer, Forfeit, Match, Player, Session, SessionDivision, User
 from models.session import SessionResponse
 from services.auth import get_current_user, require_admin
-from services.buy_ins import bought_in
+from services.buy_ins import bought_in, tie_to_session
 from services.conduct import resume_session
 from services.database import get_session
 from services.scoring import (
@@ -367,6 +367,7 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
 
     db_session.name = body.name
     db_session.match_time = body.match_time
+    dues_added = body.dues > 0 and db_session.dues == 0
     db_session.dues = body.dues
     resumed = body.active and not db_session.active
     if body.active:
@@ -378,6 +379,24 @@ def update_session(session_id: int, body: SessionUpdate, session: DBSession = De
         resume_session(session, session_id)
     if body.division_ids is not None:
         _set_divisions(session, session_id, body.division_ids)
+
+    if dues_added:
+        # Scheduling ties buy-ins to the session, but not while it had no dues. Whoever quit it back
+        # then keeps theirs.
+        matches = session.exec(
+            select(Match).where(
+                Match.session_id == session_id,
+                Match.deleted == False,  # noqa: E712
+            )
+        ).all()
+        playing = {p for m in matches for p in (m.player1_id, m.player2_id)} - {None}
+        out = session.exec(
+            select(Forfeit.player_id).where(
+                Forfeit.session_id == session_id,
+                Forfeit.reversed_at == None,  # noqa: E711
+            )
+        ).all()
+        tie_to_session(session, session_id, playing - set(out))
 
     if body.dues == 0:
         # Matches that were only waiting for dues have nothing to wait for now. Oldest first,

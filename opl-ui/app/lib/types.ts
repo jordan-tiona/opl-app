@@ -107,8 +107,11 @@ export interface PendingPayment {
     player_confirmed_at: string | null
 }
 
-/** "player_pending" is waiting for an admin to confirm it */
-export type BuyInStatus = 'unpaid' | 'player_pending' | 'confirmed'
+/**
+ * "player_pending" is waiting for an admin to confirm it. With "waived" there's nothing to pay, and
+ * nothing to cover their last two matches either.
+ */
+export type BuyInStatus = 'unpaid' | 'player_pending' | 'confirmed' | 'waived'
 
 /** What a new player pays to join, for their dues for their last two matches. */
 export interface MyBuyIn {

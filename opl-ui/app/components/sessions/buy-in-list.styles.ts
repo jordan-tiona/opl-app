@@ -17,6 +17,13 @@ export const Row = styled('li')(({ theme }) => ({
 
 export const RowText = styled('div')({ flexGrow: 1, minWidth: 0 })
 
+export const Actions = styled('div')(({ theme }) => ({
+    display: 'flex',
+    flexShrink: 0,
+    alignItems: 'center',
+    gap: theme.spacing(1),
+}))
+
 export const Paid = styled('span')(({ theme }) => ({
     display: 'inline-flex',
     alignItems: 'center',

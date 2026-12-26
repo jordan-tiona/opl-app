@@ -9,10 +9,11 @@ from models import BuyIn, Division, DivisionPlayer, Match, Player, SessionDivisi
 from models import Session as LeagueSession
 from services.auth import get_current_user, require_admin
 from services.buy_ins import (
+    SETTLED,
     bought_in_before,
     buy_in_amount,
     find_buy_in,
-    is_scheduled,
+    has_matches,
     never_played_for,
     players_without_session,
     session_to_buy_into,
@@ -24,7 +25,7 @@ from services.scoring import league_now
 
 router = APIRouter(prefix='/buy-ins')
 
-BuyInStatus = Literal['unpaid', 'player_pending', 'confirmed']
+BuyInStatus = Literal['unpaid', 'player_pending', 'confirmed', 'waived']
 
 
 class BuyInReport(BaseModel):
@@ -113,13 +114,15 @@ def get_buy_ins(
         )
         .order_by(Player.first_name, Player.last_name, Player.player_id)
     ).all()
-    buy_ins = {p.player_id: find_buy_in(session, p.player_id, session_id) for p in players}
-    return [
-        _player_buy_in(p, league_session, buy_ins[p.player_id])
-        for p in players
-        if buy_ins[p.player_id]
-        or not (p.player_id in before or has_forfeited(session, p.player_id, session_id))
-    ]
+    listed = []
+    for player in players:
+        buy_in = find_buy_in(session, player.player_id, session_id)
+        if not (buy_in and buy_in.status in SETTLED) and player.player_id in before:
+            continue
+        if not buy_in and has_forfeited(session, player.player_id, session_id):
+            continue
+        listed.append(_player_buy_in(player, league_session, buy_in))
+    return listed
 
 
 @router.get('/pending/', response_model=list[PendingBuyIn])
@@ -160,8 +163,8 @@ def get_pending_buy_ins(
 def get_my_buy_in(
     session: Session = Depends(get_session), user: User = Depends(get_current_user)
 ):
-    """The buy-in to show the player, if they have one to pay or wait for. A confirmed one is
-    shown until their matches are scheduled."""
+    """The buy-in to show the player, if they have one to pay or wait for. A confirmed or waived one
+    is shown until they have matches."""
     if not user.player_id:
         return None
     league_session = session_to_buy_into(session, user.player_id)
@@ -172,8 +175,8 @@ def get_my_buy_in(
     if (
         league_session
         and buy_in
-        and buy_in.status == 'confirmed'
-        and is_scheduled(session, session_id)
+        and buy_in.status in SETTLED
+        and has_matches(session, session_id, user.player_id)
     ):
         return None
     return MyBuyIn(
@@ -219,6 +222,10 @@ def _report(
     buy_in = find_buy_in(session, player_id, session_id, lock=True)
     if buy_in and buy_in.status == 'confirmed':
         raise HTTPException(status_code=400, detail='Your payment has already been confirmed')
+    if buy_in and buy_in.status == 'waived':
+        raise HTTPException(
+            status_code=400, detail="Your buy-in was waived, so there's nothing to pay"
+        )
     if not buy_in:
         if league_session:
             due = session_to_buy_into(session, player_id)
@@ -247,17 +254,28 @@ def confirm_buy_in_without_session(
     session: Session = Depends(get_session),
     _admin: User = Depends(require_admin),
 ):
-    """The admin has the money of a player who wasn't in a session yet. They may have been put in
-    one since the admin opened the page."""
-    _get_player(session, player_id)
-    league_session = session_to_buy_into(session, player_id)
-    if (
-        not league_session
-        and not find_buy_in(session, player_id, None)
-        and not players_without_session(session, player_id)
-    ):
-        raise HTTPException(status_code=400, detail="They don't have a buy-in to pay")
-    return _confirm(session, player_id, league_session)
+    """The admin has the money of a player who wasn't in a session yet."""
+    return _confirm(session, player_id, _session_by_now(session, player_id))
+
+
+@router.patch('/players/{player_id}/waive/', response_model=BuyIn)
+def waive_buy_in_without_session(
+    player_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """A player who wasn't in a session yet doesn't have to pay a buy-in."""
+    return _waive(session, player_id, _session_by_now(session, player_id))
+
+
+@router.delete('/players/{player_id}/waive/')
+def undo_waive_without_session(
+    player_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """A player who wasn't in a session yet has to pay after all."""
+    return _undo_waive(session, player_id, _session_by_now(session, player_id))
 
 
 @router.patch('/{session_id}/{player_id}/confirm/', response_model=BuyIn)
@@ -271,6 +289,46 @@ def confirm_buy_in(
     league_session = _get_session(session, session_id)
     _get_player(session, player_id)
     return _confirm(session, player_id, league_session)
+
+
+@router.patch('/{session_id}/{player_id}/waive/', response_model=BuyIn)
+def waive_buy_in(
+    session_id: int,
+    player_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """The player doesn't have to pay a buy-in. They pay dues for every match instead."""
+    league_session = _get_session(session, session_id)
+    _get_player(session, player_id)
+    return _waive(session, player_id, league_session)
+
+
+@router.delete('/{session_id}/{player_id}/waive/')
+def undo_waive(
+    session_id: int,
+    player_id: int,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+):
+    """The player has to pay after all."""
+    league_session = _get_session(session, session_id)
+    _get_player(session, player_id)
+    return _undo_waive(session, player_id, league_session)
+
+
+def _session_by_now(session: Session, player_id: int) -> LeagueSession | None:
+    """The session of a player who wasn't in one when the admin opened the page, if they've been
+    put in one since."""
+    _get_player(session, player_id)
+    league_session = session_to_buy_into(session, player_id)
+    if (
+        not league_session
+        and not find_buy_in(session, player_id, None)
+        and not players_without_session(session, player_id)
+    ):
+        raise HTTPException(status_code=400, detail="They don't have a buy-in to pay")
+    return league_session
 
 
 def _get_player(session: Session, player_id: int) -> Player:
@@ -302,8 +360,10 @@ def _confirm(session: Session, player_id: int, league_session: LeagueSession | N
     buy_in = find_buy_in(session, player_id, session_id, lock=True)
     if buy_in and buy_in.status == 'confirmed':
         raise HTTPException(status_code=400, detail='Payment is already confirmed')
+    if buy_in and buy_in.status == 'waived':
+        raise HTTPException(status_code=400, detail='Their buy-in is waived. Undo that first.')
     if player_id in bought_in_before(session, session_id):
-        raise HTTPException(status_code=400, detail='They already paid to join an earlier session')
+        raise HTTPException(status_code=400, detail='They already joined with an earlier session')
     if not buy_in:
         buy_in = BuyIn(
             session_id=session_id, player_id=player_id, amount=buy_in_amount(league_session)
@@ -320,3 +380,36 @@ def _confirm(session: Session, player_id: int, league_session: LeagueSession | N
     session.commit()
     session.refresh(buy_in)
     return buy_in
+
+
+def _waive(session: Session, player_id: int, league_session: LeagueSession | None) -> BuyIn:
+    session_id = league_session.session_id if league_session else None
+    buy_in = find_buy_in(session, player_id, session_id, lock=True)
+    if buy_in and buy_in.status == 'waived':
+        raise HTTPException(status_code=400, detail='Their buy-in is already waived')
+    if buy_in:
+        # The page may have been opened before they paid
+        raise HTTPException(status_code=400, detail="They've already sent their buy-in")
+    if player_id in bought_in_before(session, session_id):
+        raise HTTPException(status_code=400, detail='They already joined with an earlier session')
+    buy_in = BuyIn(
+        session_id=session_id,
+        player_id=player_id,
+        amount=0,
+        admin_confirmed_at=datetime.utcnow(),
+        status='waived',
+    )
+    session.add(buy_in)
+    session.commit()
+    session.refresh(buy_in)
+    return buy_in
+
+
+def _undo_waive(session: Session, player_id: int, league_session: LeagueSession | None) -> dict:
+    session_id = league_session.session_id if league_session else None
+    buy_in = find_buy_in(session, player_id, session_id, lock=True)
+    if not buy_in or buy_in.status != 'waived':
+        raise HTTPException(status_code=400, detail="Their buy-in isn't waived")
+    session.delete(buy_in)
+    session.commit()
+    return {'ok': True}

@@ -28,5 +28,5 @@ class BuyIn(SQLModel, table=True):
     payment_method: str | None = Field(default=None)
     player_confirmed_at: datetime | None = Field(default=None)
     admin_confirmed_at: datetime | None = Field(default=None)
-    # "player_pending" | "confirmed"
+    # "player_pending" | "confirmed" | "waived". A waived one has an amount of 0.
     status: str = Field(default='player_pending')
