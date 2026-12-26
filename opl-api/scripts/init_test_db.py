@@ -52,8 +52,8 @@ def progress_bar(current: int, total: int, width: int = 30):
 def init_divisions_table():
     with Session(engine) as session:
         # No day of the week: players arrange their own time
-        session.add(Division(name="Pikes Peak"))
-        session.add(Division(name="Cheyenne"))
+        session.add(Division(name="Springs Division A"))
+        session.add(Division(name="Springs Division B"))
         session.commit()
 
 
