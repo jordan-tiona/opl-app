@@ -86,6 +86,14 @@ describe('JoinForm', () => {
         expect(email).toBeValid()
     })
 
+    it('links to help for an email without a Google account, in a new tab', () => {
+        renderForm()
+        const link = screen.getByRole('link', { name: "You'll need a Google account for it" })
+
+        expect(link).toHaveAttribute('href', '/help#signing-in')
+        expect(link).toHaveAttribute('target', '_blank')
+    })
+
     it("keeps what was typed when Google's check hasn't loaded or the league refuses it", async () => {
         recaptchaReady = false
         renderForm()
