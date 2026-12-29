@@ -145,8 +145,8 @@ export const HelpPage: React.FC = () => {
                 <ReadingText>
                     Below that are your place in the standings, your last matches and the ones
                     coming up. <strong>See All</strong> opens the full lists, where you can tap a
-                    match you've played for the game-by-game score. Tap your rating to see how it
-                    has changed.
+                    match you've played for the game-by-game score. Tap your place, your record or
+                    your rating to see more about it.
                 </ReadingText>
                 <ReadingText>
                     Displayed weights in the app like{' '}
