@@ -16,6 +16,9 @@ import type { Route } from './+types/help'
 
 export const meta: Route.MetaFunction = () => pageMeta('Help')
 
+// Straight to signing up: the front page skips that for anyone already signed in to Google
+const GOOGLE_SIGN_UP_URL = 'https://accounts.google.com/signup'
+
 const SECTIONS = [
     { id: 'signing-in', title: 'Signing In' },
     { id: 'buy-in', title: 'Paying Your Buy-In' },
@@ -87,6 +90,16 @@ export const HelpPage: React.FC = () => {
                 <ReadingText>
                     Tap <strong>Player Sign In</strong> and choose the Google account for the email you
                     signed up with. You'll stay signed in on that device for 30 days.
+                </ReadingText>
+                <ReadingText>
+                    You need a Google account that uses the same email you put on the join form. A
+                    Gmail address already has one. Any other email, like Yahoo or Outlook, works
+                    too. If you haven't made a Google account with it yet, create one for free at{' '}
+                    <Link href={GOOGLE_SIGN_UP_URL} rel="noopener noreferrer" target="_blank">
+                        accounts.google.com
+                    </Link>
+                    . When it asks you to pick a Gmail address, tap{' '}
+                    <strong>Use your existing email</strong> instead.
                 </ReadingText>
                 <ReadingText>
                     If it can't find your account, you probably picked a different Google

@@ -42,7 +42,16 @@ const FIELDS = [
         type: 'email',
         autoComplete: 'email',
         error: 'Enter a valid email, like name@gmail.com',
-        hint: "You'll sign in to the app with this Google account.",
+        hint: (
+            <>
+                You&apos;ll sign in to the app with this Google account. Not a Gmail address?{' '}
+                {/* A new tab, so what they've typed is still here */}
+                <Link component={RouterLink} rel="noopener" target="_blank" to="/help#signing-in">
+                    You&apos;ll need a Google account for it
+                </Link>
+                .
+            </>
+        ),
     },
     {
         name: 'phone',
