@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router'
 import { ChevronRightIcon } from '~/components/icons'
 import { ordinal } from '~/lib'
 
-import { Label, Part, PartButton, Strip, Value } from './season-strip.styles'
+import { Label, Part, Strip, Value } from './season-strip.styles'
 
 export interface Season {
     /** Null until they've played */
@@ -14,43 +14,41 @@ export interface Season {
     losses: number
 }
 
-const Stat: React.FC<{ value: React.ReactNode; label: React.ReactNode }> = ({ value, label }) => (
-    <>
+const Stat: React.FC<{ value: string | number; label: string; to: string }> = ({
+    value,
+    label,
+    to,
+}) => (
+    <Part component={RouterLink} to={to}>
         <Value>{value}</Value>
-        <Label>{label}</Label>
-    </>
+        <Label>
+            {label}
+            <ChevronRightIcon sx={{ fontSize: 16, mr: -0.5 }} />
+        </Label>
+    </Part>
 )
 
-/** Where the player stands, and their rating, which opens its history. */
+/** Where the player stands. Each number opens the page it comes from. */
 export const SeasonStrip: React.FC<{
     season: Season | null
     rating: number
-    ratingPath: string
-}> = ({ season, rating, ratingPath }) => (
+    paths: { standings: string; played: string; rating: string }
+}> = ({ season, rating, paths }) => (
     <Strip aria-label="Your season">
         {season && (
             <>
-                <Part>
-                    <Stat
-                        label={`of ${season.players}`}
-                        value={season.rank ? ordinal(season.rank) : '–'}
-                    />
-                </Part>
-                <Part>
-                    <Stat label="matches" value={`${season.wins}–${season.losses}`} />
-                </Part>
+                <Stat
+                    label={`of ${season.players}`}
+                    to={paths.standings}
+                    value={season.rank ? ordinal(season.rank) : '–'}
+                />
+                <Stat
+                    label="matches"
+                    to={paths.played}
+                    value={`${season.wins}–${season.losses}`}
+                />
             </>
         )}
-        <PartButton component={RouterLink} to={ratingPath}>
-            <Stat
-                label={
-                    <>
-                        rating
-                        <ChevronRightIcon sx={{ fontSize: 16, mr: -0.5 }} />
-                    </>
-                }
-                value={rating}
-            />
-        </PartButton>
+        <Stat label="rating" to={paths.rating} value={rating} />
     </Strip>
 )

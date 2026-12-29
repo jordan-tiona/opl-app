@@ -1,5 +1,5 @@
 import { ButtonBase } from '@mui/material'
-import { styled, type Theme } from '@mui/material/styles'
+import { styled } from '@mui/material/styles'
 
 export const Strip = styled('section')(({ theme }) => ({
     display: 'flex',
@@ -7,26 +7,18 @@ export const Strip = styled('section')(({ theme }) => ({
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: 16,
     backgroundColor: theme.palette.background.paper,
-    // A line between the parts
-    '& > * + *': { borderLeft: `1px solid ${theme.palette.divider}` },
+    // A line between the parts. The second & lets it win over ButtonBase, which has no border.
+    '&& > * + *': { borderLeft: `1px solid ${theme.palette.divider}` },
 }))
 
-const part = (theme: Theme) =>
-    ({
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flex: 1,
-        minWidth: 0,
-        padding: theme.spacing(1.5, 1),
-    }) as const
-
-export const Part = styled('div')(({ theme }) => part(theme))
-
-/** A part that opens another page */
-export const PartButton = styled(ButtonBase)(({ theme }) => ({
-    ...part(theme),
+export const Part = styled(ButtonBase)(({ theme }) => ({
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+    minWidth: 0,
+    padding: theme.spacing(1.5, 1),
     '&:hover': { backgroundColor: theme.palette.background.raised },
     // The strip would cut off an outline around it
     '&.Mui-focusVisible': { outlineOffset: -3 },

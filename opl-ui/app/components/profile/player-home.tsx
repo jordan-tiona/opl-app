@@ -88,6 +88,7 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
                   onMessage: isChatOpen(match) ? () => openChat(match) : undefined,
               }
 
+    const playedPath = pathTo('/profile/matches', { tab: 'played' })
     const playable = thisWeek.filter((m) => !m.is_bye)
 
     const renderNoMatch = () => (
@@ -157,15 +158,19 @@ export const PlayerHome: React.FC<PlayerHomeProps> = ({ player, isOwn, pathTo })
 
                 <Stack spacing={2.5}>
                     <SeasonStrip
+                        paths={{
+                            standings: '/standings',
+                            played: playedPath,
+                            rating: pathTo('/profile/rating'),
+                        }}
                         rating={player.rating}
-                        ratingPath={pathTo('/profile/rating')}
                         season={season}
                     />
                     {!isLoading && (
                         <>
                             <HomeMatchList
                                 all={{
-                                    path: pathTo('/profile/matches', { tab: 'played' }),
+                                    path: playedPath,
                                     label: 'See all played matches',
                                 }}
                                 empty="Matches show here after you've played them."

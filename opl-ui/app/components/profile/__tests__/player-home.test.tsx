@@ -73,7 +73,11 @@ const inWeeks = (weeks: number) => {
 const renderHome = (isOwn = true) =>
     renderWithProviders(
         <MemoryRouter>
-            <PlayerHome isOwn={isOwn} pathTo={(path) => path} player={createPlayer({ rating: 612 })} />
+            <PlayerHome
+                isOwn={isOwn}
+                pathTo={(path, params) => (params ? `${path}?${new URLSearchParams(params)}` : path)}
+                player={createPlayer({ rating: 612 })}
+            />
         </MemoryRouter>,
     )
 
@@ -200,7 +204,7 @@ it('says who won a forfeit, which has no games', () => {
     expect(screen.getByText('You won.')).toBeInTheDocument()
 })
 
-it('shows where they stand, and links to how their rating got there', () => {
+it('shows where they stand, with links to the standings, their matches and their rating', () => {
     scores = [
         { player_id: 2, wins: 4, losses: 0 },
         // Has left the division
@@ -210,9 +214,8 @@ it('shows where they stand, and links to how their rating got there', () => {
     renderHome()
     const season = card('Your season')
 
-    expect(season.getByText('2nd')).toBeInTheDocument()
-    expect(season.getByText('of 3')).toBeInTheDocument()
-    expect(season.getByText('2–2')).toBeInTheDocument()
+    expect(season.getByRole('link', { name: /2nd.*of 3/ })).toHaveAttribute('href', '/standings')
+    expect(season.getByRole('link', { name: /2–2/ })).toHaveAttribute('href', '/profile/matches?tab=played')
     expect(season.getByRole('link', { name: /612/ })).toHaveAttribute('href', '/profile/rating')
 })
 

@@ -273,9 +273,19 @@ test.describe('player on a phone', () => {
         await page.getByRole('button', { name: 'Back' }).click()
         await expect(page).toHaveURL(/\/profile$/)
 
-        await page.getByRole('region', { name: 'Your season' }).getByRole('link').click()
+        const season = page.getByRole('region', { name: 'Your season' })
+
+        await season.getByRole('link', { name: 'rating' }).click()
         await expect(page.getByRole('heading', { name: 'Your Rating' })).toBeVisible()
         await expect(page.getByText('Rating History')).toBeVisible()
+        await page.getByRole('button', { name: 'Back' }).click()
+
+        await season.getByRole('link', { name: 'matches' }).click()
+        await expect(page).toHaveURL(/\/profile\/matches\?tab=played$/)
+        await page.getByRole('button', { name: 'Back' }).click()
+
+        await season.getByRole('link', { name: /of \d+/ }).click()
+        await expect(page.getByRole('heading', { name: 'Standings' })).toBeVisible()
     })
 
     test('finds themselves in the standings', async ({ page }) => {
