@@ -11,17 +11,21 @@ import {
     UndoIcon,
 } from '~/components/icons'
 import {
+    gameBreaker,
     type GameScore,
     gameWinner,
     joinDraft,
+    loadFirstBreak,
     loadScoreDraft,
     LOWEST_SENT,
+    saveFirstBreak,
     saveScoreDraft,
     splitDraft,
     tallyGames,
 } from '~/lib'
 
 import { FinalScore, GameList } from './game-list'
+import { LagDialog } from './lag-dialog'
 import { ScoreDialog } from './score-dialog'
 import { BarButton, BarIconButton, CheckGames, FixHint } from './score-entry.styles'
 import { Scoreboard, ScoreFrame, ScoreHeader } from './scoreboard'
@@ -73,6 +77,16 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
     const [listOpen, setListOpen] = useState(false)
     const [flipped, setFlipped] = useState(false)
     const [announcement, setAnnouncement] = useState('')
+    const [firstBreak, setFirstBreak] = useState(() => loadFirstBreak(matchId))
+    /**
+     * Asking who won the lag. Before the match, or to change it later. Once the opponent has sent a
+     * score, it's been played.
+     */
+    const [lag, setLag] = useState<'asking' | 'changing' | null>(() =>
+        !firstBreak && !sent && !opponentSent && joinDraft(initial.games, initial.current).length === 0
+            ? 'asking'
+            : null,
+    )
 
     useEffect(() => {
         saveScoreDraft(matchId, joinDraft(games, current))
@@ -82,6 +96,20 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
     const wins: [number, number] = [tally.p1Wins, tally.p2Wins]
     const isOver = wins.some((n) => n >= race)
     const winner = gameWinner(current, ...weights)
+
+    /** e.g. "You break", or undefined if nobody said who won the lag */
+    const describeBreak = (gameIndex: number, first = firstBreak) => {
+        const breaker = gameBreaker(first, gameIndex)
+
+        return breaker === null ? undefined : breaker === 1 ? 'You break' : `${opponent} breaks`
+    }
+
+    const pickFirstBreak = (player: 1 | 2) => {
+        saveFirstBreak(matchId, player)
+        setFirstBreak(player)
+        setLag(null)
+        setAnnouncement(describeBreak(games.length, player) ?? '')
+    }
 
     const describe = (score: [number, number]) => `You ${score[0]} – ${score[1]} ${opponent}`
 
@@ -109,6 +137,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
         setGames([...games, current])
         setCurrent(NEW_GAME)
         setHistory([])
+        setAnnouncement(describeBreak(games.length + 1) ?? '')
     }
 
     const fix = (index: number) => {
@@ -265,6 +294,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
     ]
     const winsMatch = after.some((n) => n >= race)
     const isFresh = games.length === 0 && history.length === 0 && joinDraft([], current).length === 0
+    const nextBreak = describeBreak(games.length + 1)
 
     return (
         <ScoreFrame>
@@ -303,6 +333,7 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                 title={`Game ${games.length + 1}`}
             />
             <Scoreboard
+                breaker={gameBreaker(firstBreak, games.length)}
                 flipped={flipped}
                 game={current}
                 note={opponentSent && isFresh ? `${opponent} sent a score. Tap Games to see it.` : undefined}
@@ -325,6 +356,11 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                             ? 'Games won. Check them, then send your score.'
                             : `Balls made this game. Games: ${describe(after)}.`}
                     </Typography>
+                    {!winsMatch && nextBreak && (
+                        <Typography align="center" fontWeight={700}>
+                            {nextBreak} next
+                        </Typography>
+                    )}
                     <Button size="hero" variant="contained" onClick={finishGame}>
                         {winsMatch ? 'Check and Send' : `Start Game ${games.length + 2}`}
                     </Button>
@@ -343,6 +379,16 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                     <Button size="large" variant="contained" onClick={() => setListOpen(false)}>
                         Back to Game {games.length + 1}
                     </Button>
+                    <Button
+                        size="large"
+                        variant="outlined"
+                        onClick={() => {
+                            setListOpen(false)
+                            setLag('changing')
+                        }}
+                    >
+                        {firstBreak ? 'Change' : 'Set'} Who Broke First
+                    </Button>
                     {seeTheirs}
                     {leave}
                     {!sent && (
@@ -351,6 +397,14 @@ export const ScoreEntry: React.FC<ScoreEntryProps> = ({
                         </Typography>
                     )}
                 </ScoreDialog>
+            )}
+            {lag && (
+                <LagDialog
+                    isChanging={lag === 'changing'}
+                    opponent={opponent}
+                    onPick={pickFirstBreak}
+                    onSkip={() => setLag(null)}
+                />
             )}
             {live}
         </ScoreFrame>

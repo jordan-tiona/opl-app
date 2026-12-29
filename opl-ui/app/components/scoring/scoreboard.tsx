@@ -14,6 +14,7 @@ import {
     Board,
     CenterLine,
     CenterNote,
+    CueBall,
     Frame,
     GameDot,
     GamesWon,
@@ -58,6 +59,8 @@ interface HalfProps {
     wins: number
     race: number
     accent: Accent
+    /** This game is their break */
+    breaks: boolean
     /** Turned around, for a player across the table */
     flipped?: boolean
     onChange: (balls: number) => void
@@ -70,6 +73,7 @@ const Half: React.FC<HalfProps> = ({
     wins,
     race,
     accent,
+    breaks,
     flipped = false,
     onChange,
 }) => {
@@ -81,6 +85,12 @@ const Half: React.FC<HalfProps> = ({
         <HalfPanel accent={accent} aria-label={name} flipped={flipped}>
             <PlayerRow>
                 <PlayerName>{name}</PlayerName>
+                {breaks && (
+                    <CueBall
+                        aria-label={isMe ? 'You break this game' : `${name} breaks this game`}
+                        role="img"
+                    />
+                )}
                 <PlayerWeight>
                     {isMe ? 'need' : 'needs'} {weight}
                 </PlayerWeight>
@@ -139,6 +149,8 @@ interface ScoreboardProps {
     flipped: boolean
     /** Shown between the two halves */
     note?: string
+    /** Who breaks this game, if that's known */
+    breaker?: 1 | 2 | null
     onChange: (game: GameScore, who: 'you' | 'them') => void
 }
 
@@ -151,12 +163,14 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
     opponent,
     flipped,
     note,
+    breaker,
     onChange,
 }) => (
     <Board>
         <Half
             accent="info"
             balls={game.player2Score}
+            breaks={breaker === 2}
             flipped={flipped}
             name={opponent}
             race={race}
@@ -168,6 +182,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
         <Half
             accent="primary"
             balls={game.player1Score}
+            breaks={breaker === 1}
             name="You"
             race={race}
             weight={weights[0]}

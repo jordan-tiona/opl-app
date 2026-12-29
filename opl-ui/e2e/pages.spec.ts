@@ -238,6 +238,10 @@ test.describe('player on a phone', () => {
         )!
 
         await page.goto(`/score/${match.match_id}`)
+        await page
+            .getByRole('dialog', { name: 'Who won the lag?' })
+            .getByRole('button', { name: 'Skip' })
+            .click()
         const more = page.getByRole('button', { name: 'One ball more for you' })
 
         // Nothing covers the button, and nothing is off screen

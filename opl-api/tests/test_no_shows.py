@@ -85,7 +85,8 @@ def test_only_the_players_report_and_only_the_admin_decides(setup):
     assert settle(league, match, 'no_show', bob, who=alice).status_code == 403
 
 
-@pytest.mark.parametrize('weeks', [-1, 1])
+# Not last week: on a Monday, players can still report that one
+@pytest.mark.parametrize('weeks', [-2, 1])
 def test_reports_are_for_the_week_of_the_match(setup, weeks):
     league, alice, bob, _ = setup
     match = league.match(alice, bob, scheduled_date=in_weeks(weeks))

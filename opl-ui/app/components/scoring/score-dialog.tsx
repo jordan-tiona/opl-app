@@ -7,5 +7,5 @@ const ignoreTaps = keyframes({ 'from, to': { pointerEvents: 'none' } })
 
 /** What comes up over the scoreboard. */
 export const ScoreDialog: React.FC<
-    Pick<React.ComponentProps<typeof SheetDialog>, 'title' | 'onClose' | 'children'>
+    Pick<React.ComponentProps<typeof SheetDialog>, 'title' | 'subtitle' | 'onClose' | 'children'>
 > = (props) => <SheetDialog {...props} sx={{ animation: `${ignoreTaps} 0.4s` }} />

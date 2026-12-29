@@ -157,4 +157,28 @@ export const saveScoreDraft = (matchId: number, games: GameScore[]): void => {
 
 export const clearScoreDraft = (matchId: number): void => {
     localStorage.removeItem(draftKey(matchId))
+    localStorage.removeItem(firstBreakKey(matchId))
+}
+
+// Who won the lag is kept with it. It isn't part of the score, so it's never sent.
+const firstBreakKey = (matchId: number): string => `scoring-break-${matchId}`
+
+/** Which player breaks first, or null if nobody has said. */
+export const loadFirstBreak = (matchId: number): 1 | 2 | null => {
+    const saved = Number(localStorage.getItem(firstBreakKey(matchId)))
+
+    return saved === 1 || saved === 2 ? saved : null
+}
+
+export const saveFirstBreak = (matchId: number, player: 1 | 2): void => {
+    localStorage.setItem(firstBreakKey(matchId), String(player))
+}
+
+/** Which player breaks a game, counting from 0. They take turns, whoever wins. */
+export const gameBreaker = (firstBreak: 1 | 2 | null, gameIndex: number): 1 | 2 | null => {
+    if (firstBreak === null || gameIndex % 2 === 0) {
+        return firstBreak
+    }
+
+    return firstBreak === 1 ? 2 : 1
 }

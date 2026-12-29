@@ -26,6 +26,14 @@ export const FixHint = styled('span')({
     '@media (max-width: 374px)': { display: 'none' },
 })
 
+/** One for each player, side by side */
+export const LagButtons = styled('div')(({ theme }) => ({
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: theme.spacing(1.5),
+    '& > button': { overflowWrap: 'anywhere' },
+}))
+
 /** Everything on the screen for checking the games before sending them */
 export const CheckGames = styled(Stack)(({ theme }) => ({
     padding: theme.spacing(2.25),

@@ -139,6 +139,16 @@ export const PlayerName = styled('h2')(({ theme }) => ({
     whiteSpace: 'nowrap',
 }))
 
+/** Next to the name of the player who breaks this game */
+export const CueBall = styled('div')({
+    flexShrink: 0,
+    width: 22,
+    height: 22,
+    borderRadius: '50%',
+    // Lit from the top left, like a ball on a table
+    background: 'radial-gradient(circle at 35% 30%, #ffffff 25%, #e6e2d6 60%, #a9a595 100%)',
+})
+
 export const PlayerWeight = styled('p')(({ theme }) => ({
     ...theme.typography.body1,
     flexShrink: 0,
