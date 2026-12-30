@@ -103,7 +103,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
     { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, nearly all of it into the prize pool' },
     { label: 'Buy-in', value: '$20 to join, which covers your final two matches of the session' },
-    { label: 'Tournament', value: 'Top four in each division, double elimination' },
+    { label: 'Tournament', value: 'Top players in each division, double elimination' },
 ]
 
 export const AboutPage: React.FC = () => {
@@ -206,10 +206,10 @@ export const AboutPage: React.FC = () => {
 
             <Section id="tournament">
                 <ReadingText>
-                    The top four in each division, depending on turnout, play a double-elimination
-                    tournament when the session ends. League dues go into the prize pool, which adds
-                    up to thousands of dollars. A small part, about $50 a session, pays for
-                    hosting this app.
+                    The top players in each division are invited to a double-elimination tournament
+                    when the session ends. How many depends on turnout. League dues go into the
+                    prize pool, which adds up to thousands of dollars. A small part, about $50 a
+                    session, pays for hosting this app.
                 </ReadingText>
             </Section>
 
