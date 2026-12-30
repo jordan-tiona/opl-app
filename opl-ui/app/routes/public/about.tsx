@@ -136,15 +136,13 @@ export const AboutPage: React.FC = () => {
             </Section>
 
             <Section id="standings">
-                <ReadingText>
-                    Divisions run around ten players, and an odd number means byes. A match is
-                    worth up to three points:
-                </ReadingText>
+                <ReadingText>A match is worth up to three points:</ReadingText>
                 <TableCard head={['Score', 'Winner', 'Loser']} rows={POINTS} />
                 <ReadingText>
-                    A bye is worth your average points per match, rounded to the nearest point.
-                    It's worked out from your matches so far, so it moves with your average
-                    through the session.
+                    In a division with an odd number of players, someone has a bye each week. A bye
+                    is worth your average points per match, rounded to the nearest point. It's
+                    worked out from your matches so far, so it moves with your average through the
+                    session.
                 </ReadingText>
                 <ReadingText>
                     Ties go to the better match record, then head-to-head, then whoever got there
