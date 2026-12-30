@@ -1,5 +1,4 @@
 import {
-    Box,
     Card,
     Link,
     TableBody,
@@ -21,7 +20,7 @@ import {
 import { BCA_RULES_URL, DISPUTE_RULES, pageMeta, WEIGHTS } from '~/lib'
 
 import type { Route } from './+types/about'
-import { Fact, FactLabel, Facts, FactValue, SmallTable } from './about.styles'
+import { Fact, FactLabel, Facts, FactValue, SmallTable, Weight } from './about.styles'
 
 export const meta: Route.MetaFunction = () => pageMeta('About CSOPL')
 
@@ -92,10 +91,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
         label: 'Weight',
         value: (
             <>
-                Set by the rating gap, from 8–8 to{' '}
-                <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-                    12–4
-                </Box>
+                Set by the rating gap, from <Weight>8–8</Weight> to <Weight>12–4</Weight>
             </>
         ),
     },

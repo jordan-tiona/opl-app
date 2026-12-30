@@ -33,6 +33,9 @@ export const FactLabel = styled('dt')(({ theme }) => ({
     color: theme.palette.text.secondary,
 }))
 
+/** Keeps a weight like 12–4 on one line */
+export const Weight = styled('span')({ whiteSpace: 'nowrap' })
+
 export const FactValue = styled('dd')(({ theme }) => ({
     ...theme.typography.body1,
     margin: 0,
