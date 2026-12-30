@@ -1,5 +1,4 @@
 import {
-    Box,
     Card,
     Link,
     TableBody,
@@ -21,7 +20,7 @@ import {
 import { BCA_RULES_URL, DISPUTE_RULES, pageMeta, WEIGHTS } from '~/lib'
 
 import type { Route } from './+types/about'
-import { Fact, FactLabel, Facts, FactValue, SmallTable } from './about.styles'
+import { Fact, FactLabel, Facts, FactValue, SmallTable, Weight } from './about.styles'
 
 export const meta: Route.MetaFunction = () => pageMeta('About CSOPL')
 
@@ -92,10 +91,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
         label: 'Weight',
         value: (
             <>
-                Set by the rating gap, from 8–8 to{' '}
-                <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
-                    12–4
-                </Box>
+                Set by the rating gap, from <Weight>8–8</Weight> to <Weight>12–4</Weight>
             </>
         ),
     },
@@ -103,7 +99,7 @@ const FACTS: { label: string; value: React.ReactNode }[] = [
     { label: 'Session', value: 'Weekly matches against the players in your division' },
     { label: 'Dues', value: '$10 a match, nearly all of it into the prize pool' },
     { label: 'Buy-in', value: '$20 to join, which covers your final two matches of the session' },
-    { label: 'Tournament', value: 'Top four in each division, double elimination' },
+    { label: 'Tournament', value: 'Top players in each division, double elimination' },
 ]
 
 export const AboutPage: React.FC = () => {
@@ -136,15 +132,13 @@ export const AboutPage: React.FC = () => {
             </Section>
 
             <Section id="standings">
-                <ReadingText>
-                    Divisions run around ten players, and an odd number means byes. A match is
-                    worth up to three points:
-                </ReadingText>
+                <ReadingText>A match is worth up to three points:</ReadingText>
                 <TableCard head={['Score', 'Winner', 'Loser']} rows={POINTS} />
                 <ReadingText>
-                    A bye is worth your average points per match, rounded to the nearest point.
-                    It's worked out from your matches so far, so it moves with your average
-                    through the session.
+                    In a division with an odd number of players, someone has a bye each week. A bye
+                    is worth your average points per match, rounded to the nearest point. It's
+                    worked out from your matches so far, so it moves with your average through the
+                    session.
                 </ReadingText>
                 <ReadingText>
                     Ties go to the better match record, then head-to-head, then whoever got there
@@ -208,10 +202,10 @@ export const AboutPage: React.FC = () => {
 
             <Section id="tournament">
                 <ReadingText>
-                    The top four in each division, depending on turnout, play a double-elimination
-                    tournament when the session ends. League dues go into the prize pool, which adds
-                    up to thousands of dollars. A small part, about $50 a session, pays for
-                    hosting this app.
+                    The top players in each division are invited to a double-elimination tournament
+                    when the session ends. How many depends on turnout. League dues go into the
+                    prize pool, which adds up to thousands of dollars. A small part, about $50 a
+                    session, pays for hosting this app.
                 </ReadingText>
             </Section>
 
